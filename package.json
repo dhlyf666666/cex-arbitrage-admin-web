@@ -1,0 +1,11 @@
+{
+  "name": "cex-arbitrage-admin-web",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ArbitrageOS Standalone Enterprise Admin Console & Distributed Worker Scheduler Web (:3000 -> arb-admin-api :8080)",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test/isolation.test.mjs"
+  }
+}
