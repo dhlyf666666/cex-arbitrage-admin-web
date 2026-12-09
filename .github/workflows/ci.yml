@@ -1,0 +1,21 @@
+name: ArbitrageOS Admin Console Web CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  admin-web-verify:
+    name: Syntax & Admin Surface Isolation Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JS syntax
+        run: node --check admin.js && node --check server.mjs
+      - name: Run isolation & RBAC tests
+        run: npm test

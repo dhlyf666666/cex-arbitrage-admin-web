@@ -1,5 +1,5 @@
 // ============================================================================
-// ArbitrageOS v4.0 — Standalone Enterprise Admin Console (apps/admin-web)
+// ArbitrageOS v4.0 — Standalone Enterprise Admin Console (cex-arbitrage-admin-web)
 // Physically separated from Observation Desk; enforces PBKDF2 Bearer Sessions.
 // ============================================================================
 
@@ -12,6 +12,7 @@ if (_searchParams.get('api')) {
 function computeDefaultAdminApiOrigin() {
     const saved = localStorage.getItem('arb_v4_admin_api_origin');
     if (saved) return saved.replace(/\/+$/, '');
+    if (_runtimeCfg.sameOriginProxy) return window.location.origin;
     if (_runtimeCfg.adminApiBase) return String(_runtimeCfg.adminApiBase).replace(/\/+$/, '');
     if (window.location.port === '8080') return window.location.origin;
     return `${window.location.protocol}//${window.location.hostname || '127.0.0.1'}:8080`;

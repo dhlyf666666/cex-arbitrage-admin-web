@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.ARB_ADMIN_WEB_PORT || 3000);
-const ADMIN_API_URL = process.env.ARB_ADMIN_API_URL || 'http://127.0.0.1:8080';
+const ADMIN_API_URL = (process.env.ARB_ADMIN_API_URL || '').trim();
 
 const MIME = {
     '.html': 'text/html; charset=utf-8',
@@ -16,11 +16,18 @@ const MIME = {
     '.svg': 'image/svg+xml'
 };
 
+const SEC_HEADERS = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer'
+};
+
 const server = http.createServer((req, res) => {
     const urlPath = (req.url || '/').split('?')[0];
 
     if (urlPath === '/runtime-config.js') {
         res.writeHead(200, {
+            ...SEC_HEADERS,
             'Content-Type': 'application/javascript; charset=utf-8',
             'Cache-Control': 'no-store'
         });
@@ -29,7 +36,7 @@ const server = http.createServer((req, res) => {
     }
 
     if (urlPath === '/healthz') {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.writeHead(200, { ...SEC_HEADERS, 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true, service: 'arbitrageos-admin-web', port: PORT }));
         return;
     }
@@ -46,11 +53,12 @@ const server = http.createServer((req, res) => {
     const ext = path.extname(absPath).toLowerCase();
     fs.readFile(absPath, (err, buf) => {
         if (err) {
-            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.writeHead(404, { ...SEC_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
             res.end('404 Not Found');
             return;
         }
         res.writeHead(200, {
+            ...SEC_HEADERS,
             'Content-Type': MIME[ext] || 'application/octet-stream',
             'Cache-Control': 'no-cache'
         });
@@ -59,5 +67,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[ArbitrageOS Admin-Web] Standalone Admin Console listening on http://127.0.0.1:${PORT} -> arb-admin-api ${ADMIN_API_URL}`);
+    console.log(`[ArbitrageOS Admin-Web] Standalone Admin Console listening on 0.0.0.0:${PORT} -> arb-admin-api ${ADMIN_API_URL || '(dynamic host :8080)'}`);
 });
