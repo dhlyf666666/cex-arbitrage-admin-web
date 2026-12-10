@@ -2238,8 +2238,90 @@ function renderSubscriptionTopics(sub) {
     </tr>`).join(''));
 }
 
+function diagnoseInstanceAgainstRules(inst, rules, accMap) {
+    const ruleMap = new Map((rules || []).map(r => [String(r.symbol).toUpperCase(), r]));
+    const instExSet = new Set();
+    if (inst.account_ids && inst.account_ids.length) {
+        for (const aid of inst.account_ids) {
+            const acc = accMap.get(aid);
+            if (acc && acc.enabled) instExSet.add(acc.exchange);
+        }
+    } else {
+        for (const acc of accMap.values()) {
+            if (acc.enabled) instExSet.add(acc.exchange);
+        }
+    }
+
+    const activeSymbols = [];
+    const blockedSymbols = []; // { sym, reasonZh, reasonEn }
+
+    for (const rawSym of (inst.symbols || [])) {
+        const sym = String(rawSym).toUpperCase();
+        const rule = ruleMap.get(sym);
+        if (!rule) {
+            activeSymbols.push(rawSym);
+            continue;
+        }
+        if (!rule.enabled) {
+            blockedSymbols.push({ sym: rawSym, reasonZh: '币对已停用', reasonEn: 'Pair Off' });
+            continue;
+        }
+        const spotEx = new Set();
+        for (const aid of (rule.spot_account_ids || [])) {
+            const acc = accMap.get(aid);
+            if (acc && acc.enabled && instExSet.has(acc.exchange)) spotEx.add(acc.exchange);
+        }
+        const perpEx = new Set();
+        for (const aid of (rule.perp_account_ids || [])) {
+            const acc = accMap.get(aid);
+            if (acc && acc.enabled && instExSet.has(acc.exchange)) perpEx.add(acc.exchange);
+        }
+
+        const arch = inst.archetype;
+        if (arch === 'spatial_taker_taker' || arch === 'spatial_maker_taker' || arch === 'vip_volume_rebalance_assist') {
+            if (spotEx.size === 0) {
+                blockedSymbols.push({ sym: rawSym, reasonZh: '币对已关现货', reasonEn: 'Spot Off' });
+            } else if (spotEx.size < 2) {
+                blockedSymbols.push({ sym: rawSym, reasonZh: '可用现货不足2所', reasonEn: '<2 Spot Venues' });
+            } else {
+                activeSymbols.push(rawSym);
+            }
+        } else if (arch === 'auto_graph_triangular') {
+            if (spotEx.size === 0) {
+                blockedSymbols.push({ sym: rawSym, reasonZh: '币对已关现货', reasonEn: 'Spot Off' });
+            } else {
+                activeSymbols.push(rawSym);
+            }
+        } else if (arch === 'derivatives_funding_lifecycle') {
+            const both = Array.from(spotEx).filter(ex => perpEx.has(ex));
+            if (spotEx.size === 0) {
+                blockedSymbols.push({ sym: rawSym, reasonZh: '币对已关现货(缺现货腿)', reasonEn: 'Spot Leg Off' });
+            } else if (perpEx.size === 0) {
+                blockedSymbols.push({ sym: rawSym, reasonZh: '币对已关合约(缺合约腿)', reasonEn: 'Perp Leg Off' });
+            } else if (both.length === 0) {
+                blockedSymbols.push({ sym: rawSym, reasonZh: '同所缺现货+合约配对', reasonEn: 'No Matched Spot+Perp' });
+            } else {
+                activeSymbols.push(rawSym);
+            }
+        } else if (arch === 'dislocation_wick_sniper') {
+            if (spotEx.size === 0) {
+                blockedSymbols.push({ sym: rawSym, reasonZh: '币对已关现货', reasonEn: 'Spot Off' });
+            } else if (perpEx.size === 0) {
+                blockedSymbols.push({ sym: rawSym, reasonZh: '币对已关合约锁仓腿', reasonEn: 'Perp Hedge Off' });
+            } else {
+                activeSymbols.push(rawSym);
+            }
+        } else {
+            activeSymbols.push(rawSym);
+        }
+    }
+
+    return { activeSymbols, blockedSymbols };
+}
+
 function renderAdminInstances(instances) {
     const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a]));
+    const rules = latestState?.rules || [];
     setHtml('adm-instances-tbody', instances.map(i => {
         const nextStage = i.stage === 'shadow_paper' ? 'canary_live' : (i.stage === 'canary_live' ? 'production_live' : 'shadow_paper');
         const btnTxt = i.stage === 'shadow_paper'
@@ -2253,6 +2335,25 @@ function renderAdminInstances(instances) {
                 return `<span class="tag tag-cyan mono" style="margin:1px 2px;">${ex ? `${ex}:${aid}` : aid}</span>`;
             }).join('')
             : `<span class="muted">${t('全部启用账户', 'All Active')}</span>`;
+
+        const diag = diagnoseInstanceAgainstRules(i, rules, accMap);
+        let ruleImpactBadge = '';
+        if (!i.enabled) {
+            ruleImpactBadge = `<div style="margin-top:4px;"><span class="tag">${t('策略本身已停用', 'Instance Disabled')}</span></div>`;
+        } else if (diag.activeSymbols.length === 0 && diag.blockedSymbols.length > 0) {
+            const firstReason = isEn() ? diag.blockedSymbols[0].reasonEn : diag.blockedSymbols[0].reasonZh;
+            ruleImpactBadge = `<div style="margin-top:4px;"><span class="tag tag-negative">${t(`⏸ 受币对规则限制已停跑 (${firstReason})`, `⏸ Halted by Pair Rule (${firstReason})`)}</span></div>`;
+        } else if (diag.blockedSymbols.length > 0) {
+            ruleImpactBadge = `<div style="margin-top:4px;"><span class="tag tag-warning">${t(`⚠️ ${diag.blockedSymbols.length} 个币对受规则限制停跑`, `⚠️ ${diag.blockedSymbols.length} Pair(s) Restricted`)}</span></div>`;
+        }
+
+        const blockedMap = new Map(diag.blockedSymbols.map(b => [b.sym, isEn() ? b.reasonEn : b.reasonZh]));
+        const symsHtml = (i.symbols || []).map(sym => {
+            const reason = blockedMap.get(sym);
+            if (!reason) return `<span class="mono">${sym}</span>`;
+            return `<span class="tag tag-negative mono" title="${reason}" style="margin:1px 2px;">${sym} (${reason})</span>`;
+        }).join(', ');
+
         return `<tr>
             <td><strong>${localizeName(i.name)}</strong><div class="mono muted">${i.instance_id}</div></td>
             <td>
@@ -2261,9 +2362,9 @@ function renderAdminInstances(instances) {
                     <button class="tip-pill-btn" onclick="openStrategyGuideModal('${i.archetype}', '${safeName}')">${t('ⓘ 策略详解', 'ⓘ Strategy Guide')}</button>
                 </div>
             </td>
-            <td><span class="tag ${stCls}">${stageLabel(i.stage)}</span></td>
+            <td><span class="tag ${stCls}">${stageLabel(i.stage)}</span>${ruleImpactBadge}</td>
             <td><div style="display:flex;flex-wrap:wrap;gap:2px;">${boundHtml}</div></td>
-            <td class="mono">${i.symbols.join(', ')}</td>
+            <td>${symsHtml}</td>
             <td><span class="tag">${depthLabel(i.depth_tier)}</span></td>
             <td class="num">$${i.order_notional_usd}</td>
             <td class="num pos">${i.alpha_decay_50ms_survival_pct}%</td>
