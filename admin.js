@@ -44,6 +44,7 @@ let wsReconnectTimer = null;
 let activeGuideArch = 'spatial_taker_taker';
 let activeGuideCustomTitle = null;
 let catalogSpecsCache = [];
+let catalogWalletsCache = [];
 let presetsCache = [];
 let usersDirectoryCache = [];
 
@@ -116,8 +117,8 @@ const ADMIN_PAGE_META = {
     },
     'adm-catalog': {
         path: '系统管理后台 / 交易所与行情 / 币种精度与充提',
-        title: '币种下单精度与充提状态',
-        desc: '查看和同步各交易所最小下单单位、合约面值乘数，以及管理某币种是否因充提维护而暂停跨所搬砖。'
+        title: '单币种充提状态与交易对精度管理',
+        desc: '按单一币种（如 BTC、USDT）独立管控各交易所充币/提币状态，并同步各币对最小下单单位与合约面值（现货自动联动 Base+Quote 双币）。'
     },
     'adm-rules': {
         path: '系统管理后台 / 套利规则与策略 / 套利币对管理',
@@ -194,8 +195,8 @@ const ADMIN_PAGE_META_EN = {
     },
     'adm-catalog': {
         path: 'Admin Backend / Exchanges & Market Data / Coin Precision & Wallets',
-        title: 'Instrument Precision & Wallet Health Catalog',
-        desc: 'Sync live exchange tick/lot precision and Perp contract multipliers, and pause cross-exchange spatial trading when deposits/withdrawals are suspended.'
+        title: 'Per-Coin Wallet Status & Pair Precision Catalog',
+        desc: 'Control Deposit & Withdrawal independently per single coin (e.g., BTC vs USDT), and sync pair tick/lot precision (Spot checks both Base + Quote coins; Perp checks USDT margin).'
     },
     'adm-rules': {
         path: 'Admin Backend / Arbitrage Rules & Strategies / Trading Pairs Rules',
@@ -1241,7 +1242,7 @@ const CALLOUT_EN_MAP = [
     ['欢迎使用套利系统管理后台', '<strong>Welcome to ArbitrageOS Admin Console!</strong> Complete just 3 steps to start automated multi-exchange arbitrage: ① Configure accounts &amp; fees in <strong>[Exchange Accounts]</strong> &rarr; ② Select active pairs, accounts &amp; depth in <strong>[Trading Pairs Rules]</strong> &rarr; ③ Enable or stage strategies in <strong>[Strategy Management]</strong>.'],
     ['银行级加密', '<strong>Security &amp; Gross-Up Note:</strong> You may bind multiple master or sub-accounts per exchange. API secrets are encrypted with <strong>AES-256-GCM</strong> at rest and never returned in plaintext. When BNB/OKB fee discount is unchecked, Spot Buy orders automatically gross up base quantity so net received coins match the short/sell leg.'],
     ['为什么要设置行情深度', '<strong>Why Configure Market Depth?</strong> Exchanges enforce strict WebSocket rate limits and VIP tiers (full L2 books consume high bandwidth, and Bybit caps each SUBSCRIBE frame to 10 topics). Select your default tier below — the governor automatically batches subscriptions, opens new WS shards above capacity, and <strong>unsubscribes idle pairs</strong>.'],
-    ['不同交易所对同一个币', '<strong>Precision &amp; Wallet Health Note:</strong> Exchanges define different lot steps and Perp contract multipliers (e.g., 1 OKX BTC Perp contract = 0.01 BTC). Orders are automatically quantized to cross-venue LCM steps. If an exchange suspends deposits/withdrawals, mark it paused on the right to halt spatial arbitrage on that asset.'],
+    ['不同交易所对同一个币', '<strong>Precision &amp; Per-Coin Wallet Health Note:</strong> Exchanges define different lot steps and Perp contract multipliers (e.g., 1 OKX BTC Perp contract = 0.01 BTC). <strong>Important: Deposit &amp; Withdrawal status belongs to each Single Coin (e.g. BTC or USDT), NOT to a trading pair</strong> — toggle Deposit and Withdrawal independently per coin in <strong>[1. Per-Coin Exchange Wallet Matrix]</strong> below. Spot pairs (such as <code>BTC/USDT</code> or <code>ETH/BTC</code>) automatically validate <strong>both Base + Quote coins</strong>, while Perp contracts have no chain transfer and validate only <code>USDT</code> margin.'],
     ['核心配置页', '<strong>Core Routing Matrix:</strong> Govern <strong>which trading pairs are allowed, which exchange accounts trade each pair, and per-symbol market depth overrides</strong>. Use the toggle switch to enable/unsubscribe pairs on the fly, or click <strong>[Edit]</strong> to bind accounts and thresholds.'],
     ['为什么要用系统的跨所划转登记', '<strong>Why Use Protected Cross-Exchange Transfers?</strong> Spatial arbitrage eventually shifts USDT to Venue A and Coins to Venue B. Initiating transfers below: 1) Auto-selects the cheapest open blockchain on both venues (e.g., Arbitrum at $0.10 fee); 2) <strong>In-Flight NAV Protection:</strong> funds confirming on-chain remain counted in Protected Total NAV so withdrawals never false-trigger the Daily Drawdown Kill-Switch.'],
     ['什么是现货底仓保值对冲', '<strong>What Is Macro Spot Working-Inventory Hedging?</strong> Cross-exchange spatial arbitrage requires holding working BTC/ETH/SOL spot inventory ready to sell. Click <strong>[Sync 100% Base-Inventory Hedge]</strong> below to open matching 1x Perp shorts against your aggregate spot holdings — locking in USD principal value even if the crypto market drops 20%.'],
@@ -1253,6 +1254,8 @@ const STATIC_ATTR_EN = {
     '点击配置独立后端 Control-API / Desk-API 地址': 'Click to configure separated Control-API / Desk-API endpoint',
     '按币种搜索 (如 BTC、ETH、SOL)...': 'Filter by pair (e.g. BTC, ETH, SOL)...',
     '搜索币对或交易所 (如 ETH、OKX)...': 'Search pair or exchange (e.g. ETH, OKX)...',
+    '搜索单一币种或交易所，如 USDT、BTC、BINANCE...': 'Search single coin or exchange (e.g. USDT, BTC, BINANCE)...',
+    '搜索币对或交易所，例如 BTC/USDT、ETH/BTC...': 'Search pair or exchange (e.g. BTC/USDT, ETH/BTC)...',
     '搜索币对，例如 BTC 或 ARB...': 'Search pair (e.g. BTC or ARB)...',
     '搜索币对 (如 BTC、ARB、XRP)...': 'Search pair (e.g. BTC, ARB, XRP)...',
     '模拟盘无需填写': 'Leave blank in Paper mode',
@@ -1543,6 +1546,22 @@ const STATIC_TEXT_EN = {
     '现货/合约': 'Instrument',
     '采用的深度档位': 'Active Depth Tier',
     '实际发送给交易所的频道名': 'Native Exchange WS Channel',
+    '一、各交易所单币种钱包充提状态管理（按单一币种独立控制「充币」与「提币」）': '1. Per-Coin Exchange Wallet Matrix (Independent Deposit & Withdrawal Control per Single Coin)',
+    '二、交易币对下单精度与合约面值规则表（现货联动 Base + Quote 双币状态 · 永续合约免链上充提）': '2. Trading Pair Order Precision & Multiplier Specs (Spot Links Base + Quote Coins · Perp Exempt from Chain Transfer)',
+    '全部充提状态': 'All Wallet States',
+    '仅看充币或提币暂停': 'Suspended Deposit/Withdraw Only',
+    '重置筛选': 'Reset Filter',
+    '单一币种': 'Single Coin',
+    '币种用途角色': 'Coin Role',
+    '当前开放公链网络': 'Open Chain Networks',
+    '充币状态 (Deposit)': 'Deposit Status',
+    '提币状态 (Withdraw)': 'Withdrawal Status',
+    '整币快捷操作': 'Quick Action',
+    '全部市场类型': 'All Instruments',
+    '仅看现货 (Spot)': 'Spot Only',
+    '仅看永续合约 (Perp)': 'Perp Futures Only',
+    '交易币对 (基础币 / 计价币)': 'Trading Pair (Base / Quote)',
+    '关联币种充提状态（双币明细）': 'Linked Coin Wallet Status (Base + Quote)',
     '从交易所官网同步最新精度规则': 'Sync Live Exchange Precision Specs',
     '最小价格变动': 'Price Tick',
     '最小数量单位': 'Lot Step',
@@ -2281,24 +2300,182 @@ function renderTreasuryView(tr) {
     </tr>`).join('') || `<tr><td colspan="8" class="muted">${t('暂无跨所提币划转记录', 'No cross-exchange transfer records')}</td></tr>`);
 }
 
+function synthesizeWalletsFromSpecs(specs) {
+    const map = new Map();
+    for (const s of (specs || [])) {
+        if (!s || !s.exchange) continue;
+        const [rawBase, rawQuote] = String(s.symbol || '').split('/');
+        const base = s.base_asset || rawBase || '';
+        const quote = s.quote_asset || rawQuote || '';
+        if (base) {
+            const k = `${s.exchange}:${base}`;
+            if (!map.has(k)) {
+                map.set(k, {
+                    exchange: s.exchange,
+                    asset: base,
+                    deposit_enabled: s.deposit_enabled !== false,
+                    withdraw_enabled: s.withdraw_enabled !== false,
+                    open_chains: []
+                });
+            }
+        }
+        if (quote) {
+            const k = `${s.exchange}:${quote}`;
+            if (!map.has(k)) {
+                map.set(k, {
+                    exchange: s.exchange,
+                    asset: quote,
+                    deposit_enabled: s.quote_deposit_enabled !== false,
+                    withdraw_enabled: s.quote_withdraw_enabled !== false,
+                    open_chains: []
+                });
+            }
+        }
+    }
+    return Array.from(map.values());
+}
+
+function getAssetWalletStatus(exchange, asset) {
+    const ex = String(exchange || '').toLowerCase();
+    const coin = String(asset || '').toUpperCase();
+    const found = catalogWalletsCache.find(w => String(w.exchange).toLowerCase() === ex && String(w.asset).toUpperCase() === coin);
+    if (found) return found;
+    return { exchange: ex, asset: coin, deposit_enabled: true, withdraw_enabled: true, open_chains: [] };
+}
+
+function describeAssetRole(asset) {
+    const a = String(asset || '').toUpperCase();
+    if (a === 'USDT') return `<span class="tag tag-cyan">${t('核心计价币 + 合约结算保证金', 'Primary Quote + Perp Margin')}</span>`;
+    if (a === 'USDC' || a === 'FDUSD') return `<span class="tag">${t('稳定币基础币', 'Stablecoin Base')}</span>`;
+    if (a === 'BTC' || a === 'ETH') return `<span class="tag tag-cyan">${t('主流基础币 + 跨币对计价币', 'Major Base + Cross-Pair Quote')}</span>`;
+    return `<span class="tag">${t('现货交易基础币', 'Spot Base Coin')}</span>`;
+}
+
+function formatCoinFlagBadge(coin, depOpen, wdOpen, prefixLabel) {
+    const label = prefixLabel ? `${prefixLabel} ${coin}` : coin;
+    if (depOpen && wdOpen) {
+        return `<span class="tag tag-positive">${label}: ${t('充✓ 提✓', 'Dep✓ Wd✓')}</span>`;
+    }
+    if (!depOpen && !wdOpen) {
+        return `<span class="tag tag-negative">${label}: ${t('充提均暂停', 'Dep✕ Wd✕')}</span>`;
+    }
+    if (!depOpen) {
+        return `<span class="tag tag-negative">${label}: ${t('充币暂停 · 提✓', 'Dep✕ · Wd✓')}</span>`;
+    }
+    return `<span class="tag tag-negative">${label}: ${t('充✓ · 提币暂停', 'Dep✓ · Wd✕')}</span>`;
+}
+
+function renderAssetWalletsTable() {
+    const kwRaw = (document.getElementById('search-wallet-asset')?.value || '').trim().toUpperCase();
+    const tokens = kwRaw ? kwRaw.split(/[\s,/|]+/).filter(Boolean) : [];
+    const statusFilter = document.getElementById('filter-wallet-status')?.value || 'all';
+
+    const all = catalogWalletsCache.length ? catalogWalletsCache : synthesizeWalletsFromSpecs(catalogSpecsCache);
+    const abnormalCount = all.filter(w => !w.deposit_enabled || !w.withdraw_enabled).length;
+    const sumEl = document.getElementById('asset-wallets-summary');
+    if (sumEl) {
+        if (abnormalCount === 0) {
+            sumEl.className = 'tag tag-positive';
+            sumEl.textContent = t(`全部 ${all.length} 项单币钱包充提正常`, `All ${all.length} Coin Wallets Open`);
+        } else {
+            sumEl.className = 'tag tag-negative';
+            sumEl.textContent = t(`${abnormalCount} 项单币充提暂停中 · ${all.length - abnormalCount} 项正常`, `${abnormalCount} Coin Wallets Impaired · ${all.length - abnormalCount} Open`);
+        }
+    }
+
+    const rows = all.filter(w => {
+        if (statusFilter === 'abnormal' && w.deposit_enabled && w.withdraw_enabled) return false;
+        if (!tokens.length) return true;
+        const exUp = String(w.exchange).toUpperCase();
+        const coinUp = String(w.asset).toUpperCase();
+        const exTokens = tokens.filter(tk => ['BINANCE', 'OKX', 'BYBIT', 'ASTRALX'].includes(tk));
+        const coinTokens = tokens.filter(tk => !['BINANCE', 'OKX', 'BYBIT', 'ASTRALX'].includes(tk));
+        const exMatch = !exTokens.length || exTokens.some(tk => exUp.includes(tk));
+        const coinMatch = !coinTokens.length || coinTokens.some(tk => coinUp.includes(tk) || exUp.includes(tk));
+        return exMatch && coinMatch;
+    });
+
+    setHtml('asset-wallets-tbody', rows.map(w => {
+        const dep = w.deposit_enabled !== false;
+        const wd = w.withdraw_enabled !== false;
+        const bothOpen = dep && wd;
+        const chainsHtml = (w.open_chains && w.open_chains.length)
+            ? w.open_chains.map(c => `<span class="tag">${c}</span>`).join(' ')
+            : `<span class="muted">${t('默认主网通道', 'Native Mainnet')}</span>`;
+        return `<tr>
+            <td class="mono"><strong>${w.asset}</strong></td>
+            <td><strong>${String(w.exchange).toUpperCase()}</strong></td>
+            <td>${describeAssetRole(w.asset)}</td>
+            <td>${chainsHtml}</td>
+            <td>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span class="tag ${dep ? 'tag-positive' : 'tag-negative'}">${dep ? t('充币正常', 'Deposit Open') : t('充币暂停', 'Deposit Paused')}</span>
+                    <button class="btn btn-xs" onclick="setAssetWalletStatus('${w.exchange}', '${w.asset}', ${!dep}, ${wd})">${dep ? t('暂停充币', 'Pause Dep') : t('恢复充币', 'Open Dep')}</button>
+                </div>
+            </td>
+            <td>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span class="tag ${wd ? 'tag-positive' : 'tag-negative'}">${wd ? t('提币正常', 'Withdraw Open') : t('提币暂停', 'Withdraw Paused')}</span>
+                    <button class="btn btn-xs" onclick="setAssetWalletStatus('${w.exchange}', '${w.asset}', ${dep}, ${!wd})">${wd ? t('暂停提币', 'Pause Wd') : t('恢复提币', 'Open Wd')}</button>
+                </div>
+            </td>
+            <td>
+                <button class="btn btn-xs ${bothOpen ? '' : 'btn-success'}" onclick="setAssetWalletStatus('${w.exchange}', '${w.asset}', ${!bothOpen}, ${!bothOpen})">${bothOpen ? t('一键暂停充提', 'Suspend Both') : t('一键恢复充提', 'Restore Both')}</button>
+            </td>
+        </tr>`;
+    }).join('') || `<tr><td colspan="7" class="muted">${t('没有匹配筛选条件的单币种钱包记录', 'No matching coin wallet entries')}</td></tr>`);
+}
+
 function renderCatalogTable() {
     const kw = (document.getElementById('search-catalog')?.value || '').trim().toUpperCase();
-    const rows = catalogSpecsCache.filter(s => !kw || s.symbol.includes(kw) || s.exchange.toUpperCase().includes(kw));
-    setHtml('catalog-tbody', rows.slice(0, 64).map(s => {
-        const healthy = s.deposit_enabled && s.withdraw_enabled;
+    const instFilter = document.getElementById('filter-catalog-inst')?.value || 'all';
+    const rows = catalogSpecsCache.filter(s => {
+        if (instFilter !== 'all' && s.instrument !== instFilter) return false;
+        return !kw || s.symbol.includes(kw) || s.exchange.toUpperCase().includes(kw);
+    });
+    setHtml('catalog-tbody', rows.slice(0, 96).map(s => {
+        const [rawBase, rawQuote] = String(s.symbol || '').split('/');
+        const base = s.base_asset || rawBase || 'BTC';
+        const quote = s.quote_asset || rawQuote || 'USDT';
+        const baseW = getAssetWalletStatus(s.exchange, base);
+        const quoteW = getAssetWalletStatus(s.exchange, quote);
+        const baseDep = s.deposit_enabled !== undefined ? s.deposit_enabled : baseW.deposit_enabled;
+        const baseWd = s.withdraw_enabled !== undefined ? s.withdraw_enabled : baseW.withdraw_enabled;
+        const quoteDep = s.quote_deposit_enabled !== undefined ? s.quote_deposit_enabled : quoteW.deposit_enabled;
+        const quoteWd = s.quote_withdraw_enabled !== undefined ? s.quote_withdraw_enabled : quoteW.withdraw_enabled;
+
+        let walletBadgesHtml = '';
+        let actionHtml = '';
+        if (s.instrument === 'spot') {
+            walletBadgesHtml = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                ${formatCoinFlagBadge(base, baseDep, baseWd, t('基础币', 'Base'))}
+                ${formatCoinFlagBadge(quote, quoteDep, quoteWd, t('计价币', 'Quote'))}
+            </div>`;
+            actionHtml = `<button class="btn btn-xs" onclick="focusPairWallets('${s.exchange}', '${base}', '${quote}')">${t(`管理 ${base}/${quote} 充提`, `Manage ${base}/${quote}`)}</button>`;
+        } else {
+            walletBadgesHtml = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <span class="tag">${t('合约无链上充提', 'Perp: No Chain Transfer')}</span>
+                ${formatCoinFlagBadge(quote, quoteDep, quoteWd, t('保证金', 'Margin'))}
+            </div>`;
+            actionHtml = `<button class="btn btn-xs" onclick="focusPairWallets('${s.exchange}', '${quote}', '')">${t(`管理 ${quote} 保证金`, `Manage ${quote}`)}</button>`;
+        }
+
         return `<tr>
-            <td class="mono"><strong>${s.symbol}</strong></td>
+            <td class="mono">
+                <strong>${s.symbol}</strong>
+                <div class="muted" style="font-size:11px;">${t(`基础币: ${base} · 计价币: ${quote}`, `Base: ${base} · Quote: ${quote}`)}</div>
+            </td>
             <td>${s.exchange.toUpperCase()}</td>
-            <td><span class="tag">${s.instrument === 'spot' ? t('现货', 'Spot') : t('永续合约', 'Perp')}</span></td>
+            <td><span class="tag ${s.instrument === 'spot' ? 'tag-cyan' : ''}">${s.instrument === 'spot' ? t('现货', 'Spot') : t('永续合约', 'Perp')}</span></td>
             <td class="num">${s.price_tick}</td>
             <td class="num">${s.qty_step}</td>
             <td class="num cyan-text">${s.contract_multiplier}</td>
             <td class="num">$${s.min_notional_usd}</td>
             <td class="num">${s.instrument === 'perp' ? s.funding_interval_hours + t(' 小时', 'h') : '--'}</td>
-            <td><span class="tag ${healthy ? 'tag-positive' : 'tag-negative'}">${healthy ? t('充提正常', 'Wallets Open') : t('充提维护暂停', 'Wallets Suspended')}</span></td>
-            <td><button class="btn btn-xs" onclick="toggleWalletHealth('${s.exchange}', '${s.symbol}', ${!healthy})">${healthy ? t('标记充提暂停', 'Mark Suspended') : t('恢复充提正常', 'Mark Open')}</button></td>
+            <td>${walletBadgesHtml}</td>
+            <td>${actionHtml}</td>
         </tr>`;
-    }).join(''));
+    }).join('') || `<tr><td colspan="10" class="muted">${t('没有匹配的交易币对精度记录', 'No matching trading pair specs')}</td></tr>`);
 }
 
 async function refreshAdminExtras() {
@@ -2314,6 +2491,10 @@ async function refreshAdminExtras() {
         ]);
 
         catalogSpecsCache = catRes.specs || [];
+        catalogWalletsCache = Array.isArray(catRes.asset_wallets) && catRes.asset_wallets.length
+            ? catRes.asset_wallets
+            : synthesizeWalletsFromSpecs(catalogSpecsCache);
+        renderAssetWalletsTable();
         renderCatalogTable();
 
         const alertsPane = document.getElementById('view-adm-alerts');
@@ -2791,15 +2972,55 @@ async function syncLiveCatalog() {
     } catch (e) { showToast(e.message, true); }
 }
 
-async function toggleWalletHealth(exchange, symbol, open) {
+async function setAssetWalletStatus(exchange, asset, depositEnabled, withdrawEnabled) {
     try {
-        await apiFetch('/api/admin/catalog/wallet-status', {
+        const r = await apiFetch('/api/admin/catalog/wallet-status', {
             method: 'POST',
-            body: JSON.stringify({ exchange, symbol_or_asset: symbol, deposit_enabled: open, withdraw_enabled: open })
+            body: JSON.stringify({
+                exchange,
+                symbol_or_asset: asset,
+                deposit_enabled: Boolean(depositEnabled),
+                withdraw_enabled: Boolean(withdrawEnabled)
+            })
         });
-        showToast(`${exchange.toUpperCase()} 的 ${symbol} 充提状态已设为：${open ? '正常开放' : '维护暂停(禁止跨所搬砖)'}`);
-        refreshAdminExtras();
+        if (Array.isArray(r.specs)) catalogSpecsCache = r.specs;
+        if (Array.isArray(r.asset_wallets)) catalogWalletsCache = r.asset_wallets;
+        renderAssetWalletsTable();
+        renderCatalogTable();
+        const depTxt = depositEnabled ? t('充币开放', 'Dep Open') : t('充币暂停', 'Dep Paused');
+        const wdTxt = withdrawEnabled ? t('提币开放', 'Wd Open') : t('提币暂停', 'Wd Paused');
+        showToast(t(
+            `${String(exchange).toUpperCase()} 单一币种 ${asset} 已更新：${depTxt} · ${wdTxt}`,
+            `${String(exchange).toUpperCase()} ${asset} updated: ${depTxt} · ${wdTxt}`
+        ));
     } catch (e) { showToast(e.message, true); }
+}
+
+async function toggleWalletHealth(exchange, symbolOrAsset, open) {
+    return setAssetWalletStatus(exchange, symbolOrAsset, open, open);
+}
+
+function focusPairWallets(exchange, baseAsset, quoteAsset) {
+    const input = document.getElementById('search-wallet-asset');
+    const statusSel = document.getElementById('filter-wallet-status');
+    if (statusSel) statusSel.value = 'all';
+    if (input) {
+        const coins = [baseAsset, quoteAsset].filter(Boolean).join(' ');
+        input.value = `${String(exchange).toUpperCase()} ${coins}`.trim();
+    }
+    renderAssetWalletsTable();
+    const panel = document.getElementById('panel-asset-wallets');
+    if (panel && typeof panel.scrollIntoView === 'function') {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+function resetWalletFilter() {
+    const input = document.getElementById('search-wallet-asset');
+    const statusSel = document.getElementById('filter-wallet-status');
+    if (input) input.value = '';
+    if (statusSel) statusSel.value = 'all';
+    renderAssetWalletsTable();
 }
 
 async function quickToggleRule(symbol, enabled) {

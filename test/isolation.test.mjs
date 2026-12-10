@@ -37,10 +37,14 @@ assert.ok(js.includes('/api/admin/database/test') && js.includes('/api/admin/dat
 assert.ok(html.includes('id="inst-archetype"') && html.includes('id="inst-acc-checkboxes"'), 'Missing 3D Exchange Account x Strategy binding controls');
 assert.ok(js.includes('account_ids: accountIds') && js.includes('deleteInstance('), 'Missing account_ids persistence or deleteInstance handler');
 
-// 4. Must contain ZERO observation-desk views, ZERO portal switchers, ZERO simulated role dropdowns
+// 5. Must separate Per-Coin Deposit/Withdrawal Matrix from Pair Precision Table (explicit Base + Quote coin wallet badges & Perp margin distinction)
+assert.ok(html.includes('id="asset-wallets-tbody"') && html.includes('id="filter-catalog-inst"'), 'Missing dedicated Per-Coin Wallet Matrix or catalog instrument filter');
+assert.ok(js.includes('setAssetWalletStatus(') && js.includes('renderAssetWalletsTable(') && js.includes('quote_deposit_enabled'), 'Missing independent per-coin deposit/withdrawal handlers or dual-coin Base+Quote rendering');
+
+// 6. Must contain ZERO observation-desk views, ZERO portal switchers, ZERO simulated role dropdowns
 for (const forbidden of ['view-desk-', 'rbac-role-select', 'X-Simulated-Role', 'portal-switcher', 'switchPortal']) {
     assert.ok(!html.includes(forbidden), `Forbidden artifact '${forbidden}' found in admin-web index.html`);
     assert.ok(!js.includes(forbidden), `Forbidden artifact '${forbidden}' found in admin.js`);
 }
 
-console.log('[PASS] cex-arbitrage-admin-web physical isolation, Cloud PostgreSQL/MySQL UI, 6-strategy guides & enterprise auth assertions passed.');
+console.log('[PASS] cex-arbitrage-admin-web physical isolation, per-coin wallet matrix, Cloud PostgreSQL/MySQL UI, 6-strategy guides & enterprise auth assertions passed.');
