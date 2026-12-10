@@ -107,7 +107,7 @@ const ADMIN_PAGE_META = {
     'adm-accounts': {
         path: '系统管理后台 / 交易所与行情 / 交易所账户管理',
         title: '交易所账户管理',
-        desc: '添加和管理 Binance、OKX、Bybit 账号、运行环境（模拟盘/测试网/实盘）、手续费率与 API 密钥。'
+        desc: '添加和管理 Binance、OKX、Bybit、AstralX 账号、运行环境（模拟盘/测试网/实盘）、手续费率与 API 密钥。'
     },
     'adm-subscriptions': {
         path: '系统管理后台 / 交易所与行情 / 行情深度与订阅',
@@ -156,7 +156,7 @@ const ADMIN_PAGE_META = {
     },
     'adm-fleet': {
         path: '系统管理后台 / 集群调度与权限 / 执行节点与策略调度',
-        title: 'v3.0 分布式执行节点集群与策略亲和调度中心',
+        title: 'v4.0 分布式执行节点集群与策略亲和调度中心',
         desc: '查看所有自动上报的 arb-worker 交易节点，支持将任意策略按「最低交易所延迟亲和 / 最低负载 / 手动指定机器」热迁移，内置防脑裂租约锁、优雅排空与宕机自动漂移。'
     },
     'adm-cluster': {
@@ -185,7 +185,7 @@ const ADMIN_PAGE_META_EN = {
     'adm-accounts': {
         path: 'Admin Backend / Exchanges & Market Data / Exchange Accounts',
         title: 'Exchange Accounts & Encrypted Vault',
-        desc: 'Manage Binance, OKX, and Bybit accounts/sub-accounts, environments (Paper / Testnet / Mainnet), UTA margin mode, fee tiers, and AES-256-GCM API keys.'
+        desc: 'Manage Binance, OKX, Bybit, and AstralX accounts/sub-accounts, environments (Paper / Testnet / Mainnet), UTA margin mode, fee tiers, and AES-256-GCM API keys.'
     },
     'adm-subscriptions': {
         path: 'Admin Backend / Exchanges & Market Data / Market Depth Settings',
@@ -1166,7 +1166,8 @@ const BUILTIN_ZH_NAMES = {
     'VIP Volume Farming & Zero-Fee Rebalancer': 'VIP 晋升刷量与零费率搬仓策略',
     'Binance Master (Classic)': '币安主账户 (普通分仓)',
     'OKX Institutional UTA': '欧易统一保证金账户 (UTA)',
-    'Bybit Prop Sub-01 (UTA)': 'Bybit 做市子账户 (UTA)'
+    'Bybit Prop Sub-01 (UTA)': 'Bybit 做市子账户 (UTA)',
+    'AstralX Prop Master (Cross)': 'AstralX 机构主账户 (全仓)'
 };
 
 function localizeName(raw) {
@@ -1216,6 +1217,7 @@ function localizeTradeSummary(raw) {
         .replace(/\bon Binance\b/gi, '于币安')
         .replace(/\bon OKX\b/gi, '于欧易')
         .replace(/\bon Bybit\b/gi, '于Bybit')
+        .replace(/\bon AstralX\b/gi, '于AstralX')
         .replace(/\bAPR\b/g, '年化')
         .replace(/\bCycle\b/gi, '三角闭环');
 }
@@ -1486,6 +1488,7 @@ const STATIC_TEXT_EN = {
     '事件标题': 'Alert Title',
     '详细说明': 'Details',
     '第 1 步 · 配置交易所账号': 'Step 1 · Exchange Accounts',
+    '添加 Binance / OKX / Bybit / AstralX 账户': 'Bind Binance / OKX / Bybit / AstralX Vault',
     '添加 Binance / OKX / Bybit 账户': 'Bind Binance / OKX / Bybit Vault',
     '设置您使用的是模拟盘还是实盘 API Key、普通账户还是统一保证金账户 (UTA)，以及您的手续费折扣。': 'Configure Paper/Testnet/Mainnet mode, Classic vs. Unified Trading Account (UTA), and VIP fee tiers.',
     '去配置交易所账户 →': 'Configure Accounts →',
@@ -1502,6 +1505,7 @@ const STATIC_TEXT_EN = {
     '仅看 Binance (币安)': 'Binance Only',
     '仅看 OKX (欧易)': 'OKX Only',
     '仅看 Bybit': 'Bybit Only',
+    '仅看 AstralX': 'AstralX Only',
     '+ 新增交易所账户': '+ Add Exchange Account',
     '账户标识': 'Account ID',
     '账户名称 / 交易所': 'Label / Exchange',
@@ -1620,6 +1624,12 @@ const STATIC_TEXT_EN = {
     '保存日常风控设置': 'Save Operational Risk Limits',
     '二、风控总监最高安全红线与黑天鹅保护（仅「风控总监 / 超级管理员」可修改）': '2. RiskOfficer Master Ceilings & Black-Swan Guards (RiskOfficer / SuperAdmin Only)',
     '临时隔离/恢复 Bybit 交易所': 'Toggle Bybit Fault Isolation',
+    '临时隔离/恢复 AstralX 交易所': 'Toggle AstralX Fault Isolation',
+    '禁止 Binance买 → AstralX卖': 'Block Buy Binance → Sell AstralX',
+    '禁止 AstralX买 → Binance卖': 'Block Buy AstralX → Sell Binance',
+    '禁止 OKX买 → AstralX卖': 'Block Buy OKX → Sell AstralX',
+    '禁止 AstralX买 → OKX卖': 'Block Buy AstralX → Sell OKX',
+    '账户英文标识 ID (如 bn-main, astralx-main)': 'Account Identifier (e.g., bn-main, astralx-main)',
     '单笔金额绝对上限红线 ($)': 'Hard Order Notional Ceiling ($)',
     '交易操作员在上方填写的单笔金额绝不能超过此红线。': 'QuantOperators receive HTTP 403 if operational limits exceed this hard ceiling.',
     '总持仓绝对上限红线 ($)': 'Hard Total Exposure Ceiling ($)',
@@ -1742,8 +1752,8 @@ const STATIC_TEXT_EN = {
 function applyStaticDomTranslation() {
     document.documentElement.lang = isEn() ? 'en' : 'zh-CN';
     document.title = isEn()
-        ? 'ArbitrageOS v3.0 — Separated Observation Desk & Distributed Worker Fleet Admin Console'
-        : 'ArbitrageOS v3.0 — 前后端分离量化观测端 & 分布式节点调度后台';
+        ? 'ArbitrageOS v4.0 — Enterprise Multi-CEX Governance & Distributed Fleet Admin Console'
+        : 'ArbitrageOS v4.0 — 企业级多所量化管理与分布式节点调度后台';
 
     // 1. Translate callout banners cleanly while preserving HTML formatting
     document.querySelectorAll('.help-callout').forEach(el => {

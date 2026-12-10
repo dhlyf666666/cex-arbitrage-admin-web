@@ -264,7 +264,7 @@
                         <div class="step-card">
                             <div>
                                 <span class="tag tag-cyan">第 1 步 · 配置交易所账号</span>
-                                <h3 style="font-size:15px;margin:8px 0 4px;">添加 Binance / OKX / Bybit 账户</h3>
+                                <h3 style="font-size:15px;margin:8px 0 4px;">添加 Binance / OKX / Bybit / AstralX 账户</h3>
                                 <p class="muted">设置您使用的是模拟盘还是实盘 API Key、普通账户还是统一保证金账户 (UTA)，以及您的手续费折扣。</p>
                             </div>
                             <button class="btn btn-admin" onclick="switchView('adm-accounts')">去配置交易所账户 →</button>
@@ -309,6 +309,7 @@
                                     <option value="binance">仅看 Binance (币安)</option>
                                     <option value="okx">仅看 OKX (欧易)</option>
                                     <option value="bybit">仅看 Bybit</option>
+                                    <option value="astralx">仅看 AstralX</option>
                                 </select>
                             </div>
                             <button class="btn btn-admin" data-perm="super_admin" onclick="openAccountModal(null)">+ 新增交易所账户</button>
@@ -528,8 +529,8 @@
                         <div class="panel-header"><span class="panel-title">发起跨交易所资金调拨</span></div>
                         <div class="panel-body">
                             <div class="form-grid">
-                                <div class="field"><label>从哪个交易所转出</label><select id="tx-from"><option value="okx">OKX (欧易)</option><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option></select></div>
-                                <div class="field"><label>转入到哪个交易所</label><select id="tx-to"><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="okx">OKX (欧易)</option></select></div>
+                                <div class="field"><label>从哪个交易所转出</label><select id="tx-from"><option value="okx">OKX (欧易)</option><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="astralx">AstralX</option></select></div>
+                                <div class="field"><label>转入到哪个交易所</label><select id="tx-to"><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="okx">OKX (欧易)</option><option value="astralx">AstralX</option></select></div>
                                 <div class="field"><label>划转币种</label><select id="tx-asset"><option value="USDT">USDT</option><option value="ETH">ETH</option><option value="SOL">SOL</option><option value="BTC">BTC</option></select></div>
                                 <div class="field"><label>划转数量</label><input id="tx-amt" type="number" value="15000" /><span class="field-hint">系统将自动匹配双端开放且手续费最低的转账网络。</span></div>
                             </div>
@@ -625,6 +626,7 @@
                             <span class="panel-title">二、风控总监最高安全红线与黑天鹅保护（仅「风控总监 / 超级管理员」可修改）</span>
                             <div class="topbar-controls">
                                 <button class="btn btn-xs btn-danger" data-perm="risk_ceiling" onclick="toggleVenueIsolation('bybit')">临时隔离/恢复 Bybit 交易所</button>
+                                <button class="btn btn-xs btn-danger" data-perm="risk_ceiling" onclick="toggleVenueIsolation('astralx')">临时隔离/恢复 AstralX 交易所</button>
                             </div>
                         </div>
                         <div class="panel-body">
@@ -1007,6 +1009,10 @@
                         <label class="check-pill"><input type="checkbox" value="bybit->binance" /> 禁止 Bybit买 → Binance卖</label>
                         <label class="check-pill"><input type="checkbox" value="okx->bybit" /> 禁止 OKX买 → Bybit卖</label>
                         <label class="check-pill"><input type="checkbox" value="bybit->okx" /> 禁止 Bybit买 → OKX卖</label>
+                        <label class="check-pill"><input type="checkbox" value="binance->astralx" /> 禁止 Binance买 → AstralX卖</label>
+                        <label class="check-pill"><input type="checkbox" value="astralx->binance" /> 禁止 AstralX买 → Binance卖</label>
+                        <label class="check-pill"><input type="checkbox" value="okx->astralx" /> 禁止 OKX买 → AstralX卖</label>
+                        <label class="check-pill"><input type="checkbox" value="astralx->okx" /> 禁止 AstralX买 → OKX卖</label>
                     </div>
                 </div>
 
@@ -1028,7 +1034,7 @@
             <div class="modal-body">
                 <div class="form-grid-2">
                     <div class="field">
-                        <label>账户英文标识 ID (如 bn-main, okx-sub1)</label>
+                        <label>账户英文标识 ID (如 bn-main, astralx-main)</label>
                         <input id="acc-id" type="text" value="bn-sub-02" />
                     </div>
                     <div class="field">
@@ -1041,6 +1047,7 @@
                             <option value="binance">Binance (币安)</option>
                             <option value="okx">OKX (欧易)</option>
                             <option value="bybit">Bybit</option>
+                            <option value="astralx">AstralX (OpenAPI V10)</option>
                         </select>
                     </div>
                     <div class="field">

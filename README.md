@@ -25,7 +25,7 @@ Physically separated into its own frontend repository so internal governance cod
 - **Mandatory Cryptographic Session Login Gate**: Authenticates against `arb-admin-api (:8080)` (`POST /api/auth/login`) using salted `10,000`-round `PBKDF2-HMAC-SHA256` credentials. **`Viewer` (`auditor`) accounts are strictly rejected (`HTTP 403 Forbidden`)** from entering this console.
 - **Dynamic Server-Driven RBAC UI Locks**: Automatically locks controls above the signed-in operator's clearance (`SuperAdmin`, `RiskOfficer`, `QuantOperator`) while enforcing server-side Bearer validation on every REST & `/ws?token=...` frame.
 - **15 Standard 2-Level Enterprise Governance Modules** (Apple HIG Light/Dark + `EN / 中文` Bilingual):
-  - Exchange Accounts & `AES-256-GCM` Vault, 4-Tier Market Depth (`BBO` / `L2-5` / `L2-20` / `L2-50`) & WS Sharding, Precision & Wallet Health Catalog
+  - Exchange Accounts & `AES-256-GCM` Vault (`Binance`, `OKX`, `Bybit`, `AstralX OpenAPI V10`), 4-Tier Market Depth (`BBO` / `L2-5` / `L2-20` / `L2-50`) & WS Sharding, Precision & Wallet Health Catalog
   - Granular Pair × Account × Depth Routing Matrix, 6-Archetype Strategy Canary Lifecycle, Latency Backtester
   - Cross-Exchange Treasury Transfers (In-Flight Protected NAV), 100% Spot Inventory Perp Hedge
   - 2-Tier Risk Limits & Master Ceilings, Feishu / Telegram / Slack Webhooks
