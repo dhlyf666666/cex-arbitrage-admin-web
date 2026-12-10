@@ -5,6 +5,7 @@
   "type": "module",
   "description": "ArbitrageOS Standalone Enterprise Admin Console & Distributed Worker Scheduler Web (:3000 -> arb-admin-api :8080)",
   "scripts": {
+    "build": "node scripts/build-static.mjs",
     "start": "node server.mjs",
     "test": "node test/isolation.test.mjs"
   }

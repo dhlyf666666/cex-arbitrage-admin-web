@@ -28,14 +28,38 @@ for (const stratKey of [
 assert.ok(js.includes('STRATEGY_DEPLOY_SPECS') && js.includes('STRATEGY_DEPLOY_SPECS_EN'), 'Missing bilingual production deployment specs');
 assert.ok(js.includes('guide-specs-panel'), 'Missing strategy deployment specs panel renderer');
 
-// 3. Must contain Cloud PostgreSQL (default) & MySQL Persistence configuration, 15s cross-ocean timeout & 1-click connection test UI
-assert.ok(html.includes('id="db-driver"') && html.includes('value="postgres"') && html.includes('value="mysql"'), 'Missing PostgreSQL/MySQL driver selector');
-assert.ok(html.includes('id="db-url"') && html.includes('id="db-fallback-sqlite"') && html.includes('value="15000"'), 'Missing database DSN input, 15s timeout default, or SQLite fallback toggle');
-assert.ok(js.includes('/api/admin/database/test') && js.includes('/api/admin/database/config') && js.includes('formatDbErrorHtml('), 'Missing database probe, hot-switch API calls, or diagnostic formatter');
+// 3. Must NOT contain any UI database URL/driver/pool configuration forms or runtime hot-switch API calls (DB is strictly env-driven with SQLite default)
+for (const removedDbUi of [
+    'id="db-driver"',
+    'id="db-url"',
+    'id="db-max-conns"',
+    'id="db-timeout-ms"',
+    'id="db-fallback-sqlite"',
+    'testDatabaseConnection',
+    'saveDatabaseConfig',
+    '/api/admin/database/test',
+    '/api/admin/database/config'
+]) {
+    assert.ok(!html.includes(removedDbUi), `Removed DB config UI '${removedDbUi}' still present in admin-web index.html`);
+    assert.ok(!js.includes(removedDbUi), `Removed DB config logic '${removedDbUi}' still present in admin.js`);
+}
+assert.ok(html.includes('id="sys-storage-badge"') && html.includes('id="side-db-badge"'), 'Missing read-only storage engine indicator badge');
 
-// 4. Must contain 3D (Exchange Account x Symbol x Strategy) binding controls in Strategy Instance modal
-assert.ok(html.includes('id="inst-archetype"') && html.includes('id="inst-acc-checkboxes"'), 'Missing 3D Exchange Account x Strategy binding controls');
-assert.ok(js.includes('account_ids: accountIds') && js.includes('deleteInstance('), 'Missing account_ids persistence or deleteInstance handler');
+// 4. Must contain 3D (Primary Exchange + Target Arbitrage Exchanges x Symbol x Strategy) binding controls in Strategy Instance modal
+assert.ok(
+    html.includes('id="inst-archetype"')
+        && html.includes('id="inst-primary-acc"')
+        && html.includes('id="inst-target-acc-checkboxes"')
+        && html.includes('id="inst-acc-checkboxes"'),
+    'Missing Primary/Target Exchange role binding controls in Strategy modal'
+);
+assert.ok(
+    js.includes('primary_account_id: primaryAccountId')
+        && js.includes('target_account_ids: targetAccountIds')
+        && js.includes('account_ids: accountIds')
+        && js.includes('deleteInstance('),
+    'Missing primary/target account role persistence or deleteInstance handler'
+);
 
 // 5. Must separate Per-Coin Deposit/Withdrawal Matrix from Pair Precision Table (explicit Base + Quote coin wallet badges & Perp margin distinction)
 assert.ok(html.includes('id="asset-wallets-tbody"') && html.includes('id="filter-catalog-inst"'), 'Missing dedicated Per-Coin Wallet Matrix or catalog instrument filter');
@@ -45,10 +69,36 @@ assert.ok(js.includes('setAssetWalletStatus(') && js.includes('renderAssetWallet
 assert.ok(html.includes('id="rule-dup-banner"') && js.includes('onRuleSymbolInput(') && js.includes('/api/admin/rules?mode=create'), 'Missing duplicate pair rule protection');
 assert.ok(js.includes('diagnoseInstanceAgainstRules(') && js.includes('jumpToCreateStrategyForSymbol('), 'Missing Layer-1 rule impact diagnosis on Strategy rows');
 
+// 6b. Must include Recommended Region & Server Timezone auto-detection column in Exchange Accounts table
+assert.ok(html.includes('<th>推荐地区</th>'), 'Missing 推荐地区 column header in Exchange Accounts table');
+assert.ok(js.includes('resolveAccountRegionView(') && js.includes('triggerAutoAccountDiagnosticsIfNeeded('), 'Missing exchange region & timezone auto-detection renderer');
+
+// 6c. Must include full Hotcoin Global exchange integration across accounts, transfers, fault isolation, directional blocks & region profile
+assert.ok(
+    html.includes('<option value="hotcoin">Hotcoin (热币 Global)</option>')
+        && html.includes('<option value="hotcoin">仅看 Hotcoin (热币)</option>')
+        && html.includes("toggleVenueIsolation('hotcoin')")
+        && html.includes('value="binance->hotcoin"'),
+    'Missing Hotcoin Global options in admin-web index.html'
+);
+assert.ok(
+    js.includes("hotcoin: 'ap-southeast-1'")
+        && js.includes("'Hotcoin Global Master'")
+        && js.includes("'HOTCOIN'"),
+    'Missing Hotcoin Global region mapping or localization in admin.js'
+);
+
 // 7. Must contain ZERO observation-desk views, ZERO portal switchers, ZERO simulated role dropdowns
 for (const forbidden of ['view-desk-', 'rbac-role-select', 'X-Simulated-Role', 'portal-switcher', 'switchPortal']) {
     assert.ok(!html.includes(forbidden), `Forbidden artifact '${forbidden}' found in admin-web index.html`);
     assert.ok(!js.includes(forbidden), `Forbidden artifact '${forbidden}' found in admin.js`);
 }
+
+// 8. Must include Vercel / Cloudflare Pages static build configuration (`vercel.json` + `scripts/build-static.mjs`)
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const vercelCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+assert.equal(pkg.scripts?.build, 'node scripts/build-static.mjs', 'Missing npm run build script in package.json');
+assert.equal(vercelCfg.outputDirectory, 'dist', 'vercel.json outputDirectory must point to dist');
+assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'build-static.mjs')), 'Missing scripts/build-static.mjs');
 
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');

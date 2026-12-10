@@ -2,12 +2,9 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ArbitrageOS Admin Console v4.0 — 独立企业级系统管理与集群调度后台</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/styles.css?v=4.3" />
+    <link rel="stylesheet" href="/styles.css?v=5.8" />
 </head>
 <body>
     <!-- ================= v4.0 Enterprise Admin Authentication Gate ================= -->
@@ -18,29 +15,28 @@
                     <div class="auth-title">ArbitrageOS Admin <span class="brand-version">v4.0</span></div>
                     <div class="auth-subtitle">独立系统管理与分布式节点调度后台 · 对接 <code>arb-admin-api (:8080)</code></div>
                 </div>
-                <div style="display:flex;gap:6px;">
-                    <button type="button" class="btn btn-xs" onclick="toggleAdminTheme()">🌓</button>
-                    <button type="button" class="btn btn-xs" onclick="toggleLanguage()">EN/中</button>
+                <div>
+                    <button type="button" class="btn btn-xs" onclick="toggleLanguage()" aria-label="切换中英文界面">EN / 中</button>
                 </div>
             </div>
 
-            <div id="login-error" class="auth-error-box hidden"></div>
+            <div id="login-error" class="auth-error-box hidden" role="alert"></div>
 
             <form onsubmit="submitAdminLogin(event)" style="display:flex;flex-direction:column;gap:14px;">
                 <div class="field">
-                    <label>管理员 / 交易员登录账号</label>
+                    <label for="login-username">管理员 / 交易员登录账号</label>
                     <input id="login-username" type="text" autocomplete="username" placeholder="请输入账号 (如 admin / risk / trader)" required />
                 </div>
                 <div class="field">
-                    <label>登录密码</label>
+                    <label for="login-password">登录密码</label>
                     <input id="login-password" type="password" autocomplete="current-password" placeholder="请输入登录密码" required />
                 </div>
                 <button id="btn-login-submit" type="submit" class="btn btn-admin auth-submit-btn">登录企业管理后台</button>
             </form>
 
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+            <div class="auth-gateway-row">
                 <span class="muted">目标管控网关: <strong id="login-api-label" class="mono">127.0.0.1:8080</strong></span>
-                <button type="button" class="btn btn-xs" onclick="configureApiGatewayPrompt()">修改 API 地址</button>
+                <button type="button" class="btn btn-xs btn-tinted" onclick="configureApiGatewayPrompt()">修改 API 地址</button>
             </div>
 
             <details class="auth-bootstrap-note">
@@ -57,7 +53,8 @@
 
     <!-- ================= Authenticated Standalone Admin Console Shell ================= -->
     <div id="app-shell" class="app-shell admin-mode hidden">
-        <aside class="sidebar">
+        <div id="sidebar-scrim" class="sidebar-scrim" onclick="closeMobileSidebar()" aria-hidden="true"></div>
+        <aside id="app-sidebar" class="sidebar glass" aria-label="系统管理主导航">
             <div>
                 <div class="sidebar-brand">
                     <div class="brand-title">
@@ -70,102 +67,147 @@
                 <div id="nav-admin-menu">
                     <!-- 一级菜单 1：快速开始 -->
                     <div class="menu-section">
-                        <button class="menu-group-header" onclick="toggleMenuGroup('grp-start')">
-                            <span data-i18n="g_start">快速开始</span><span>▾</span>
+                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('grp-start', this)">
+                            <span data-i18n="g_start">快速开始</span><span aria-hidden="true">▾</span>
                         </button>
                         <nav id="grp-start" class="side-nav">
-                            <button class="side-btn active" data-view="adm-wizard" onclick="switchView('adm-wizard')">
-                                <span data-i18n="m_wizard">新手配置向导</span>
+                            <button class="side-btn active" type="button" aria-current="page" data-view="adm-wizard" onclick="switchView('adm-wizard')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
+                                    <span data-i18n="m_wizard">新手配置向导</span>
+                                </span>
                             </button>
                         </nav>
                     </div>
 
                     <!-- 一级菜单 2：交易所与行情 -->
                     <div class="menu-section">
-                        <button class="menu-group-header" onclick="toggleMenuGroup('grp-ex')">
-                            <span data-i18n="g_ex">交易所与行情</span><span>▾</span>
+                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('grp-ex', this)">
+                            <span data-i18n="g_ex">交易所与行情</span><span aria-hidden="true">▾</span>
                         </button>
                         <nav id="grp-ex" class="side-nav">
-                            <button class="side-btn" data-view="adm-accounts" onclick="switchView('adm-accounts')">
-                                <span data-i18n="m_accounts">交易所账户管理</span>
+                            <button class="side-btn" type="button" data-view="adm-accounts" onclick="switchView('adm-accounts')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>
+                                    <span data-i18n="m_accounts">交易所账户管理</span>
+                                </span>
                                 <span id="badge-accounts" class="nav-count">3</span>
                             </button>
-                            <button class="side-btn" data-view="adm-subscriptions" onclick="switchView('adm-subscriptions')">
-                                <span data-i18n="m_subs">行情深度与订阅</span>
+                            <button class="side-btn" type="button" data-view="adm-subscriptions" onclick="switchView('adm-subscriptions')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+                                    <span data-i18n="m_subs">行情深度与订阅</span>
+                                </span>
                             </button>
-                            <button class="side-btn" data-view="adm-catalog" onclick="switchView('adm-catalog')">
-                                <span data-i18n="m_catalog">币种精度与充提</span>
+                            <button class="side-btn" type="button" data-view="adm-catalog" onclick="switchView('adm-catalog')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>
+                                    <span data-i18n="m_catalog">币种精度与充提</span>
+                                </span>
                             </button>
                         </nav>
                     </div>
 
                     <!-- 一级菜单 3：套利规则与策略 -->
                     <div class="menu-section">
-                        <button class="menu-group-header" onclick="toggleMenuGroup('grp-rule')">
-                            <span data-i18n="g_rule">套利规则与策略</span><span>▾</span>
+                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('grp-rule', this)">
+                            <span data-i18n="g_rule">套利规则与策略</span><span aria-hidden="true">▾</span>
                         </button>
                         <nav id="grp-rule" class="side-nav">
-                            <button class="side-btn" data-view="adm-rules" onclick="switchView('adm-rules')">
-                                <span data-i18n="m_rules">套利币对管理</span>
+                            <button class="side-btn" type="button" data-view="adm-rules" onclick="switchView('adm-rules')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+                                    <span data-i18n="m_rules">套利币对管理</span>
+                                </span>
                             </button>
-                            <button class="side-btn" data-view="adm-instances" onclick="switchView('adm-instances')">
-                                <span data-i18n="m_inst">套利策略管理</span>
+                            <button class="side-btn" type="button" data-view="adm-instances" onclick="switchView('adm-instances')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                                    <span data-i18n="m_inst">套利策略管理</span>
+                                </span>
                                 <span id="badge-instances" class="nav-count">5</span>
                             </button>
-                            <button class="side-btn" data-view="adm-backtest" onclick="switchView('adm-backtest')">
-                                <span data-i18n="m_backtest">策略历史回测</span>
+                            <button class="side-btn" type="button" data-view="adm-backtest" onclick="switchView('adm-backtest')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+                                    <span data-i18n="m_backtest">策略历史回测</span>
+                                </span>
                             </button>
                         </nav>
                     </div>
 
                     <!-- 一级菜单 4：资金与对冲管理 -->
                     <div class="menu-section">
-                        <button class="menu-group-header" onclick="toggleMenuGroup('grp-fund')">
-                            <span data-i18n="g_fund">资金与对冲管理</span><span>▾</span>
+                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('grp-fund', this)">
+                            <span data-i18n="g_fund">资金与对冲管理</span><span aria-hidden="true">▾</span>
                         </button>
                         <nav id="grp-fund" class="side-nav">
-                            <button class="side-btn" data-view="adm-treasury" onclick="switchView('adm-treasury')">
-                                <span data-i18n="m_treasury">跨所资金与划转</span>
+                            <button class="side-btn" type="button" data-view="adm-treasury" onclick="switchView('adm-treasury')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5-5 5 5"/><path d="M17 14l-5 5-5-5"/></svg>
+                                    <span data-i18n="m_treasury">跨所资金与划转</span>
+                                </span>
                             </button>
-                            <button class="side-btn" data-view="adm-hedge" onclick="switchView('adm-hedge')">
-                                <span data-i18n="m_hedge">现货底仓保值对冲</span>
+                            <button class="side-btn" type="button" data-view="adm-hedge" onclick="switchView('adm-hedge')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                    <span data-i18n="m_hedge">现货底仓保值对冲</span>
+                                </span>
                             </button>
                         </nav>
                     </div>
 
                     <!-- 一级菜单 5：风控与消息通知 -->
                     <div class="menu-section">
-                        <button class="menu-group-header" onclick="toggleMenuGroup('grp-risk')">
-                            <span data-i18n="g_risk">风控与消息通知</span><span>▾</span>
+                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('grp-risk', this)">
+                            <span data-i18n="g_risk">风控与消息通知</span><span aria-hidden="true">▾</span>
                         </button>
                         <nav id="grp-risk" class="side-nav">
-                            <button class="side-btn" data-view="adm-risk" onclick="switchView('adm-risk')">
-                                <span data-i18n="m_risk">风控限额设置</span>
+                            <button class="side-btn" type="button" data-view="adm-risk" onclick="switchView('adm-risk')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+                                    <span data-i18n="m_risk">风控限额设置</span>
+                                </span>
                             </button>
-                            <button class="side-btn" data-view="adm-alerts" onclick="switchView('adm-alerts')">
-                                <span data-i18n="m_alerts">消息通知设置</span>
+                            <button class="side-btn" type="button" data-view="adm-alerts" onclick="switchView('adm-alerts')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                                    <span data-i18n="m_alerts">消息通知设置</span>
+                                </span>
                             </button>
                         </nav>
                     </div>
 
                     <!-- 一级菜单 6：集群调度与权限管理 -->
                     <div class="menu-section">
-                        <button class="menu-group-header" onclick="toggleMenuGroup('grp-sys')">
-                            <span data-i18n="g_sys">集群调度与权限</span><span>▾</span>
+                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('grp-sys', this)">
+                            <span data-i18n="g_sys">集群调度与权限</span><span aria-hidden="true">▾</span>
                         </button>
                         <nav id="grp-sys" class="side-nav">
-                            <button class="side-btn" data-view="adm-fleet" onclick="switchView('adm-fleet')">
-                                <span data-i18n="m_fleet">执行节点与策略调度</span>
+                            <button class="side-btn" type="button" data-view="adm-fleet" onclick="switchView('adm-fleet')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/></svg>
+                                    <span data-i18n="m_fleet">执行节点与策略调度</span>
+                                </span>
                                 <span id="badge-adm-workers" class="nav-count">0</span>
                             </button>
-                            <button class="side-btn" data-view="adm-cluster" onclick="switchView('adm-cluster')">
-                                <span data-i18n="m_cluster">单节点分片与压测</span>
+                            <button class="side-btn" type="button" data-view="adm-cluster" onclick="switchView('adm-cluster')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
+                                    <span data-i18n="m_cluster">单节点分片与压测</span>
+                                </span>
                             </button>
-                            <button class="side-btn" data-view="adm-users" onclick="switchView('adm-users')">
-                                <span data-i18n="m_users">角色与账号权限</span>
+                            <button class="side-btn" type="button" data-view="adm-users" onclick="switchView('adm-users')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                                    <span data-i18n="m_users">角色与账号权限</span>
+                                </span>
                             </button>
-                            <button class="side-btn" data-view="adm-system" onclick="switchView('adm-system')">
-                                <span data-i18n="m_system">云数据库与配置备份</span>
+                            <button class="side-btn" type="button" data-view="adm-system" onclick="switchView('adm-system')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                                    <span data-i18n="m_system">配置备份与审计日志</span>
+                                </span>
                             </button>
                         </nav>
                     </div>
@@ -173,29 +215,31 @@
             </div>
 
             <div class="sidebar-footer">
-                <div>配置版本: <span id="side-cfg-ver" class="pos">v1</span> · <span id="side-db-badge" class="cyan-text">PostgreSQL</span></div>
+                <div>配置版本: <span id="side-cfg-ver" class="pos">v1</span> · <span id="side-db-badge" class="cyan-text">SQLite</span></div>
                 <div>行情省流: <span id="side-ws-saved" class="cyan-text">0%</span></div>
-                <div>运行时间: <span id="side-uptime">0s</span> · <a id="link-metrics" href="http://127.0.0.1:8080/metrics" target="_blank">/metrics</a></div>
+                <div>运行时间: <span id="side-uptime">0s</span> · <a id="link-metrics" href="http://127.0.0.1:8080/metrics" target="_blank" rel="noopener noreferrer">/metrics</a></div>
             </div>
         </aside>
 
         <div class="main-area">
-            <header class="topbar">
+            <header class="topbar glass">
                 <div class="gateway-strip">
-                    <span id="badge-ws" class="tag tag-positive"><span class="dot"></span>实时连接正常</span>
-                    <button id="badge-api-origin" type="button" class="tag tag-cyan" style="cursor:pointer;border:none;" onclick="configureApiGatewayPrompt()" title="点击配置独立后端 arb-admin-api 地址">Admin-API: 127.0.0.1:8080</button>
+                    <button id="btn-sidebar-toggle" type="button" class="sidebar-toggle-btn" onclick="toggleSidebarNav()" aria-label="切换导航栏" title="显示或隐藏导航栏">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+                    </button>
+                    <span id="badge-ws" class="tag tag-positive"><span class="dot" aria-hidden="true"></span>实时连接正常</span>
+                    <button id="badge-api-origin" type="button" class="tag tag-cyan" style="cursor:pointer;" onclick="configureApiGatewayPrompt()" title="点击配置独立后端 arb-admin-api 地址">Admin-API: 127.0.0.1:8080</button>
                     <span id="badge-exec-mode" class="tag tag-cyan">当前模式: 模拟盘</span>
                     <span id="badge-feed-mode" class="tag">行情源: 自动混合</span>
                     <div id="gateway-pills" class="gateway-strip"></div>
                 </div>
                 <div class="topbar-controls">
                     <span id="auth-user-pill" class="user-profile-pill">admin · 超级管理员</span>
-                    <button class="btn btn-xs" onclick="openChangePasswordModal()">修改密码</button>
-                    <button id="btn-pause" class="btn" data-perm="strategy_edit" onclick="togglePause()">暂停自动下单</button>
-                    <button id="btn-kill" class="btn btn-danger" data-perm="strategy_edit" onclick="tripCircuitBreaker()">紧急停机</button>
-                    <button id="btn-admin-theme" class="btn" onclick="toggleAdminTheme()">深色外观</button>
-                    <button id="btn-lang" class="btn" onclick="toggleLanguage()">EN / 中文</button>
-                    <button class="btn btn-xs btn-danger" onclick="logoutAdmin()">退出登录</button>
+                    <button type="button" class="btn btn-xs" onclick="openChangePasswordModal()">修改密码</button>
+                    <button id="btn-pause" type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="togglePause()">暂停自动下单</button>
+                    <button id="btn-kill" type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="tripCircuitBreaker()">紧急停机</button>
+                    <button id="btn-lang" type="button" class="btn btn-xs" onclick="toggleLanguage()" aria-label="切换中英文">EN / 中文</button>
+                    <button type="button" class="btn btn-xs" onclick="logoutAdmin()">退出登录</button>
                 </div>
             </header>
 
@@ -203,16 +247,16 @@
                 <div id="adm-breadcrumb-path" class="breadcrumb">系统管理后台 / 快速开始 / 新手配置向导</div>
                 <div class="admin-page-title-row">
                     <div>
-                        <div id="adm-page-title" class="admin-page-title">新手配置向导</div>
-                        <div id="adm-page-desc" class="admin-page-desc">按顺序完成「1. 添加交易所账户 → 2. 选择套利币对与深度 → 3. 开启套利策略」三步即可运行。</div>
+                        <h1 id="adm-page-title" class="admin-page-title">新手配置向导</h1>
+                        <p id="adm-page-desc" class="admin-page-desc">按顺序完成「1. 添加交易所账户 → 2. 选择套利币对与深度 → 3. 开启套利策略」三步即可运行。</p>
                     </div>
                     <div id="rbac-hint" class="tag tag-cyan">已认证会话</div>
                 </div>
             </div>
 
-            <div id="cb-banner" class="banner">
+            <div id="cb-banner" class="banner" role="alert">
                 <span id="cb-reason">全局紧急风控停机已开启，系统已停止一切自动下单。</span>
-                <button class="btn btn-xs" data-perm="strategy_edit" onclick="resetCircuitBreaker()">解除停机恢复运行</button>
+                <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="resetCircuitBreaker()">解除停机恢复运行</button>
             </div>
 
             <main class="workspace">
@@ -224,33 +268,33 @@
                                 <span class="panel-title">集群运行实况与模拟盘演练台（无需切出管理后台即可执行演练与日常运维）</span>
                             </div>
                             <div class="topbar-controls">
-                                <button class="btn btn-xs btn-primary" data-perm="strategy_edit" onclick="injectScenario('spatial')">演练跨所搬砖</button>
-                                <button class="btn btn-xs btn-primary" data-perm="strategy_edit" onclick="injectScenario('funding')">演练高息期现</button>
-                                <button class="btn btn-xs btn-primary" data-perm="strategy_edit" onclick="injectScenario('triangular')">演练三角循环</button>
-                                <button class="btn btn-xs btn-primary" data-perm="strategy_edit" onclick="injectScenario('wick_sniper')">演练插针狙击</button>
-                                <button class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="injectScenario('rollback')">测试单边回滚</button>
-                                <button class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="injectScenario('frozen_wallet_trap')">测试假差价拦截</button>
-                                <button class="btn btn-xs" data-perm="strategy_edit" onclick="settleFundingCycle()">结算一次资金费</button>
-                                <button class="btn btn-xs btn-success" data-perm="strategy_edit" onclick="sweepDust()">一键归集碎币</button>
+                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="injectScenario('spatial')">演练跨所搬砖</button>
+                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="injectScenario('funding')">演练高息期现</button>
+                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="injectScenario('triangular')">演练三角循环</button>
+                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="injectScenario('wick_sniper')">演练插针狙击</button>
+                                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="injectScenario('rollback')">测试单边回滚</button>
+                                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="injectScenario('frozen_wallet_trap')">测试假差价拦截</button>
+                                <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="settleFundingCycle()">结算一次资金费</button>
+                                <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="sweepDust()">一键归集碎币</button>
                             </div>
                         </div>
                         <div class="panel-body">
                             <div class="grid-4">
                                 <div class="wf-item">
-                                    <div class="muted" style="font-size:12px;">在线执行节点 (arb-worker)</div>
-                                    <div id="adm-ov-workers" class="mono cyan-text" style="font-size:20px;font-weight:600;margin-top:4px;">0 台在线</div>
+                                    <div class="muted">在线执行节点 (arb-worker)</div>
+                                    <div id="adm-ov-workers" class="mono cyan-text wf-metric-value">0 台在线</div>
                                 </div>
                                 <div class="wf-item">
-                                    <div class="muted" style="font-size:12px;">受保护总资产净值 (NAV)</div>
-                                    <div id="adm-ov-nav" class="mono" style="font-size:20px;font-weight:600;margin-top:4px;">$0.00</div>
+                                    <div class="muted">受保护总资产净值 (NAV)</div>
+                                    <div id="adm-ov-nav" class="mono wf-metric-value">$0.00</div>
                                 </div>
                                 <div class="wf-item">
-                                    <div class="muted" style="font-size:12px;">累计落袋净利润 (已扣双边费)</div>
-                                    <div id="adm-ov-pnl" class="mono pos" style="font-size:20px;font-weight:600;margin-top:4px;">+$0.0000</div>
+                                    <div class="muted">累计落袋净利润 (已扣双边费)</div>
+                                    <div id="adm-ov-pnl" class="mono pos wf-metric-value">+$0.0000</div>
                                 </div>
                                 <div class="wf-item">
-                                    <div class="muted" style="font-size:12px;">双边成交 / 对冲持仓 / 未读告警</div>
-                                    <div id="adm-ov-pos" class="mono" style="font-size:20px;font-weight:600;margin-top:4px;">0 / 0 / 0</div>
+                                    <div class="muted">双边成交 / 对冲持仓 / 未读告警</div>
+                                    <div id="adm-ov-pos" class="mono wf-metric-value">0 / 0 / 0</div>
                                 </div>
                             </div>
                         </div>
@@ -264,26 +308,26 @@
                         <div class="step-card">
                             <div>
                                 <span class="tag tag-cyan">第 1 步 · 配置交易所账号</span>
-                                <h3 style="font-size:15px;margin:8px 0 4px;">添加 Binance / OKX / Bybit / AstralX 账户</h3>
+                                <h3>添加 Binance / OKX / Bybit / AstralX / Hotcoin 账户</h3>
                                 <p class="muted">设置您使用的是模拟盘还是实盘 API Key、普通账户还是统一保证金账户 (UTA)，以及您的手续费折扣。</p>
                             </div>
-                            <button class="btn btn-admin" onclick="switchView('adm-accounts')">去配置交易所账户 →</button>
+                            <button type="button" class="btn btn-admin" onclick="switchView('adm-accounts')">去配置交易所账户 →</button>
                         </div>
                         <div class="step-card">
                             <div>
                                 <span class="tag tag-cyan">第 2 步 · 选择套利币对与深度</span>
-                                <h3 style="font-size:15px;margin:8px 0 4px;">决定只跑哪些币、用哪些交易所</h3>
+                                <h3>决定只跑哪些币、用哪些交易所</h3>
                                 <p class="muted">比如设置 BTC 只用一档极速行情、ARB 山寨币只在币安和 Bybit 之间跑并用 20 档深度防滑点。没开启的币自动不订阅。</p>
                             </div>
-                            <button class="btn btn-admin" onclick="switchView('adm-rules')">去设置套利币对 →</button>
+                            <button type="button" class="btn btn-tinted" onclick="switchView('adm-rules')">去设置套利币对 →</button>
                         </div>
                         <div class="step-card">
                             <div>
                                 <span class="tag tag-cyan">第 3 步 · 选择并启动套利策略</span>
-                                <h3 style="font-size:15px;margin:8px 0 4px;">开启搬砖 / 吃资金费率 / 三角套利</h3>
+                                <h3>开启搬砖 / 吃资金费率 / 三角套利</h3>
                                 <p class="muted">支持一键套用成熟模板。建议新策略先选「模拟试跑（只算收益不真下单）」，观察赚钱后再切「正式运行」。</p>
                             </div>
-                            <button class="btn btn-admin" onclick="switchView('adm-instances')">去管理套利策略 →</button>
+                            <button type="button" class="btn btn-tinted" onclick="switchView('adm-instances')">去管理套利策略 →</button>
                         </div>
                     </div>
 
@@ -310,6 +354,7 @@
                                     <option value="okx">仅看 OKX (欧易)</option>
                                     <option value="bybit">仅看 Bybit</option>
                                     <option value="astralx">仅看 AstralX</option>
+                                    <option value="hotcoin">仅看 Hotcoin (热币)</option>
                                 </select>
                             </div>
                             <button class="btn btn-admin" data-perm="super_admin" onclick="openAccountModal(null)">+ 新增交易所账户</button>
@@ -317,7 +362,7 @@
                         <div class="panel-body flush table-scroll">
                             <table>
                                 <thead>
-                                    <tr><th>账户标识</th><th>账户名称 / 交易所</th><th>当前环境</th><th>账户模式</th><th>手续费优惠说明</th><th class="num">现货手续费 (挂单/吃单)</th><th class="num">合约吃单费</th><th>网络与时间同步</th><th>操作</th></tr>
+                                    <tr><th>账户标识</th><th>账户名称 / 交易所</th><th>当前环境</th><th>账户模式</th><th>手续费优惠说明</th><th class="num">现货手续费 (挂单/吃单)</th><th class="num">合约吃单费</th><th>推荐地区</th><th>网络与时间同步</th><th>操作</th></tr>
                                 </thead>
                                 <tbody id="accounts-tbody"></tbody>
                             </table>
@@ -335,20 +380,20 @@
                         <div class="panel-header"><span class="panel-title">第一步：选择全局默认盘口行情深度（点击卡片选择）</span></div>
                         <div class="panel-body">
                             <input type="hidden" id="sub-tier" value="l2_top5" />
-                            <div class="depth-cards">
-                                <div class="depth-option" data-tier="bbo" onclick="selectDepthCard('bbo')">
+                            <div class="depth-cards" role="radiogroup" aria-label="选择全局默认盘口行情深度">
+                                <div class="depth-option" role="radio" tabindex="0" aria-checked="false" data-tier="bbo" onclick="selectDepthCard('bbo')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectDepthCard('bbo');}">
                                     <div style="display:flex;justify-content:space-between;"><strong>1. 一档买一卖一极速行情 (BBO)</strong><span class="tag tag-positive">延迟最低 · 最省流量</span></div>
                                     <p class="field-hint" style="margin-top:6px;">只接收最优买一价和卖一价。无需任何交易所高阶 L2 权限，适合 BTC、ETH 等盘口极厚的主流币小额快速套利。</p>
                                 </div>
-                                <div class="depth-option selected" data-tier="l2_top5" onclick="selectDepthCard('l2_top5')">
+                                <div class="depth-option selected" role="radio" tabindex="0" aria-checked="true" data-tier="l2_top5" onclick="selectDepthCard('l2_top5')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectDepthCard('l2_top5');}">
                                     <div style="display:flex;justify-content:space-between;"><strong>2. 5 档买卖盘口深度 (L2-5档)</strong><span class="tag tag-cyan">日常默认推荐</span></div>
                                     <p class="field-hint" style="margin-top:6px;">所有交易所均免费开放。系统会综合前 5 档挂单数量计算真实成交均价，防止买一量不够导致滑点亏钱。</p>
                                 </div>
-                                <div class="depth-option" data-tier="l2_top20" onclick="selectDepthCard('l2_top20')">
+                                <div class="depth-option" role="radio" tabindex="0" aria-checked="false" data-tier="l2_top20" onclick="selectDepthCard('l2_top20')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectDepthCard('l2_top20');}">
                                     <div style="display:flex;justify-content:space-between;"><strong>3. 20 档买卖盘口深度 (L2-20档)</strong><span class="tag tag-warning">山寨币 / 中大额推荐</span></div>
                                     <p class="field-hint" style="margin-top:6px;">适合挂单较薄的山寨币（如 ARB、XRP、DOGE）或单笔金额较大的订单，精准测算吃单深度。</p>
                                 </div>
-                                <div class="depth-option" data-tier="l2_incremental50" onclick="selectDepthCard('l2_incremental50')">
+                                <div class="depth-option" role="radio" tabindex="0" aria-checked="false" data-tier="l2_incremental50" onclick="selectDepthCard('l2_incremental50')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectDepthCard('l2_incremental50');}">
                                     <div style="display:flex;justify-content:space-between;"><strong>4. 50 档本地增量订单簿 (L2-50档)</strong><span class="tag">大资金专线模式</span></div>
                                     <p class="field-hint" style="margin-top:6px;">在本地内存实时拼接 50 档深度并校验丢包序号（丢包自动重连校准），带宽消耗较高，适合云服务器专线环境。</p>
                                 </div>
@@ -567,8 +612,8 @@
                         <div class="panel-header"><span class="panel-title">发起跨交易所资金调拨</span></div>
                         <div class="panel-body">
                             <div class="form-grid">
-                                <div class="field"><label>从哪个交易所转出</label><select id="tx-from"><option value="okx">OKX (欧易)</option><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="astralx">AstralX</option></select></div>
-                                <div class="field"><label>转入到哪个交易所</label><select id="tx-to"><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="okx">OKX (欧易)</option><option value="astralx">AstralX</option></select></div>
+                                <div class="field"><label>从哪个交易所转出</label><select id="tx-from"><option value="okx">OKX (欧易)</option><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="astralx">AstralX</option><option value="hotcoin">Hotcoin (热币)</option></select></div>
+                                <div class="field"><label>转入到哪个交易所</label><select id="tx-to"><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="okx">OKX (欧易)</option><option value="astralx">AstralX</option><option value="hotcoin">Hotcoin (热币)</option></select></div>
                                 <div class="field"><label>划转币种</label><select id="tx-asset"><option value="USDT">USDT</option><option value="ETH">ETH</option><option value="SOL">SOL</option><option value="BTC">BTC</option></select></div>
                                 <div class="field"><label>划转数量</label><input id="tx-amt" type="number" value="15000" /><span class="field-hint">系统将自动匹配双端开放且手续费最低的转账网络。</span></div>
                             </div>
@@ -665,6 +710,7 @@
                             <div class="topbar-controls">
                                 <button class="btn btn-xs btn-danger" data-perm="risk_ceiling" onclick="toggleVenueIsolation('bybit')">临时隔离/恢复 Bybit 交易所</button>
                                 <button class="btn btn-xs btn-danger" data-perm="risk_ceiling" onclick="toggleVenueIsolation('astralx')">临时隔离/恢复 AstralX 交易所</button>
+                                <button class="btn btn-xs btn-danger" data-perm="risk_ceiling" onclick="toggleVenueIsolation('hotcoin')">临时隔离/恢复 Hotcoin 交易所</button>
                             </div>
                         </div>
                         <div class="panel-body">
@@ -947,77 +993,16 @@
                     </div>
                 </section>
                 <section id="view-adm-system" class="view-pane">
-                    <div class="panel">
-                        <div class="panel-header">
-                            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                                <span class="panel-title">云端持久化数据库配置（支持 PostgreSQL / MySQL 热切换，默认 PostgreSQL）</span>
-                                <span id="db-active-badge" class="tag tag-cyan">PostgreSQL</span>
-                                <span id="db-ping-label" class="mono muted" style="font-size:12px;">RTT: -- ms</span>
-                            </div>
-                            <button class="btn btn-xs" onclick="refreshDatabaseStatus()">刷新连接状态</button>
-                        </div>
-                        <div class="panel-body">
-                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px;padding:12px 14px;border-radius:10px;background:rgba(14,165,233,0.06);border:1px solid var(--border);">
-                                <div>
-                                    <div class="muted" style="font-size:12px;">当前活动存储引擎</div>
-                                    <div id="db-version-label" class="mono" style="font-weight:600;margin-top:3px;">--</div>
-                                </div>
-                                <div>
-                                    <div class="muted" style="font-size:12px;">已脱敏连接端点</div>
-                                    <div id="db-endpoint-label" class="mono cyan-text" style="font-size:12px;margin-top:3px;word-break:break-all;">--</div>
-                                </div>
-                                <div>
-                                    <div class="muted" style="font-size:12px;">9 大核心业务表已持久化记录</div>
-                                    <div id="db-counts-summary" class="mono" style="font-size:12px;margin-top:3px;">--</div>
-                                </div>
-                            </div>
-
-                            <div class="form-grid-3">
-                                <div class="field">
-                                    <label>数据库引擎类型 (driver)</label>
-                                    <select id="db-driver" onchange="onDbDriverChange()">
-                                        <option value="postgres">PostgreSQL（默认推荐：Aiven / Supabase / Neon / 云 RDS）</option>
-                                        <option value="mysql">MySQL（兼容 TiDB Cloud Serverless / PlanetScale / 云 RDS）</option>
-                                        <option value="sqlite">SQLite（本地单机文件 WAL 模式）</option>
-                                    </select>
-                                    <span class="field-hint">切换引擎时会自动初始化全部 9 张业务与加密金库表，并同步当前内存配置。</span>
-                                </div>
-                                <div class="field">
-                                    <label>最大连接池大小 (max_connections)</label>
-                                    <input id="db-max-conns" type="number" min="1" max="64" value="10" />
-                                    <span class="field-hint">免费云数据库（如 Aiven 20 连接上限）建议设为 5 ~ 10。</span>
-                                </div>
-                                <div class="field">
-                                    <label>连接超时毫秒 (connect_timeout_ms)</label>
-                                    <input id="db-timeout-ms" type="number" min="500" max="60000" value="15000" />
-                                    <span class="field-hint">跨洋 TLS + SCRAM 握手建议保持 15000 ms（交易节点纯内存 0 数据库依赖，不受影响）。</span>
-                                </div>
-                            </div>
-
-                            <div class="field" style="margin-top:10px;">
-                                <label>云数据库连接串 DSN (Connection URL — 密码保存后自动脱敏为 ****)</label>
-                                <input id="db-url" class="mono" type="text" placeholder="postgres://avnadmin:password@pg-xxx.aivencloud.com:10470/defaultdb?sslmode=require" />
-                                <span id="db-url-hint" class="field-hint">支持标准 PostgreSQL DSN（Aiven 粘贴前请确认已将 CLICK_TO:REVEAL_PASSWORD 替换为真实密码，且左上角状态为绿色 Running）与 MySQL / TiDB Cloud TLS 连接串。</span>
-                            </div>
-
-                            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px;">
-                                <label class="check-pill">
-                                    <input id="db-fallback-sqlite" type="checkbox" checked />
-                                    <span>云端 URL 未配置或冷启动连接失败时，自动降级本地 SQLite 兜底启动</span>
-                                </label>
-                                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                                    <button class="btn btn-admin" data-perm="super_admin" onclick="testDatabaseConnection()">测试数据库连接</button>
-                                    <button class="btn btn-primary btn-admin" data-perm="super_admin" onclick="saveDatabaseConfig()">保存并热切换数据库</button>
-                                </div>
-                            </div>
-
-                            <div id="db-probe-result" style="display:none;margin-top:12px;padding:10px 14px;border-radius:8px;font-size:13px;line-height:1.55;word-break:break-word;"></div>
-                        </div>
+                    <div class="help-callout">
+                        <strong>存储引擎由环境变量自动驱动：</strong>持久化数据库由服务启动环境变量决定（支持 <code>ARB_DB_DRIVER</code>、<code>ARB_DB_HOST</code>、<code>ARB_DB_PORT</code>、<code>ARB_DB_USER</code>、<code>ARB_DB_PASSWORD</code>、<code>ARB_DB_NAME</code> 或完整 <code>ARB_DATABASE_URL</code>）；若未指定任何数据库环境变量，系统自动退化使用本地嵌入式 <code>SQLite</code>（<code>data/arbitrage.db</code> WAL 模式），无需在后台手动配置数据库地址。
                     </div>
 
                     <div class="panel">
                         <div class="panel-header">
-                            <span class="panel-title">配置修改历史备份（改错参数可随时点「恢复此版本」一键还原）</span>
+                            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                                <span class="panel-title">配置修改历史备份（改错参数可随时点「恢复此版本」一键还原）</span>
+                                <span id="sys-storage-badge" class="tag tag-cyan">SQLite</span>
+                            </div>
                             <button class="btn btn-xs btn-danger" data-perm="super_admin" onclick="resetFactoryDefaults()">恢复出厂默认配置</button>
                         </div>
                         <div class="panel-body flush table-scroll">
@@ -1040,17 +1025,41 @@
                 </section>
             </main>
         </div>
+
+        <!-- 窄屏 (<900px) 底部悬浮 Liquid Glass 标签栏 (tab-bars.md) -->
+        <nav id="mobile-tabbar" class="mobile-tabbar glass" aria-label="快捷分区导航">
+            <button type="button" class="mobile-tab active" aria-current="page" data-mobile-view="adm-wizard" onclick="switchView('adm-wizard')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
+                <span>向导</span>
+            </button>
+            <button type="button" class="mobile-tab" data-mobile-view="adm-accounts" onclick="switchView('adm-accounts')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>
+                <span>账户</span>
+            </button>
+            <button type="button" class="mobile-tab" data-mobile-view="adm-instances" onclick="switchView('adm-instances')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span>策略</span>
+            </button>
+            <button type="button" class="mobile-tab" data-mobile-view="adm-fleet" onclick="switchView('adm-fleet')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/></svg>
+                <span>节点</span>
+            </button>
+            <button type="button" class="mobile-tab" onclick="openMobileSidebar()" aria-label="展开全部管理目录">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
+                <span>目录</span>
+            </button>
+        </nav>
     </div>
 
     <!-- ================= 弹窗 1：新增 / 编辑套利币对规则 Modal ================= -->
-    <div id="modal-rule" class="modal-backdrop">
+    <div id="modal-rule" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-rule-title">
         <div class="modal-card">
-            <div class="modal-header">
+            <div class="modal-header glass">
                 <span id="modal-rule-title">编辑套利币对规则</span>
-                <button class="btn btn-xs" onclick="closeModal('modal-rule')">✕ 关闭</button>
+                <button type="button" class="btn btn-xs" onclick="closeModal('modal-rule')" aria-label="关闭币对规则弹窗">取消</button>
             </div>
             <div class="modal-body">
-                <div id="rule-dup-banner" class="help-callout hidden" style="border-left-color:#f59e0b;margin-bottom:12px;"></div>
+                <div id="rule-dup-banner" class="help-callout callout-warn hidden"></div>
                 <div class="form-grid-2">
                     <div class="field">
                         <label>交易币对 (唯一主键，格式如 BTC/USDT)</label>
@@ -1122,6 +1131,12 @@
                         <label class="check-pill"><input type="checkbox" value="astralx->okx" /> 禁止 AstralX买 → OKX卖</label>
                         <label class="check-pill"><input type="checkbox" value="bybit->astralx" /> 禁止 Bybit买 → AstralX卖</label>
                         <label class="check-pill"><input type="checkbox" value="astralx->bybit" /> 禁止 AstralX买 → Bybit卖</label>
+                        <label class="check-pill"><input type="checkbox" value="binance->hotcoin" /> 禁止 Binance买 → Hotcoin卖</label>
+                        <label class="check-pill"><input type="checkbox" value="hotcoin->binance" /> 禁止 Hotcoin买 → Binance卖</label>
+                        <label class="check-pill"><input type="checkbox" value="okx->hotcoin" /> 禁止 OKX买 → Hotcoin卖</label>
+                        <label class="check-pill"><input type="checkbox" value="hotcoin->okx" /> 禁止 Hotcoin买 → OKX卖</label>
+                        <label class="check-pill"><input type="checkbox" value="bybit->hotcoin" /> 禁止 Bybit买 → Hotcoin卖</label>
+                        <label class="check-pill"><input type="checkbox" value="hotcoin->bybit" /> 禁止 Hotcoin买 → Bybit卖</label>
                     </div>
                 </div>
 
@@ -1134,16 +1149,16 @@
     </div>
 
     <!-- ================= 弹窗 2：新增 / 编辑交易所账户 Modal ================= -->
-    <div id="modal-account" class="modal-backdrop">
+    <div id="modal-account" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-acc-title">
         <div class="modal-card">
-            <div class="modal-header">
+            <div class="modal-header glass">
                 <span id="modal-acc-title">配置交易所账户</span>
-                <button class="btn btn-xs" onclick="closeModal('modal-account')">✕ 关闭</button>
+                <button type="button" class="btn btn-xs" onclick="closeModal('modal-account')" aria-label="关闭交易所账户弹窗">取消</button>
             </div>
             <div class="modal-body">
                 <div class="form-grid-2">
                     <div class="field">
-                        <label>账户英文标识 ID (如 bn-main, astralx-main)</label>
+                        <label>账户英文标识 ID (如 bn-main, hotcoin-main)</label>
                         <input id="acc-id" type="text" value="bn-sub-02" />
                     </div>
                     <div class="field">
@@ -1157,6 +1172,7 @@
                             <option value="okx">OKX (欧易)</option>
                             <option value="bybit">Bybit</option>
                             <option value="astralx">AstralX (OpenAPI V10)</option>
+                            <option value="hotcoin">Hotcoin (热币 Global)</option>
                         </select>
                     </div>
                     <div class="field">
@@ -1220,14 +1236,14 @@
     </div>
 
     <!-- ================= 弹窗 3：新建 / 编辑套利策略参数 Modal ================= -->
-    <div id="modal-instance" class="modal-backdrop">
+    <div id="modal-instance" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-inst-title">
         <div class="modal-card">
-            <div class="modal-header">
+            <div class="modal-header glass">
                 <div style="display:flex;align-items:center;gap:8px;">
                     <span id="modal-inst-title">编辑套利策略参数</span>
                     <button id="btn-inst-modal-tip" type="button" class="tip-pill-btn">ⓘ 查看该策略说明</button>
                 </div>
-                <button class="btn btn-xs" onclick="closeModal('modal-instance')">✕ 关闭</button>
+                <button type="button" class="btn btn-xs" onclick="closeModal('modal-instance')" aria-label="关闭策略参数弹窗">取消</button>
             </div>
             <div class="modal-body">
                 <input id="inst-id" type="hidden" />
@@ -1285,11 +1301,26 @@
                         <input id="inst-capital" type="number" step="500" value="15000" />
                     </div>
                 </div>
-                <div class="field">
-                    <label>该策略绑定的交易所账户（直接勾选 — 只在勾选的账户上执行，可实现 A所BTC跑A策略、B所BTC跑B策略）：</label>
-                    <div id="inst-acc-checkboxes" class="checkbox-group"></div>
-                    <span id="inst-acc-hint" class="field-hint">单所策略（期现吃息、单所三角）可只勾选 1 个交易所账户；跨所搬砖与插针狙击请勾选至少 2 个不同交易所账户。</span>
+                <!-- 跨所双边策略：显式拆分「主交易所（基准/对冲）」与「套利交易所（目标从盘）」 -->
+                <div id="inst-cross-acc-group" class="field">
+                    <div class="form-grid-2" style="margin-bottom:10px;">
+                        <div class="field" style="grid-column: 1 / -1;">
+                            <label id="inst-primary-acc-label" for="inst-primary-acc">主交易所账户（公允价格基准 &amp; 高深度对冲兜底盘 — 单选）</label>
+                            <select id="inst-primary-acc" onchange="onPrimaryAccountChange()"></select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label id="inst-target-acc-label">套利交易所账户（价格脱离检测 / 挂单 / 价差捕捉目标从盘 — 可勾选 1 个或多个）：</label>
+                        <div id="inst-target-acc-checkboxes" class="checkbox-group"></div>
+                    </div>
                 </div>
+
+                <!-- 单所闭环策略：所有交易腿均在同一交易所内闭环完成 -->
+                <div id="inst-single-acc-group" class="field hidden">
+                    <label id="inst-single-acc-label">运行交易所账户（单所内闭环完成全部交易腿，可勾选 1 个或多个账户各自独立运行）：</label>
+                    <div id="inst-acc-checkboxes" class="checkbox-group"></div>
+                </div>
+                <span id="inst-acc-hint" class="field-hint" style="display:block;margin-bottom:10px;">跨所策略严格按「主交易所 ↔ 套利交易所」星型主从配对执行，杜绝非主流小所之间盲目互打或主从倒置。</span>
                 <div class="field">
                     <label>该策略监控的交易币对（直接勾选）：</label>
                     <div id="inst-sym-checkboxes" class="checkbox-group"></div>
@@ -1302,36 +1333,36 @@
         </div>
     </div>
 
-    <!-- ================= 弹窗 4：策略详解弹出框（纯大白话讲透怎么赚钱） ================= -->
-    <div id="modal-strategy-guide" class="modal-backdrop">
+    <!-- ================= 弹窗 4：策略详解弹出框 ================= -->
+    <div id="modal-strategy-guide" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-guide-title">
         <div class="modal-card wide">
-            <div class="modal-header">
+            <div class="modal-header glass">
                 <span id="modal-guide-title">策略详解：这 6 种策略到底是怎么赚钱的？</span>
-                <button class="btn btn-xs" onclick="closeModal('modal-strategy-guide')">✕ 关闭</button>
+                <button type="button" class="btn btn-xs" onclick="closeModal('modal-strategy-guide')" aria-label="关闭策略详解弹窗">取消</button>
             </div>
             <div class="modal-body">
-                <div class="inline-seg" id="modal-seg-strategy-guide">
-                    <button class="inline-seg-btn" data-arch="spatial_taker_taker" onclick="renderModalStrategyGuide('spatial_taker_taker')">1. 跨所现货搬砖</button>
-                    <button class="inline-seg-btn" data-arch="spatial_maker_taker" onclick="renderModalStrategyGuide('spatial_maker_taker')">2. 跨所挂单搬砖</button>
-                    <button class="inline-seg-btn" data-arch="derivatives_funding_lifecycle" onclick="renderModalStrategyGuide('derivatives_funding_lifecycle')">3. 期现套利吃利息</button>
-                    <button class="inline-seg-btn" data-arch="auto_graph_triangular" onclick="renderModalStrategyGuide('auto_graph_triangular')">4. 单所三角套利</button>
-                    <button class="inline-seg-btn" data-arch="vip_volume_rebalance_assist" onclick="renderModalStrategyGuide('vip_volume_rebalance_assist')">5. 平衡仓位与刷VIP</button>
-                    <button class="inline-seg-btn" data-arch="dislocation_wick_sniper" onclick="renderModalStrategyGuide('dislocation_wick_sniper')">6. 插针脱钩狙击</button>
+                <div class="inline-seg" id="modal-seg-strategy-guide" role="group" aria-label="选择套利策略类型">
+                    <button type="button" class="inline-seg-btn" aria-pressed="true" data-arch="spatial_taker_taker" onclick="renderModalStrategyGuide('spatial_taker_taker')">1. 跨所现货搬砖</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="spatial_maker_taker" onclick="renderModalStrategyGuide('spatial_maker_taker')">2. 跨所挂单搬砖</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="derivatives_funding_lifecycle" onclick="renderModalStrategyGuide('derivatives_funding_lifecycle')">3. 期现套利吃利息</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="auto_graph_triangular" onclick="renderModalStrategyGuide('auto_graph_triangular')">4. 单所三角套利</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="vip_volume_rebalance_assist" onclick="renderModalStrategyGuide('vip_volume_rebalance_assist')">5. 平衡仓位与刷VIP</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="dislocation_wick_sniper" onclick="renderModalStrategyGuide('dislocation_wick_sniper')">6. 插针脱钩狙击</button>
                 </div>
                 <div id="modal-strategy-guide-content" style="display:flex;flex-direction:column;gap:14px;"></div>
                 <div class="form-actions">
-                    <button class="btn btn-admin" onclick="closeModal('modal-strategy-guide')">看明白了，关闭</button>
+                    <button type="button" class="btn btn-admin" onclick="closeModal('modal-strategy-guide')">完成</button>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- ================= 弹窗 5：新增 / 编辑系统 RBAC 账号 Modal ================= -->
-    <div id="modal-user" class="modal-backdrop">
+    <div id="modal-user" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-user-title">
         <div class="modal-card">
-            <div class="modal-header">
+            <div class="modal-header glass">
                 <span id="modal-user-title">新增系统账号</span>
-                <button class="btn btn-xs" onclick="closeModal('modal-user')">✕ 关闭</button>
+                <button type="button" class="btn btn-xs" onclick="closeModal('modal-user')" aria-label="关闭系统账号弹窗">取消</button>
             </div>
             <div class="modal-body">
                 <input id="usr-edit-mode" type="hidden" value="create" />
@@ -1371,11 +1402,11 @@
     </div>
 
     <!-- ================= 弹窗 6：超级管理员重置他人密码 Modal ================= -->
-    <div id="modal-reset-pwd" class="modal-backdrop">
-        <div class="modal-card" style="max-width:460px;">
-            <div class="modal-header">
+    <div id="modal-reset-pwd" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-reset-pwd-title">
+        <div class="modal-card compact">
+            <div class="modal-header glass">
                 <span id="modal-reset-pwd-title">重置账号密码</span>
-                <button class="btn btn-xs" onclick="closeModal('modal-reset-pwd')">✕ 关闭</button>
+                <button type="button" class="btn btn-xs" onclick="closeModal('modal-reset-pwd')" aria-label="关闭重置密码弹窗">取消</button>
             </div>
             <div class="modal-body">
                 <input id="rst-username" type="hidden" />
@@ -1392,31 +1423,31 @@
     </div>
 
     <!-- ================= 弹窗 7：修改当前登录账号密码 Modal ================= -->
-    <div id="modal-change-pwd" class="modal-backdrop">
-        <div class="modal-card" style="max-width:460px;">
-            <div class="modal-header">
-                <span>修改我的登录密码</span>
-                <button class="btn btn-xs" onclick="closeModal('modal-change-pwd')">✕ 关闭</button>
+    <div id="modal-change-pwd" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-change-pwd-title">
+        <div class="modal-card compact">
+            <div class="modal-header glass">
+                <span id="modal-change-pwd-title">修改我的登录密码</span>
+                <button type="button" class="btn btn-xs" onclick="closeModal('modal-change-pwd')" aria-label="关闭修改密码弹窗">取消</button>
             </div>
             <div class="modal-body">
                 <div class="field">
-                    <label>当前旧密码</label>
+                    <label for="chg-old-pwd">当前旧密码</label>
                     <input id="chg-old-pwd" type="password" autocomplete="current-password" />
                 </div>
                 <div class="field">
-                    <label>新密码 (至少 6 位，不可与旧密码相同)</label>
+                    <label for="chg-new-pwd">新密码 (至少 6 位，不可与旧密码相同)</label>
                     <input id="chg-new-pwd" type="password" autocomplete="new-password" />
                 </div>
                 <div class="form-actions">
-                    <button class="btn" onclick="closeModal('modal-change-pwd')">取消</button>
-                    <button class="btn btn-admin" onclick="submitOwnPasswordChange()">更新密码</button>
+                    <button type="button" class="btn" onclick="closeModal('modal-change-pwd')">取消</button>
+                    <button type="button" class="btn btn-admin" onclick="submitOwnPasswordChange()">更新密码</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div id="toast" class="toast"></div>
+    <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/admin.js?v=4.5"></script>
+    <script src="/admin.js?v=5.8"></script>
 </body>
 </html>

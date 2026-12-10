@@ -5,15 +5,47 @@
 
 const _runtimeCfg = (typeof window !== 'undefined' && window.__ARB_ADMIN_CONFIG__) ? window.__ARB_ADMIN_CONFIG__ : {};
 const _searchParams = new URLSearchParams(window.location.search);
-if (_searchParams.get('api')) {
-    localStorage.setItem('arb_v4_admin_api_origin', _searchParams.get('api').replace(/\/+$/, ''));
+
+/**
+ * 规范化用户或构建期环境变量输入的后端服务根地址（自动补齐协议并移除末尾 `/api` 或斜杠）。
+ * @param {string} raw 原始后端地址字符串
+ * @returns {string}
+ */
+function normalizeApiOriginInput(raw) {
+    let val = String(raw || '').trim();
+    if (!val) return '';
+    if (!/^https?:\/\//i.test(val)) {
+        const isLocalOrIp = /^(localhost|127\.0\.0\.1|\d{1,3}(?:\.\d{1,3}){3})(:\d+)?(\/|$)/i.test(val);
+        val = `${isLocalOrIp ? 'http' : 'https'}://${val}`;
+    }
+    val = val.replace(/\/+$/, '');
+    if (/\/api$/i.test(val)) {
+        val = val.replace(/\/api$/i, '');
+    }
+    return val;
 }
 
+if (_searchParams.get('api')) {
+    localStorage.setItem('arb_v4_admin_api_origin', normalizeApiOriginInput(_searchParams.get('api')));
+}
+
+/**
+ * 解析当前生效的管理后端网关地址：当 Vercel / Node 环境变量更新并重新部署时自动覆盖历史本地缓存。
+ * @returns {string}
+ */
 function computeDefaultAdminApiOrigin() {
-    const saved = localStorage.getItem('arb_v4_admin_api_origin');
-    if (saved) return saved.replace(/\/+$/, '');
+    const envBase = normalizeApiOriginInput(_runtimeCfg.adminApiBase);
+    const prevEnvBase = localStorage.getItem('arb_v4_admin_env_api_origin') || '';
+    if (envBase && envBase !== prevEnvBase) {
+        localStorage.setItem('arb_v4_admin_env_api_origin', envBase);
+        if (!_searchParams.get('api')) {
+            localStorage.removeItem('arb_v4_admin_api_origin');
+        }
+    }
+    const saved = normalizeApiOriginInput(localStorage.getItem('arb_v4_admin_api_origin'));
+    if (saved) return saved;
     if (_runtimeCfg.sameOriginProxy) return window.location.origin;
-    if (_runtimeCfg.adminApiBase) return String(_runtimeCfg.adminApiBase).replace(/\/+$/, '');
+    if (envBase) return envBase;
     if (window.location.port === '8080') return window.location.origin;
     return `${window.location.protocol}//${window.location.hostname || '127.0.0.1'}:8080`;
 }
@@ -108,7 +140,7 @@ const ADMIN_PAGE_META = {
     'adm-accounts': {
         path: '系统管理后台 / 交易所与行情 / 交易所账户管理',
         title: '交易所账户管理',
-        desc: '添加和管理 Binance、OKX、Bybit、AstralX 账号、运行环境（模拟盘/测试网/实盘）、手续费率与 API 密钥。'
+        desc: '添加和管理 Binance、OKX、Bybit、AstralX、Hotcoin 账号、运行环境（模拟盘/测试网/实盘）、手续费率与 API 密钥。'
     },
     'adm-subscriptions': {
         path: '系统管理后台 / 交易所与行情 / 行情深度与订阅',
@@ -171,9 +203,9 @@ const ADMIN_PAGE_META = {
         desc: '通过超级管理员、风控总监、交易操作员、只读观察员四级角色分工，防止误操作与越权改参数。'
     },
     'adm-system': {
-        path: '系统管理后台 / 集群调度与权限 / 云数据库与配置备份',
-        title: '云端数据库热切换 (PostgreSQL / MySQL) 与配置历史回滚',
-        desc: '默认支持 PostgreSQL 与 MySQL / TiDB Cloud Serverless 云数据库持久化（交易节点纯内存 0 数据库依赖），支持在线连接测试、免重启热切换与历史版本一键回滚。'
+        path: '系统管理后台 / 集群调度与权限 / 配置备份与审计日志',
+        title: '配置历史快照回滚与后台操作审计日志',
+        desc: '持久化数据库由启动环境变量驱动（未配置时自动退化为本地 SQLite WAL），支持配置历史版本一键回滚与全量操作审计追溯。'
     }
 };
 
@@ -186,7 +218,7 @@ const ADMIN_PAGE_META_EN = {
     'adm-accounts': {
         path: 'Admin Backend / Exchanges & Market Data / Exchange Accounts',
         title: 'Exchange Accounts & Encrypted Vault',
-        desc: 'Manage Binance, OKX, Bybit, and AstralX accounts/sub-accounts, environments (Paper / Testnet / Mainnet), UTA margin mode, fee tiers, and AES-256-GCM API keys.'
+        desc: 'Manage Binance, OKX, Bybit, AstralX, and Hotcoin accounts/sub-accounts, environments (Paper / Testnet / Mainnet), UTA margin mode, fee tiers, and AES-256-GCM API keys.'
     },
     'adm-subscriptions': {
         path: 'Admin Backend / Exchanges & Market Data / Market Depth Settings',
@@ -249,9 +281,9 @@ const ADMIN_PAGE_META_EN = {
         desc: 'Enforce separation of duties across SuperAdmin, RiskOfficer, QuantOperator, and Viewer roles.'
     },
     'adm-system': {
-        path: 'Admin Backend / Fleet & Governance / Cloud DB & Config Backup',
-        title: 'Cloud Database Persistence (PostgreSQL / MySQL) & Snapshot Rollback',
-        desc: 'Persist all 9 governance & encrypted vault domains to Cloud PostgreSQL (default), Cloud MySQL / TiDB Serverless, or local SQLite WAL with zero-downtime hot switching.'
+        path: 'Admin Backend / Fleet & Governance / Config Backup & Audit Logs',
+        title: 'Configuration Snapshot Rollback & Immutable Audit Trail',
+        desc: 'Persistence storage is configured exclusively via startup environment variables (defaulting to local SQLite WAL when unset), supporting 1-click version rollback and full operator audit logs.'
     }
 };
 
@@ -277,7 +309,7 @@ const I18N = {
         m_fleet: '执行节点与策略调度',
         m_cluster: '单节点分片与压测',
         m_users: '角色与账号权限',
-        m_system: '云数据库与配置备份'
+        m_system: '配置备份与审计日志'
     },
     en: {
         g_start: 'Quick Start',
@@ -300,7 +332,7 @@ const I18N = {
         m_fleet: 'Worker Fleet & Scheduler',
         m_cluster: 'Intra-Node Shards & Lab',
         m_users: 'Roles & Accounts',
-        m_system: 'Cloud DB & Config Backup'
+        m_system: 'Config Backup & Audit'
     }
 };
 
@@ -740,7 +772,9 @@ function buildStrategyGuideHtml(archKey) {
 function renderModalStrategyGuide(archKey) {
     activeGuideArch = archKey;
     document.querySelectorAll('#modal-seg-strategy-guide .inline-seg-btn').forEach(b => {
-        b.classList.toggle('active', b.getAttribute('data-arch') === archKey);
+        const isCurrent = b.getAttribute('data-arch') === archKey;
+        b.classList.toggle('active', isCurrent);
+        b.setAttribute('aria-pressed', String(isCurrent));
     });
     const el = document.getElementById('modal-strategy-guide-content');
     if (el) el.innerHTML = buildStrategyGuideHtml(archKey);
@@ -765,12 +799,73 @@ function openStrategyGuideModal(archKey, customTitle) {
     openModal('modal-strategy-guide');
 }
 
+let _toastHideTimer = null;
+
+/**
+ * 将后端接口返回的英文提示与错误消息按当前界面语言本地化为中文，避免中文界面弹出英文提示。
+ * @param {string} raw 原始提示文本
+ * @returns {string}
+ */
+function localizeToastMessage(raw) {
+    const text = String(raw || '').trim();
+    if (!text || isEn()) return text;
+
+    const exactMap = {
+        'Signed out': '已安全退出登录',
+        'Password updated successfully': '登录密码修改成功',
+        'Cluster automated trading paused': '集群自动交易已暂停',
+        'Cluster automated trading resumed': '集群自动交易已恢复',
+        'Circuit breaker tripped across cluster': '已触发全集群紧急风控停机',
+        'Circuit breaker reset': '已解除紧急停机状态，恢复正常运行',
+        'All alerts marked as acknowledged': '所有告警通知已标为已读',
+        'Test alert emitted & dispatched to configured webhooks': '测试告警已发送至已配置的通知机器人',
+        'Factory default configuration restored': '已恢复出厂默认配置',
+        'Strategy engine parameters hot-applied and persisted': '策略引擎参数已热更新并持久化',
+        'Risk & drawdown thresholds hot-applied and persisted': '风控与回撤阈值已热更新并持久化',
+        'Alert & Webhook settings saved': '告警与通知渠道设置已保存',
+        'Preset template not found': '未找到对应的策略模板',
+        'Balance amount cannot be negative': '账户余额不能为负数'
+    };
+    if (exactMap[text]) return exactMap[text];
+
+    const patterns = [
+        [/^Account '([^']+)' saved \(AES-256-GCM vault\) & subscriptions reconciled$/i, "交易所账户 '$1' 已保存（AES-256-GCM 加密入库）并已同步行情订阅"],
+        [/^Removed exchange account '([^']+)'$/i, "已删除交易所账户 '$1'"],
+        [/^Password reset for '([^']+)'$/i, "已重置账号 '$1' 的登录密码"],
+        [/^Synced (\d+) live tick\/lot specs.*$/i, '已从交易所官网同步 $1 项最新下单精度规则'],
+        [/^8h funding cycle settled across open hedges \(\+\$([0-9.]+) USDT\)$/i, '已完成期现持仓 8 小时资金费结算（+$$$1 USDT）'],
+        [/^Dual-leg unwind completed \(Net PnL: \$([-0-9.]+)\)$/i, '双边对冲平仓已完成（净盈亏：$$$1）'],
+        [/^Dispatched (.+) drill to (.+)$/i, '已向执行集群下发模拟演练：$1'],
+        [/^Fault drill executed: '([^']+)' panic caught & quarantined.*$/i, "故障隔离演练完成：'$1' 崩溃已被沙箱拦截隔离，未影响其他分片"],
+        [/^RBAC Denied: only SuperAdmin may (.+)$/i, '权限不足：当前操作仅限「超级管理员」执行'],
+        [/^RBAC Denied: only RiskOfficer or SuperAdmin may (.+)$/i, '权限不足：当前操作仅限「风控总监」或「超级管理员」执行'],
+        [/^RBAC Denied: (.+)$/i, '权限不足：$1'],
+        [/^Safety guard: cannot switch execution_mode to 'live' before configuring at least one exchange API key & secret$/i, '安全拦截：请先配置至少一个交易所实盘 API Key 与 Secret 后再切换实盘模式']
+    ];
+    for (const [regex, replacement] of patterns) {
+        if (regex.test(text)) return text.replace(regex, replacement);
+    }
+    return text;
+}
+
+/**
+ * 在右下角显示悬浮提示胶囊，自动清理前序定时器防止连续操作时提前闪烁消失。
+ * @param {string} msg 提示文本
+ * @param {boolean} [isError=false] 是否为错误状态
+ */
 function showToast(msg, isError = false) {
     const el = document.getElementById('toast');
     if (!el) return;
-    el.textContent = msg;
-    el.className = isError ? 'toast show error' : 'toast show';
-    setTimeout(() => { el.className = 'toast'; }, 3500);
+    if (_toastHideTimer) {
+        clearTimeout(_toastHideTimer);
+        _toastHideTimer = null;
+    }
+    el.textContent = localizeToastMessage(msg);
+    el.className = isError ? 'toast glass show error' : 'toast glass show';
+    _toastHideTimer = setTimeout(() => {
+        el.className = 'toast glass';
+        _toastHideTimer = null;
+    }, 3500);
 }
 
 function roleDisplayLabel(role) {
@@ -926,7 +1021,22 @@ async function submitAdminLogin(ev) {
         ));
     } catch (err) {
         if (errBox) {
-            errBox.textContent = err.message;
+            const rawMsg = String(err?.message || err || '');
+            const isNetErr = /failed to fetch|networkerror|load failed/i.test(rawMsg);
+            const isMixedContent = window.location.protocol === 'https:' && /^http:\/\//i.test(adminApiOrigin);
+            let friendlyMsg = rawMsg;
+            if (isNetErr && isMixedContent) {
+                friendlyMsg = t(
+                    `浏览器安全策略拦截：当前前端为 HTTPS（如 Vercel），无法直连明文 HTTP 后端 (${adminApiOrigin})，请将后端地址配置为 https:// 域名`,
+                    `Mixed Content blocked: HTTPS frontend cannot call plain HTTP backend (${adminApiOrigin}); please configure an https:// backend URL`
+                );
+            } else if (isNetErr) {
+                friendlyMsg = t(
+                    `无法连接管控网关 ${formatHostShort(adminApiOrigin)}（后端可能正在初始化远程数据库连接或尚未启动，请稍候 3~5 秒再点登录）`,
+                    `Cannot reach Admin-API ${formatHostShort(adminApiOrigin)} (backend may still be bootstrapping cloud DB or is offline; retry in a few seconds)`
+                );
+            }
+            errBox.textContent = friendlyMsg;
             errBox.classList.remove('hidden');
         }
     } finally {
@@ -1149,9 +1259,59 @@ function renderUsersAndSessions(users, sessions) {
     }).join('') || `<tr><td colspan="7" class="muted">${t('暂无活跃会话', 'No active sessions')}</td></tr>`);
 }
 
-function toggleMenuGroup(groupId) {
+/**
+ * 切换侧边栏一级菜单分组展开/收起状态，并同步更新无障碍 aria-expanded 属性。
+ * @param {string} groupId 分组导航容器 DOM ID
+ * @param {HTMLElement} [headerBtn] 触发折叠的分组标题按钮
+ */
+function toggleMenuGroup(groupId, headerBtn) {
     const el = document.getElementById(groupId);
-    if (el) el.classList.toggle('hidden');
+    if (!el) return;
+    const isHidden = el.classList.toggle('hidden');
+    if (headerBtn) {
+        headerBtn.setAttribute('aria-expanded', String(!isHidden));
+    }
+}
+
+/**
+ * 在窄屏 (<900px) 下展开抽屉式完整管理侧边栏导航。
+ */
+function openMobileSidebar() {
+    const sb = document.getElementById('app-sidebar');
+    const scrim = document.getElementById('sidebar-scrim');
+    if (sb) sb.classList.add('mobile-open');
+    if (scrim) scrim.classList.add('open');
+}
+
+/**
+ * 在窄屏 (<900px) 下收起抽屉式管理侧边栏导航。
+ */
+function closeMobileSidebar() {
+    const sb = document.getElementById('app-sidebar');
+    const scrim = document.getElementById('sidebar-scrim');
+    if (sb) sb.classList.remove('mobile-open');
+    if (scrim) scrim.classList.remove('open');
+}
+
+/**
+ * 响应式切换侧边栏显示状态：宽屏 (>=900px) 折叠/展开双栏侧边栏，窄屏 (<900px) 滑出/关闭抽屉。
+ */
+function toggleSidebarNav() {
+    if (window.matchMedia('(min-width: 900px)').matches) {
+        const shell = document.getElementById('app-shell');
+        const toggleBtn = document.getElementById('btn-sidebar-toggle');
+        if (shell) {
+            const collapsed = shell.classList.toggle('sidebar-collapsed');
+            if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+        }
+    } else {
+        const sb = document.getElementById('app-sidebar');
+        if (sb && sb.classList.contains('mobile-open')) {
+            closeMobileSidebar();
+        } else {
+            openMobileSidebar();
+        }
+    }
 }
 
 const BUILTIN_ZH_NAMES = {
@@ -1168,7 +1328,8 @@ const BUILTIN_ZH_NAMES = {
     'Binance Master (Classic)': '币安主账户 (普通分仓)',
     'OKX Institutional UTA': '欧易统一保证金账户 (UTA)',
     'Bybit Prop Sub-01 (UTA)': 'Bybit 做市子账户 (UTA)',
-    'AstralX Prop Master (Cross)': 'AstralX 机构主账户 (全仓)'
+    'AstralX Prop Master (Cross)': 'AstralX 机构主账户 (全仓)',
+    'Hotcoin Global Master': 'Hotcoin 全球主账户'
 };
 
 function localizeName(raw) {
@@ -1219,6 +1380,7 @@ function localizeTradeSummary(raw) {
         .replace(/\bon OKX\b/gi, '于欧易')
         .replace(/\bon Bybit\b/gi, '于Bybit')
         .replace(/\bon AstralX\b/gi, '于AstralX')
+        .replace(/\bon Hotcoin\b/gi, '于Hotcoin')
         .replace(/\bAPR\b/g, '年化')
         .replace(/\bCycle\b/gi, '三角闭环');
 }
@@ -1247,7 +1409,8 @@ const CALLOUT_EN_MAP = [
     ['策略机器人编排页', '<strong>Layer 2 — Strategy Bot Orchestration (6 Quant Archetypes):</strong> Once a pair is enabled in <strong>[Trading Pairs Rules]</strong>, create and stage concrete strategy instances here — supporting multiple isolated strategies on the same coin (e.g., <code>Binance BTC</code> running Triangular while <code>OKX BTC</code> runs Funding Carry), independent <strong>Shadow Paper &rarr; Canary Live ($250) &rarr; Production Live</strong> promotion, and distributed <code>arb-worker</code> lease placement. Overlapping limits enforce the <strong>stricter intersection</strong> (order USD &le; pair cap, net spread &ge; pair floor).'],
     ['为什么要用系统的跨所划转登记', '<strong>Why Use Protected Cross-Exchange Transfers?</strong> Spatial arbitrage eventually shifts USDT to Venue A and Coins to Venue B. Initiating transfers below: 1) Auto-selects the cheapest open blockchain on both venues (e.g., Arbitrum at $0.10 fee); 2) <strong>In-Flight NAV Protection:</strong> funds confirming on-chain remain counted in Protected Total NAV so withdrawals never false-trigger the Daily Drawdown Kill-Switch.'],
     ['什么是现货底仓保值对冲', '<strong>What Is Macro Spot Working-Inventory Hedging?</strong> Cross-exchange spatial arbitrage requires holding working BTC/ETH/SOL spot inventory ready to sell. Click <strong>[Sync 100% Base-Inventory Hedge]</strong> below to open matching 1x Perp shorts against your aggregate spot holdings — locking in USD principal value even if the crypto market drops 20%.'],
-    ['为什么跑 500 个币对', '<strong>How ArbitrageOS Scales to 500+ Pairs &times; 100+ Strategies Inside Each Worker Node:</strong> Every <code>arb-worker</code> runs a decoupled <strong>Multi-Crate Rust Runtime</strong> with <strong>4 Isolated Planes + O(1) FNV-1a Inverted Symbol Index + Consistent-Hash Partitioned Shards + Latest-Tick Conflation Mailboxes + Per-Strategy <code>catch_unwind</code> Fault Sandboxes + Async Write-Behind WAL Batching</strong>.']
+    ['为什么跑 500 个币对', '<strong>How ArbitrageOS Scales to 500+ Pairs &times; 100+ Strategies Inside Each Worker Node:</strong> Every <code>arb-worker</code> runs a decoupled <strong>Multi-Crate Rust Runtime</strong> with <strong>4 Isolated Planes + O(1) FNV-1a Inverted Symbol Index + Consistent-Hash Partitioned Shards + Latest-Tick Conflation Mailboxes + Per-Strategy <code>catch_unwind</code> Fault Sandboxes + Async Write-Behind WAL Batching</strong>.'],
+    ['存储引擎由环境变量自动驱动', '<strong>Environment-Driven Persistence Engine:</strong> Database storage is determined exclusively by startup environment variables (supporting discrete <code>ARB_DB_DRIVER</code>, <code>ARB_DB_HOST</code>, <code>ARB_DB_PORT</code>, <code>ARB_DB_USER</code>, <code>ARB_DB_PASSWORD</code>, <code>ARB_DB_NAME</code> or full <code>ARB_DATABASE_URL</code>). When no database variables are set, it automatically degrades to local embedded <code>SQLite</code> (<code>data/arbitrage.db</code> WAL mode) with zero UI configuration needed.']
 ];
 
 const STATIC_ATTR_EN = {
@@ -1492,6 +1655,7 @@ const STATIC_TEXT_EN = {
     '事件标题': 'Alert Title',
     '详细说明': 'Details',
     '第 1 步 · 配置交易所账号': 'Step 1 · Exchange Accounts',
+    '添加 Binance / OKX / Bybit / AstralX / Hotcoin 账户': 'Bind Binance / OKX / Bybit / AstralX / Hotcoin Vault',
     '添加 Binance / OKX / Bybit / AstralX 账户': 'Bind Binance / OKX / Bybit / AstralX Vault',
     '添加 Binance / OKX / Bybit 账户': 'Bind Binance / OKX / Bybit Vault',
     '设置您使用的是模拟盘还是实盘 API Key、普通账户还是统一保证金账户 (UTA)，以及您的手续费折扣。': 'Configure Paper/Testnet/Mainnet mode, Classic vs. Unified Trading Account (UTA), and VIP fee tiers.',
@@ -1510,6 +1674,7 @@ const STATIC_TEXT_EN = {
     '仅看 OKX (欧易)': 'OKX Only',
     '仅看 Bybit': 'Bybit Only',
     '仅看 AstralX': 'AstralX Only',
+    '仅看 Hotcoin (热币)': 'Hotcoin Only',
     '+ 新增交易所账户': '+ Add Exchange Account',
     '账户标识': 'Account ID',
     '账户名称 / 交易所': 'Label / Exchange',
@@ -1518,6 +1683,7 @@ const STATIC_TEXT_EN = {
     '手续费优惠说明': 'Fee Tier & Token Discount',
     '现货手续费 (挂单/吃单)': 'Spot Fee (Maker/Taker)',
     '合约吃单费': 'Perp Taker Fee',
+    '推荐地区': 'Recommended Region',
     '网络与时间同步': 'Health & Clock Sync',
     '第一步：选择全局默认盘口行情深度（点击卡片选择）': 'Step 1: Select Global Default Orderbook Depth Tier (Click Card to Select)',
     '1. 一档买一卖一极速行情 (BBO)': '1. Top-of-Book Best Bid/Offer (BBO)',
@@ -1645,10 +1811,20 @@ const STATIC_TEXT_EN = {
     '二、风控总监最高安全红线与黑天鹅保护（仅「风控总监 / 超级管理员」可修改）': '2. RiskOfficer Master Ceilings & Black-Swan Guards (RiskOfficer / SuperAdmin Only)',
     '临时隔离/恢复 Bybit 交易所': 'Toggle Bybit Fault Isolation',
     '临时隔离/恢复 AstralX 交易所': 'Toggle AstralX Fault Isolation',
+    '临时隔离/恢复 Hotcoin 交易所': 'Toggle Hotcoin Fault Isolation',
     '禁止 Binance买 → AstralX卖': 'Block Buy Binance → Sell AstralX',
     '禁止 AstralX买 → Binance卖': 'Block Buy AstralX → Sell Binance',
     '禁止 OKX买 → AstralX卖': 'Block Buy OKX → Sell AstralX',
     '禁止 AstralX买 → OKX卖': 'Block Buy AstralX → Sell OKX',
+    '禁止 Bybit买 → AstralX卖': 'Block Buy Bybit → Sell AstralX',
+    '禁止 AstralX买 → Bybit卖': 'Block Buy AstralX → Sell Bybit',
+    '禁止 Binance买 → Hotcoin卖': 'Block Buy Binance → Sell Hotcoin',
+    '禁止 Hotcoin买 → Binance卖': 'Block Buy Hotcoin → Sell Binance',
+    '禁止 OKX买 → Hotcoin卖': 'Block Buy OKX → Sell Hotcoin',
+    '禁止 Hotcoin买 → OKX卖': 'Block Buy Hotcoin → Sell OKX',
+    '禁止 Bybit买 → Hotcoin卖': 'Block Buy Bybit → Sell Hotcoin',
+    '禁止 Hotcoin买 → Bybit卖': 'Block Buy Hotcoin → Sell Bybit',
+    '账户英文标识 ID (如 bn-main, hotcoin-main)': 'Account Identifier (e.g., bn-main, hotcoin-main)',
     '账户英文标识 ID (如 bn-main, astralx-main)': 'Account Identifier (e.g., bn-main, astralx-main)',
     '单笔金额绝对上限红线 ($)': 'Hard Order Notional Ceiling ($)',
     '交易操作员在上方填写的单笔金额绝不能超过此红线。': 'QuantOperators receive HTTP 403 if operational limits exceed this hard ceiling.',
@@ -1692,26 +1868,7 @@ const STATIC_TEXT_EN = {
     '姓名 / 岗位': 'Display Name',
     '所属角色': 'Assigned Role',
     '账号状态': 'Status',
-    '配置修改历史备份（改错参数可随时点「恢复此版本」一键还原）': 'Database Configuration Version Snapshots (1-Click Point-in-Time Rollback)',
-    '云端持久化数据库配置（支持 PostgreSQL / MySQL 热切换，默认 PostgreSQL）': 'Cloud Persistence Database Configuration (PostgreSQL Default / MySQL Hot-Switch)',
-    '刷新连接状态': 'Refresh Status',
-    '当前活动存储引擎': 'Active Relational Engine',
-    '已脱敏连接端点': 'Masked Connection Endpoint',
-    '9 大核心业务表已持久化记录': '9 Persisted Governance & Audit Tables',
-    '数据库引擎类型 (driver)': 'Database Engine Driver',
-    'PostgreSQL（默认推荐：Aiven / Supabase / Neon / 云 RDS）': 'PostgreSQL (Default Recommended: Aiven / Supabase / Neon / Cloud RDS)',
-    'MySQL（兼容 TiDB Cloud Serverless / PlanetScale / 云 RDS）': 'MySQL (Compatible with TiDB Cloud Serverless / PlanetScale / Cloud RDS)',
-    'SQLite（本地单机文件 WAL 模式）': 'SQLite (Local Single-Node Embedded WAL)',
-    '切换引擎时会自动初始化全部 9 张业务与加密金库表，并同步当前内存配置。': 'Hot-switching auto-initializes all 9 governance & encrypted vault tables and syncs active state.',
-    '最大连接池大小 (max_connections)': 'Max Connection Pool Size',
-    '免费云数据库（如 Aiven 20 连接上限）建议设为 5 ~ 10。': 'Recommended 5 ~ 10 for free cloud tiers (e.g. Aiven 20-conn cap).',
-    '连接超时毫秒 (connect_timeout_ms)': 'Connect Timeout (ms)',
-    '跨地域 TLS 握手建议保持 5000 ms（交易节点纯内存 0 数据库依赖，不受影响）。': 'Keep 5000 ms for cross-region TLS handshakes (arb-worker nodes are 100% in-memory, 0 ms trading impact).',
-    '云数据库连接串 DSN (Connection URL — 密码保存后自动脱敏为 ****)': 'Cloud Database DSN (Connection URL — password automatically masked as ****)',
-    '支持标准 PostgreSQL DSN（自动兼容 Supabase 6543 PgBouncer 事务池）与 MySQL / TiDB Cloud TLS 连接串；也可通过环境变量 ARB_DATABASE_URL 或 DATABASE_URL 注入。': 'Supports PostgreSQL DSN (auto-compatible with Supabase 6543 PgBouncer) and MySQL / TiDB Cloud TLS URLs; or inject via ARB_DATABASE_URL / DATABASE_URL.',
-    '云端 URL 未配置或冷启动连接失败时，自动降级本地 SQLite 兜底启动': 'Auto-fallback to local SQLite WAL on cold boot if cloud URL is empty or unreachable',
-    '测试数据库连接': 'Test DB Connection',
-    '保存并热切换数据库': 'Save & Hot-Switch DB',
+    '配置修改历史备份（改错参数可随时点「恢复此版本」一键还原）': 'Configuration Version Snapshots (1-Click Point-in-Time Rollback)',
     '恢复出厂默认配置': 'Reset Factory Defaults',
     '版本号': 'Version',
     '保存时间': 'Timestamp',
@@ -1871,17 +2028,19 @@ function applyStaticDomTranslation() {
     }
 }
 
+/**
+ * 应用外观主题：默认严格跟随操作系统 prefers-color-scheme，仅在 URL 显式传入 ?theme=light|dark 预览参数时覆盖。
+ */
 function applyAppearance() {
-    document.documentElement.dataset.theme = adminDarkTheme ? 'dark' : 'light';
-    const btn = document.getElementById('btn-admin-theme');
-    if (btn) {
-        btn.textContent = adminDarkTheme ? t('浅色外观', 'Light Mode') : t('深色外观', 'Dark Mode');
+    const previewTheme = _searchParams.get('theme');
+    if (previewTheme === 'dark' || previewTheme === 'light') {
+        document.documentElement.dataset.theme = previewTheme;
+    } else {
+        delete document.documentElement.dataset.theme;
     }
 }
 
 function toggleAdminTheme() {
-    adminDarkTheme = !adminDarkTheme;
-    localStorage.setItem('arb_admin_dark', String(adminDarkTheme));
     applyAppearance();
 }
 
@@ -1909,6 +2068,13 @@ Object.assign(STATIC_TEXT_EN, {
     '只读观测隔离实例': 'Isolated Read-Only Instance',
     'ⓘ 6大策略原理说明': 'ⓘ 6-Strategy Encyclopedia',
     '导出 Excel / CSV 对账单': 'Export Excel / CSV Blotter',
+    '完成': 'Done',
+    '取消': 'Cancel',
+    '向导': 'Guide',
+    '账户': 'Accounts',
+    '策略': 'Strategies',
+    '节点': 'Fleet',
+    '目录': 'More',
     '集群运行实况与模拟盘演练台（无需切出管理后台即可执行演练与日常运维）': 'Live Cluster Health & Paper-Mode Operations Drill Bar'
 });
 
@@ -1924,7 +2090,6 @@ function updateAdminHeader(viewId) {
 const ADMIN_EXTRAS_VIEWS = new Set([
     'adm-wizard',
     'adm-catalog',
-    'adm-instances',
     'adm-alerts',
     'adm-users',
     'adm-system'
@@ -1937,18 +2102,37 @@ function switchView(viewId) {
     if (target) target.classList.add('active');
 
     document.querySelectorAll('.side-btn').forEach(b => {
-        b.classList.toggle('active', b.getAttribute('data-view') === viewId);
+        const isCurrent = b.getAttribute('data-view') === viewId;
+        b.classList.toggle('active', isCurrent);
+        if (isCurrent) {
+            b.setAttribute('aria-current', 'page');
+        } else {
+            b.removeAttribute('aria-current');
+        }
     });
 
+    document.querySelectorAll('.mobile-tab[data-mobile-view]').forEach(b => {
+        const isCurrent = b.getAttribute('data-mobile-view') === viewId;
+        b.classList.toggle('active', isCurrent);
+        if (isCurrent) {
+            b.setAttribute('aria-current', 'page');
+        } else {
+            b.removeAttribute('aria-current');
+        }
+    });
+
+    closeMobileSidebar();
+    window.scrollTo(0, 0);
     updateAdminHeader(viewId);
     ensureLatestStateParsed();
     if (latestState) {
-        renderActiveView(latestState);
+        renderActiveView(latestState, true);
     }
     if (sessionToken && ADMIN_EXTRAS_VIEWS.has(viewId)) {
-        refreshAdminExtras();
+        refreshAdminExtras(viewId);
+    } else {
+        applyRbacUiLocks();
     }
-    applyRbacUiLocks();
 }
 
 function updateWsBadgeText() {
@@ -1968,8 +2152,13 @@ function toggleLanguage() {
     localStorage.setItem('arb_lang', currentLang);
     applyLanguage();
     ensureLatestStateParsed();
-    if (latestState) renderDashboard(latestState);
-    if (sessionToken) refreshAdminExtras();
+    if (latestState) renderDashboard(latestState, true);
+    if (sessionToken) {
+        renderAssetWalletsTable();
+        renderCatalogTable();
+        renderPresetsGrid();
+        applyRbacUiLocks();
+    }
 }
 
 function applyLanguage() {
@@ -1990,14 +2179,32 @@ function applyLanguage() {
     }
 }
 
+/**
+ * 复用 Intl.DateTimeFormat 与按精度缓存的 Intl.NumberFormat 实例，避免高频 WS 推送每帧重复构造格式化器导致主线程卡顿。
+ */
+const _timeFormatter = new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+});
+const _numFormatterCache = new Map();
+
 function fmtTime(ms) {
     if (!ms) return '--';
-    return new Date(ms).toLocaleTimeString();
+    return _timeFormatter.format(ms);
 }
 
 function fmtNum(v, dp = 2) {
     const n = Number(v || 0);
-    return n.toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+    let formatter = _numFormatterCache.get(dp);
+    if (!formatter) {
+        formatter = new Intl.NumberFormat(undefined, {
+            minimumFractionDigits: dp,
+            maximumFractionDigits: dp
+        });
+        _numFormatterCache.set(dp, formatter);
+    }
+    return formatter.format(n);
 }
 
 function bpsToPctText(bps) {
@@ -2006,36 +2213,56 @@ function bpsToPctText(bps) {
 }
 
 // Lightweight DOM diff helpers — skip mutations & layout reflows when content is identical
+let _domMutatedInPass = false;
+
 function setText(idOrEl, val) {
     const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
-    if (!el) return;
+    if (!el) return false;
     const next = String(val ?? '');
     if (el.textContent !== next) {
         el.textContent = next;
+        return true;
     }
+    return false;
 }
 
 function setClass(idOrEl, cls) {
     const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
     if (el && el.className !== cls) {
         el.className = cls;
+        return true;
     }
+    return false;
 }
 
 function setHtml(idOrEl, html) {
     const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
-    if (!el) return;
+    if (!el) return false;
     if (el._prevHtml !== html) {
         el._prevHtml = html;
         el.innerHTML = html;
+        _domMutatedInPass = true;
+        return true;
     }
+    return false;
 }
 
+/**
+ * 打开指定 Sheet 模态框，遵循 Apple HIG 单层模态规范自动关闭其他已打开的弹窗。
+ * @param {string} id 模态框容器 DOM ID
+ */
 function openModal(id) {
+    document.querySelectorAll('.modal-backdrop.open').forEach(other => {
+        if (other.id !== id) other.classList.remove('open');
+    });
     const el = document.getElementById(id);
     if (el) el.classList.add('open');
 }
 
+/**
+ * 关闭指定 Sheet 模态框。
+ * @param {string} id 模态框容器 DOM ID
+ */
 function closeModal(id) {
     const el = document.getElementById(id);
     if (el) el.classList.remove('open');
@@ -2057,7 +2284,6 @@ function renderGlobalChrome(s) {
     const st = s.stats;
     const rk = s.risk;
 
-    updateApiOriginBadge();
     setText('side-cfg-ver', `v${st.config_version}`);
     setText('side-ws-saved', `${s.subscriptions.bandwidth_saved_pct}% (${s.subscriptions.active_topics_count}${t('流', ' streams')})`);
     setText('side-uptime', `${st.uptime_secs}s`);
@@ -2108,7 +2334,8 @@ function renderGlobalChrome(s) {
     }
 }
 
-function renderActiveView(s) {
+function renderActiveView(s, forceRbacSync = false) {
+    _domMutatedInPass = false;
     switch (currentView) {
         case 'adm-accounts':
             renderAccountsTable(s.accounts || []);
@@ -2135,23 +2362,139 @@ function renderActiveView(s) {
         default:
             break;
     }
-    applyRbacUiLocks();
+    if (forceRbacSync || _domMutatedInPass) {
+        applyRbacUiLocks();
+    }
 }
 
-function renderDashboard(s) {
+function renderDashboard(s, forceRbacSync = false) {
     latestState = s;
     renderGlobalChrome(s);
-    renderActiveView(s);
+    renderActiveView(s, forceRbacSync);
+}
+
+/**
+ * 云区域代码到中英文推荐地区名称及标准服务器时区的语义字典。
+ */
+const CLOUD_REGION_PROFILES = {
+    'ap-northeast-1': { zh: '日本东京', en: 'Tokyo, Japan', tz: 'Asia/Tokyo', offset: 'UTC+9' },
+    'ap-northeast-2': { zh: '韩国首尔', en: 'Seoul, Korea', tz: 'Asia/Seoul', offset: 'UTC+9' },
+    'ap-east-1': { zh: '中国香港', en: 'Hong Kong', tz: 'Asia/Hong_Kong', offset: 'UTC+8' },
+    'ap-east-2': { zh: '中国台北', en: 'Taipei', tz: 'Asia/Taipei', offset: 'UTC+8' },
+    'ap-southeast-1': { zh: '新加坡', en: 'Singapore', tz: 'Asia/Singapore', offset: 'UTC+8' },
+    'eu-central-1': { zh: '德国法兰克福', en: 'Frankfurt, EU', tz: 'Europe/Berlin', offset: 'UTC+1' },
+    'eu-west-2': { zh: '英国伦敦', en: 'London, UK', tz: 'Europe/London', offset: 'UTC+0' },
+    'us-east-1': { zh: '美东弗吉尼亚', en: 'N. Virginia, US', tz: 'America/New_York', offset: 'UTC-5' },
+    'us-west-1': { zh: '美西硅谷', en: 'N. California, US', tz: 'America/Los_Angeles', offset: 'UTC-8' }
+};
+
+const DEFAULT_EXCHANGE_REGION_CODE = {
+    binance: 'ap-northeast-1',
+    okx: 'ap-east-1',
+    bybit: 'ap-southeast-1',
+    astralx: 'ap-east-1',
+    hotcoin: 'ap-southeast-1'
+};
+
+let _autoProbedAccountIds = new Set();
+
+/**
+ * 结合后端探测结果与在线执行节点延迟快照，解析交易所账户的推荐地区及服务器时区展示模型。
+ * @param {object} acc 交易所账户对象
+ * @returns {{regionLabel: string, regionCode: string, utcOffset: string, timezone: string, detectText: string}}
+ */
+function resolveAccountRegionView(acc) {
+    const exKey = String(acc?.exchange || '').toLowerCase();
+    let regionCode = acc?.recommended_region || '';
+    let detectSource = acc?.region_detect_source || '';
+    let popDetail = acc?.detected_edge_pop || '';
+
+    if ((!regionCode || detectSource === 'topology_auto') && Array.isArray(latestState?.fleet?.nodes)) {
+        let bestNode = null;
+        let bestRtt = Infinity;
+        for (const n of latestState.fleet.nodes) {
+            if (n.status !== 'online' || !Array.isArray(n.venue_latencies)) continue;
+            const hit = n.venue_latencies.find(p => String(p.exchange).toLowerCase() === exKey);
+            if (hit && Number(hit.rtt_ms) < bestRtt && CLOUD_REGION_PROFILES[n.region]) {
+                bestRtt = Number(hit.rtt_ms);
+                bestNode = n;
+            }
+        }
+        if (bestNode) {
+            regionCode = bestNode.region;
+            detectSource = 'fleet_rtt';
+            popDetail = `${bestNode.node_id} (${bestRtt}ms)`;
+        }
+    }
+
+    if (!regionCode) {
+        regionCode = DEFAULT_EXCHANGE_REGION_CODE[exKey] || 'ap-east-1';
+    }
+    const profile = CLOUD_REGION_PROFILES[regionCode] || CLOUD_REGION_PROFILES['ap-east-1'];
+    const timezone = acc?.server_timezone || profile.tz;
+    const utcOffset = acc?.server_utc_offset || profile.offset;
+    const isLiveProbed = detectSource === 'fleet_rtt'
+        || detectSource === 'http_probe'
+        || String(acc?.last_health_status || '').startsWith('ONLINE');
+
+    let detectText = isLiveProbed
+        ? t('自动实测', 'Auto-Probed')
+        : t('自动识别', 'Auto-Detected');
+    if (popDetail) {
+        detectText = `${detectText} · ${popDetail}`;
+    }
+
+    return {
+        regionLabel: isEn() ? profile.en : profile.zh,
+        regionCode,
+        utcOffset,
+        timezone,
+        detectText
+    };
+}
+
+/**
+ * 对尚未完成实时探测的交易所账户在后台静默发起一次自动探测，刷新服务器时区与网络延迟。
+ * @param {Array<object>} accounts 当前账户列表
+ */
+function triggerAutoAccountDiagnosticsIfNeeded(accounts) {
+    if (!sessionToken || !currentPermissions.can_mutate_anything || !Array.isArray(accounts)) return;
+    const pending = accounts.filter(a => {
+        if (!a?.account_id || _autoProbedAccountIds.has(a.account_id)) return false;
+        const alreadyLive = a.region_detect_source === 'fleet_rtt'
+            || a.region_detect_source === 'http_probe'
+            || String(a.last_health_status || '').startsWith('ONLINE');
+        return !alreadyLive;
+    });
+    if (!pending.length) return;
+
+    for (const acc of pending) {
+        _autoProbedAccountIds.add(acc.account_id);
+        apiFetch(`/api/admin/accounts/${encodeURIComponent(acc.account_id)}/diagnostics`, { method: 'POST' })
+            .then(res => {
+                if (Array.isArray(res?.accounts) && latestState) {
+                    latestState.accounts = res.accounts;
+                    if (currentView === 'adm-accounts') {
+                        renderAccountsTable(latestState.accounts);
+                        applyRbacUiLocks();
+                    }
+                }
+            })
+            .catch(() => {});
+    }
 }
 
 function renderAccountsTable(accounts) {
+    triggerAutoAccountDiagnosticsIfNeeded(accounts);
     const filterEx = document.getElementById('filter-acc-ex')?.value || 'all';
     const filtered = accounts.filter(a => filterEx === 'all' || a.exchange === filterEx);
     const envNames = isEn()
         ? { local_paper: 'Local Paper', exchange_testnet: 'Testnet', mainnet: 'Mainnet Live' }
         : { local_paper: '本地模拟盘', exchange_testnet: '官方测试网', mainnet: '正式实盘' };
 
-    setHtml('accounts-tbody', filtered.map(a => `<tr>
+    setHtml('accounts-tbody', filtered.map(a => {
+        const reg = resolveAccountRegionView(a);
+        return `<tr>
         <td class="mono"><strong>${a.account_id}</strong></td>
         <td><strong>${localizeName(a.label)}</strong> <span class="tag tag-cyan">${a.exchange.toUpperCase()}</span></td>
         <td><span class="tag ${a.environment === 'mainnet' ? 'tag-warning' : 'tag-positive'}">${envNames[a.environment] || a.environment}</span></td>
@@ -2159,6 +2502,16 @@ function renderAccountsTable(accounts) {
         <td>${a.vip_tier} · ${a.platform_token_fee_discount ? `<span class="pos">${t('平台币抵扣', 'Token Fee Discount')}</span>` : `<span class="warn-text">${t('扣币自动多买补齐', 'Auto Base Gross-Up')}</span>`}</td>
         <td class="num">${a.spot_maker_bps} / ${a.spot_taker_bps} bps</td>
         <td class="num">${a.perp_taker_bps} bps</td>
+        <td>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong>${reg.regionLabel}</strong>
+                <span class="mono muted" style="font-size:0.75rem;">${reg.regionCode}</span>
+            </div>
+            <div style="margin-top:3px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <span class="tag tag-cyan">${reg.utcOffset} · ${reg.timezone}</span>
+                <span class="muted" style="font-size:0.75rem;">${reg.detectText}</span>
+            </div>
+        </td>
         <td class="mono muted">${a.last_health_status}</td>
         <td>
             <div style="display:flex;gap:6px;">
@@ -2166,7 +2519,8 @@ function renderAccountsTable(accounts) {
                 <button class="btn btn-xs" onclick="diagnoseAccount('${a.account_id}')">${t('测速校准', 'NTP Probe')}</button>
             </div>
         </td>
-    </tr>`).join(''));
+    </tr>`;
+    }).join(''));
 }
 
 function renderRulesTable(rules) {
@@ -2189,10 +2543,10 @@ function renderRulesTable(rules) {
             ? t('主流币', 'Major')
             : (r.category_tag === 'ALTCOIN' ? t('山寨币', 'Altcoin') : t('交叉盘', 'Cross Pair'));
         return `<tr>
-            <td class="mono" style="font-size:13.5px;"><strong>${r.symbol}</strong></td>
+            <td class="mono"><strong>${r.symbol}</strong></td>
             <td>
-                <button class="switch-btn" onclick="quickToggleRule('${r.symbol}', ${!r.enabled})">
-                    <span class="switch-track ${r.enabled ? 'on' : ''}"><span class="switch-thumb"></span></span>
+                <button type="button" class="switch-btn" role="switch" aria-checked="${Boolean(r.enabled)}" aria-label="${r.symbol}" onclick="quickToggleRule('${r.symbol}', ${!r.enabled})">
+                    <span class="switch-track ${r.enabled ? 'on' : ''}" aria-hidden="true"><span class="switch-thumb"></span></span>
                     <span>${r.enabled ? t('已启用', 'Enabled') : t('已停用', 'Disabled')}</span>
                 </button>
             </td>
@@ -2205,8 +2559,8 @@ function renderRulesTable(rules) {
             <td>${(r.blocked_directions || []).length ? `<span class="neg mono">${r.blocked_directions.join(', ')}</span>` : `<span class="muted">${t('双向允许', 'Bi-Directional')}</span>`}</td>
             <td>
                 <div style="display:flex;gap:6px;">
-                    <button class="btn btn-xs btn-admin" onclick="openRuleModal('${r.symbol}')">${t('编辑', 'Edit')}</button>
-                    <button class="btn btn-xs btn-danger" onclick="deleteRule('${r.symbol}')">${t('删除', 'Delete')}</button>
+                    <button type="button" class="btn btn-xs btn-tinted" onclick="openRuleModal('${r.symbol}')">${t('编辑', 'Edit')}</button>
+                    <button type="button" class="btn btn-xs btn-danger" onclick="deleteRule('${r.symbol}')">${t('删除', 'Delete')}</button>
                 </div>
             </td>
         </tr>`;
@@ -2219,7 +2573,9 @@ function selectDepthCard(tier) {
         inputEl.value = tier;
     }
     document.querySelectorAll('.depth-option').forEach(el => {
-        el.classList.toggle('selected', el.getAttribute('data-tier') === tier);
+        const isCurrent = el.getAttribute('data-tier') === tier;
+        el.classList.toggle('selected', isCurrent);
+        el.setAttribute('aria-checked', String(isCurrent));
     });
 }
 
@@ -2319,6 +2675,63 @@ function diagnoseInstanceAgainstRules(inst, rules, accMap) {
     return { activeSymbols, blockedSymbols };
 }
 
+const EXCHANGE_ANCHOR_TIER_RANK = {
+    binance: 0,
+    okx: 1,
+    bybit: 2,
+    astralx: 3,
+    hotcoin: 3
+};
+
+/**
+ * 判断策略模型是否属于需要区分「主交易所 + 套利交易所」的跨所双边策略。
+ * @param {string} arch 策略模型枚举键名
+ * @returns {boolean}
+ */
+function isCrossExchangeArchetype(arch) {
+    return arch === 'spatial_taker_taker'
+        || arch === 'spatial_maker_taker'
+        || arch === 'vip_volume_rebalance_assist'
+        || arch === 'dislocation_wick_sniper';
+}
+
+/**
+ * 解析策略实例的主交易所账户与套利目标账户列表（兼容未显式填写主从字段的存量记录，按主流所深度优先级自动推断主所）。
+ * @param {object} inst 策略实例对象
+ * @param {Map<string, object>} accMap 账户字典
+ * @returns {{isCross: boolean, primaryId: string, targetIds: Array<string>, allIds: Array<string>}}
+ */
+function resolveInstanceAccountRoles(inst, accMap) {
+    const isCross = isCrossExchangeArchetype(inst?.archetype);
+    const rawAll = Array.isArray(inst?.account_ids) ? inst.account_ids.filter(Boolean) : [];
+    if (!isCross) {
+        return { isCross: false, primaryId: '', targetIds: [], allIds: rawAll };
+    }
+
+    let primaryId = (inst?.primary_account_id || '').trim();
+    if (!primaryId && rawAll.length) {
+        primaryId = [...rawAll].sort((a, b) => {
+            const exA = String(accMap.get(a)?.exchange || '').toLowerCase();
+            const exB = String(accMap.get(b)?.exchange || '').toLowerCase();
+            const rA = EXCHANGE_ANCHOR_TIER_RANK[exA] ?? 99;
+            const rB = EXCHANGE_ANCHOR_TIER_RANK[exB] ?? 99;
+            return rA - rB;
+        })[0];
+    }
+
+    const rawTargets = (Array.isArray(inst?.target_account_ids) && inst.target_account_ids.length)
+        ? inst.target_account_ids
+        : rawAll;
+    const primaryEx = accMap.get(primaryId)?.exchange;
+    const targetIds = rawTargets.filter(id => {
+        if (!id || id === primaryId) return false;
+        const ex = accMap.get(id)?.exchange;
+        return !primaryEx || !ex || ex !== primaryEx;
+    });
+    const allIds = Array.from(new Set([primaryId, ...targetIds].filter(Boolean)));
+    return { isCross: true, primaryId, targetIds, allIds };
+}
+
 function renderAdminInstances(instances) {
     const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a]));
     const rules = latestState?.rules || [];
@@ -2329,12 +2742,29 @@ function renderAdminInstances(instances) {
             : (i.stage === 'canary_live' ? t('升级为正式运行', 'Promote to Live') : t('切回模拟试跑', 'Demote to Shadow'));
         const stCls = i.stage === 'production_live' ? 'tag-positive' : (i.stage === 'shadow_paper' ? 'tag-cyan' : 'tag-warning');
         const safeName = localizeName(i.name).replace(/'/g, '');
-        const boundHtml = (i.account_ids && i.account_ids.length)
-            ? i.account_ids.map(aid => {
+        const roles = resolveInstanceAccountRoles(i, accMap);
+        let boundHtml = '';
+        if (roles.isCross && roles.primaryId) {
+            const pEx = accMap.get(roles.primaryId)?.exchange?.toUpperCase();
+            const pTag = `<span class="tag tag-positive mono">${t('主所', 'Main')} ${pEx ? `${pEx}:${roles.primaryId}` : roles.primaryId}</span>`;
+            const tTags = roles.targetIds.length
+                ? roles.targetIds.map(aid => {
+                    const ex = accMap.get(aid)?.exchange?.toUpperCase();
+                    return `<span class="tag tag-cyan mono" style="margin:1px 2px;">${ex ? `${ex}:${aid}` : aid}</span>`;
+                }).join('')
+                : `<span class="tag tag-warning">${t('待选套利所', 'No Target')}</span>`;
+            boundHtml = `<div style="display:flex;flex-direction:column;gap:4px;">` +
+                `<div>${pTag}</div>` +
+                `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:3px;"><span class="muted" style="font-size:0.75rem;">${t('→ 套利', '→ Target')}</span>${tTags}</div>` +
+                `</div>`;
+        } else if (roles.allIds.length) {
+            boundHtml = `<div style="display:flex;flex-wrap:wrap;gap:2px;">` + roles.allIds.map(aid => {
                 const ex = accMap.get(aid)?.exchange?.toUpperCase();
-                return `<span class="tag tag-cyan mono" style="margin:1px 2px;">${ex ? `${ex}:${aid}` : aid}</span>`;
-            }).join('')
-            : `<span class="muted">${t('全部启用账户', 'All Active')}</span>`;
+                return `<span class="tag mono" style="margin:1px 2px;">${t('单所', 'Venue')} ${ex ? `${ex}:${aid}` : aid}</span>`;
+            }).join('') + `</div>`;
+        } else {
+            boundHtml = `<span class="muted">${t('全部启用账户', 'All Active')}</span>`;
+        }
 
         const diag = diagnoseInstanceAgainstRules(i, rules, accMap);
         let ruleImpactBadge = '';
@@ -2363,7 +2793,7 @@ function renderAdminInstances(instances) {
                 </div>
             </td>
             <td><span class="tag ${stCls}">${stageLabel(i.stage)}</span>${ruleImpactBadge}</td>
-            <td><div style="display:flex;flex-wrap:wrap;gap:2px;">${boundHtml}</div></td>
+            <td>${boundHtml}</td>
             <td>${symsHtml}</td>
             <td><span class="tag">${depthLabel(i.depth_tier)}</span></td>
             <td class="num">$${i.order_notional_usd}</td>
@@ -2371,9 +2801,9 @@ function renderAdminInstances(instances) {
             <td class="num">$${fmtNum(i.realized_pnl_usd, 4)}</td>
             <td>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button class="btn btn-xs" onclick="openInstanceModal('${i.instance_id}')">${t('编辑参数', 'Edit')}</button>
-                    <button class="btn btn-xs btn-admin" data-perm="strategy_edit" onclick="promoteInstance('${i.instance_id}', '${nextStage}')">${btnTxt}</button>
-                    <button class="btn btn-xs btn-danger btn-admin" data-perm="strategy_edit" onclick="deleteInstance('${i.instance_id}')">${t('删除', 'Delete')}</button>
+                    <button type="button" class="btn btn-xs" onclick="openInstanceModal('${i.instance_id}')">${t('编辑参数', 'Edit')}</button>
+                    <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="promoteInstance('${i.instance_id}', '${nextStage}')">${btnTxt}</button>
+                    <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="deleteInstance('${i.instance_id}')">${t('删除', 'Delete')}</button>
                 </div>
             </td>
         </tr>`;
@@ -2490,8 +2920,8 @@ function renderAssetWalletsTable() {
         if (!tokens.length) return true;
         const exUp = String(w.exchange).toUpperCase();
         const coinUp = String(w.asset).toUpperCase();
-        const exTokens = tokens.filter(tk => ['BINANCE', 'OKX', 'BYBIT', 'ASTRALX'].includes(tk));
-        const coinTokens = tokens.filter(tk => !['BINANCE', 'OKX', 'BYBIT', 'ASTRALX'].includes(tk));
+        const exTokens = tokens.filter(tk => ['BINANCE', 'OKX', 'BYBIT', 'ASTRALX', 'HOTCOIN'].includes(tk));
+        const coinTokens = tokens.filter(tk => !['BINANCE', 'OKX', 'BYBIT', 'ASTRALX', 'HOTCOIN'].includes(tk));
         const exMatch = !exTokens.length || exTokens.some(tk => exUp.includes(tk));
         const coinMatch = !coinTokens.length || coinTokens.some(tk => coinUp.includes(tk) || exUp.includes(tk));
         return exMatch && coinMatch;
@@ -2580,85 +3010,144 @@ function renderCatalogTable() {
     }).join('') || `<tr><td colspan="10" class="muted">${t('没有匹配的交易币对精度记录', 'No matching trading pair specs')}</td></tr>`);
 }
 
-async function refreshAdminExtras() {
-    if (!sessionToken) return;
-    try {
-        const [catRes, instRes, verRes, usrRes, audRes, cfgRes] = await Promise.all([
-            apiFetch('/api/admin/catalog'),
-            apiFetch('/api/admin/instances'),
-            apiFetch('/api/admin/config/versions'),
-            apiFetch('/api/admin/users'),
-            apiFetch('/api/admin/audit-logs'),
-            apiFetch('/api/admin/config')
-        ]);
-
-        catalogSpecsCache = catRes.specs || [];
-        catalogWalletsCache = Array.isArray(catRes.asset_wallets) && catRes.asset_wallets.length
-            ? catRes.asset_wallets
-            : synthesizeWalletsFromSpecs(catalogSpecsCache);
-        renderAssetWalletsTable();
-        renderCatalogTable();
-
-        const alertsPane = document.getElementById('view-adm-alerts');
-        const editingAlerts = alertsPane && alertsPane.contains(document.activeElement);
-        if (cfgRes.config?.alerts && !editingAlerts) {
-            const al = cfgRes.config.alerts;
-            document.getElementById('al-feishu').value = al.feishu_webhook_url || '';
-            document.getElementById('al-slack').value = al.slack_webhook_url || '';
-            document.getElementById('al-tg-tok').value = al.telegram_bot_token || '';
-            document.getElementById('al-tg-chat').value = al.telegram_chat_id || '';
-            document.getElementById('al-on-rb').checked = al.notify_on_rollback;
-            document.getElementById('al-on-cb').checked = al.notify_on_circuit_breaker;
-            document.getElementById('al-on-sk').checked = al.notify_on_skew;
-        }
-
-        if (cfgRes.database_status) {
-            const sysPane = document.getElementById('view-adm-system');
-            const editingDb = sysPane && sysPane.contains(document.activeElement);
-            renderDatabaseStatus(cfgRes.database_status, cfgRes.config?.database, editingDb);
-        }
-
-        presetsCache = instRes.presets || [];
-        setHtml('presets-grid', presetsCache.map(p => `<div class="step-card">
-            <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                        <strong style="font-size:14px;">${isEn() ? p.title_en : p.title_zh}</strong>
-                        <button class="tip-pill-btn" onclick="openStrategyGuideModal('${p.archetype}', '${(isEn() ? p.title_en : p.title_zh).replace(/'/g, '')}')">${t('ⓘ 策略详解', 'ⓘ Strategy Guide')}</button>
-                    </div>
-                    <span class="tag tag-cyan">${depthLabel(p.recommended_depth)}</span>
+/**
+ * 渲染向导页常用套利策略模板卡片。
+ */
+function renderPresetsGrid() {
+    setHtml('presets-grid', (presetsCache || []).map(p => `<div class="step-card">
+        <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <strong style="font-size:14px;">${isEn() ? p.title_en : p.title_zh}</strong>
+                    <button class="tip-pill-btn" onclick="openStrategyGuideModal('${p.archetype}', '${(isEn() ? p.title_en : p.title_zh).replace(/'/g, '')}')">${t('ⓘ 策略详解', 'ⓘ Strategy Guide')}</button>
                 </div>
-                <div class="muted">${isEn() ? p.description_en : p.description_zh}</div>
+                <span class="tag tag-cyan">${depthLabel(p.recommended_depth)}</span>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span class="muted">${t(`最低净利: ${p.min_net_spread_bps} bps · 默认单笔: $${p.default_notional_usd}`, `Min Edge: ${p.min_net_spread_bps} bps · Default Size: $${p.default_notional_usd}`)}</span>
-                <button class="btn btn-xs btn-admin" data-perm="strategy_edit" onclick="instantiatePreset('${p.template_id}')">${t('一键添加并试跑', 'Instantiate in Shadow')}</button>
-            </div>
-        </div>`).join(''));
+            <div class="muted">${isEn() ? p.description_en : p.description_zh}</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="muted">${t(`最低净利: ${p.min_net_spread_bps} bps · 默认单笔: $${p.default_notional_usd}`, `Min Edge: ${p.min_net_spread_bps} bps · Default Size: $${p.default_notional_usd}`)}</span>
+            <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="instantiatePreset('${p.template_id}')">${t('一键添加并试跑', 'Instantiate in Shadow')}</button>
+        </div>
+    </div>`).join(''));
+}
 
-        setHtml('versions-tbody', (verRes.versions || []).map(v => `<tr>
-            <td class="mono cyan-text"><strong>v${v.version}</strong></td>
-            <td class="mono muted">${fmtTime(v.timestamp_ms)}</td>
-            <td class="mono">${v.actor}</td>
-            <td>${v.note}</td>
-            <td><button class="btn btn-xs btn-admin" data-perm="super_admin" onclick="rollbackConfig(${v.version})">${t('恢复此版本', 'Rollback')}</button></td>
-        </tr>`).join(''));
+let _adminConfigFetchedAtMs = 0;
+let _adminConfigInFlight = null;
 
-        renderUsersAndSessions(usrRes.users || [], usrRes.sessions || []);
-
-        setHtml('audit-tbody', (audRes.entries || []).slice(0, 30).map(e => `<tr>
-            <td class="mono muted">${fmtTime(e.timestamp_ms)}</td>
-            <td class="mono"><strong>${e.actor}</strong></td>
-            <td class="mono cyan-text">v${e.config_version}</td>
-            <td><span class="tag">${e.category}</span></td>
-            <td class="mono">${e.action}</td>
-            <td>${e.summary}</td>
-        </tr>`).join(''));
-
-        applyRbacUiLocks();
-    } catch (err) {
-        console.warn('Admin refresh:', err.message);
+/**
+ * 独立异步拉取管理后台配置与数据库状态，不阻塞任何纯内存管理接口的毫秒级渲染。
+ * @param {boolean} [force=false] 是否忽略短时缓存强制重新探测
+ */
+async function fetchAdminConfigNonBlocking(force = false) {
+    if (!sessionToken) return;
+    const now = Date.now();
+    if (!force && _adminConfigFetchedAtMs > 0 && now - _adminConfigFetchedAtMs < 15000) {
+        return;
     }
+    if (_adminConfigInFlight) return _adminConfigInFlight;
+
+    _adminConfigInFlight = apiFetch('/api/admin/config')
+        .then(cfgRes => {
+            _adminConfigFetchedAtMs = Date.now();
+            const alertsPane = document.getElementById('view-adm-alerts');
+            const editingAlerts = alertsPane && alertsPane.contains(document.activeElement);
+            if (cfgRes.config?.alerts && !editingAlerts) {
+                const al = cfgRes.config.alerts;
+                document.getElementById('al-feishu').value = al.feishu_webhook_url || '';
+                document.getElementById('al-slack').value = al.slack_webhook_url || '';
+                document.getElementById('al-tg-tok').value = al.telegram_bot_token || '';
+                document.getElementById('al-tg-chat').value = al.telegram_chat_id || '';
+                document.getElementById('al-on-rb').checked = al.notify_on_rollback;
+                document.getElementById('al-on-cb').checked = al.notify_on_circuit_breaker;
+                document.getElementById('al-on-sk').checked = al.notify_on_skew;
+            }
+            if (cfgRes.database_status) {
+                renderDatabaseStatus(cfgRes.database_status);
+            }
+        })
+        .catch(err => {
+            console.warn('Admin config fetch:', err.message);
+        })
+        .finally(() => {
+            _adminConfigInFlight = null;
+        });
+    return _adminConfigInFlight;
+}
+
+/**
+ * 按当前视图或指定范围按需并发刷新后台数据：各纯内存接口独立即到即渲（~2ms），
+ * 绝不被跨地域云数据库连接探测（/api/admin/config）拖慢阻塞。
+ * @param {string} [targetView] 可选目标视图 ID；不传时并发刷新全部内存模块
+ */
+async function refreshAdminExtras(targetView) {
+    if (!sessionToken) return;
+    const tasks = [];
+    const loadAll = !targetView;
+
+    if (loadAll || targetView === 'adm-catalog') {
+        tasks.push(
+            apiFetch('/api/admin/catalog').then(catRes => {
+                catalogSpecsCache = catRes.specs || [];
+                catalogWalletsCache = Array.isArray(catRes.asset_wallets) && catRes.asset_wallets.length
+                    ? catRes.asset_wallets
+                    : synthesizeWalletsFromSpecs(catalogSpecsCache);
+                renderAssetWalletsTable();
+                renderCatalogTable();
+                applyRbacUiLocks();
+            }).catch(e => console.warn('Catalog refresh:', e.message))
+        );
+    }
+
+    if (loadAll || targetView === 'adm-wizard') {
+        tasks.push(
+            apiFetch('/api/admin/instances').then(instRes => {
+                presetsCache = instRes.presets || [];
+                renderPresetsGrid();
+                applyRbacUiLocks();
+            }).catch(e => console.warn('Presets refresh:', e.message))
+        );
+    }
+
+    if (loadAll || targetView === 'adm-users') {
+        tasks.push(
+            apiFetch('/api/admin/users').then(usrRes => {
+                renderUsersAndSessions(usrRes.users || [], usrRes.sessions || []);
+                applyRbacUiLocks();
+            }).catch(e => console.warn('Users refresh:', e.message))
+        );
+    }
+
+    if (loadAll || targetView === 'adm-system') {
+        tasks.push(
+            apiFetch('/api/admin/config/versions').then(verRes => {
+                setHtml('versions-tbody', (verRes.versions || []).map(v => `<tr>
+                    <td class="mono cyan-text"><strong>v${v.version}</strong></td>
+                    <td class="mono muted">${fmtTime(v.timestamp_ms)}</td>
+                    <td class="mono">${v.actor}</td>
+                    <td>${v.note}</td>
+                    <td><button type="button" class="btn btn-xs btn-tinted" data-perm="super_admin" onclick="rollbackConfig(${v.version})">${t('恢复此版本', 'Rollback')}</button></td>
+                </tr>`).join(''));
+                applyRbacUiLocks();
+            }).catch(e => console.warn('Versions refresh:', e.message)),
+            apiFetch('/api/admin/audit-logs').then(audRes => {
+                setHtml('audit-tbody', (audRes.entries || []).slice(0, 30).map(e => `<tr>
+                    <td class="mono muted">${fmtTime(e.timestamp_ms)}</td>
+                    <td class="mono"><strong>${e.actor}</strong></td>
+                    <td class="mono cyan-text">v${e.config_version}</td>
+                    <td><span class="tag">${e.category}</span></td>
+                    <td class="mono">${e.action}</td>
+                    <td>${e.summary}</td>
+                </tr>`).join(''));
+            }).catch(e => console.warn('Audit refresh:', e.message))
+        );
+    }
+
+    if (loadAll || targetView === 'adm-alerts' || targetView === 'adm-system') {
+        fetchAdminConfigNonBlocking(false);
+    }
+
+    await Promise.all(tasks);
 }
 
 // ================= MODAL EDITORS (ZERO RAW ID TYPING) =================
@@ -2802,14 +3291,17 @@ async function saveRoutingRule() {
         const endpoint = editingRuleOriginalSymbol ? '/api/admin/rules' : '/api/admin/rules?mode=create';
         const r = await apiFetch(endpoint, { method: 'PUT', body: JSON.stringify(payload) });
         closeModal('modal-rule');
-        showToast(`币对规则已保存！行情订阅自动更新：新增 ${r.topics_added} 个 / 退订 ${r.topics_removed} 个`);
+        showToast(t(
+            `币对规则已保存！行情订阅自动更新：新增 ${r.topics_added} 个 / 退订 ${r.topics_removed} 个`,
+            `Pair rule saved! Subscriptions updated: +${r.topics_added} added / -${r.topics_removed} pruned`
+        ));
     } catch (e) { showToast(e.message, true); }
 }
 
 async function deleteRule(symbol) {
     try {
         await apiFetch(`/api/admin/rules?symbol=${encodeURIComponent(symbol)}`, { method: 'DELETE' });
-        showToast(`已删除 ${symbol} 规则并自动退订其行情`);
+        showToast(t(`已删除 ${symbol} 规则并自动退订其行情`, `Deleted ${symbol} rule and unsubscribed idle topics`));
     } catch (e) { showToast(e.message, true); }
 }
 
@@ -2868,6 +3360,12 @@ async function saveAccount() {
         };
         const endpoint = editingAccountOriginalId ? '/api/admin/accounts' : '/api/admin/accounts?mode=create';
         const r = await apiFetch(endpoint, { method: 'PUT', body: JSON.stringify(payload) });
+        _autoProbedAccountIds.delete(accId.toLowerCase());
+        if (Array.isArray(r?.accounts) && latestState) {
+            latestState.accounts = r.accounts;
+            renderAccountsTable(latestState.accounts);
+            applyRbacUiLocks();
+        }
         closeModal('modal-account');
         showToast(r.message);
     } catch (e) { showToast(e.message, true); }
@@ -2884,6 +3382,9 @@ function updateInstSpreadHint() {
     }
 }
 
+/**
+ * 根据策略模型动态切换「跨所主从账户选择」与「单所闭环账户选择」面板，并更新各角色量化职责文案。
+ */
 function onInstArchetypeChange() {
     const arch = document.getElementById('inst-archetype')?.value || 'spatial_taker_taker';
     const hintEl = document.getElementById('inst-acc-hint');
@@ -2891,23 +3392,66 @@ function onInstArchetypeChange() {
     if (tipBtn) {
         tipBtn.onclick = () => openStrategyGuideModal(arch, document.getElementById('inst-name')?.value || null);
     }
-    const isSingleEx = arch === 'derivatives_funding_lifecycle' || arch === 'auto_graph_triangular';
-    if (hintEl) {
-        hintEl.textContent = isSingleEx
-            ? t(
-                '当前为【单交易所内闭环策略】：可只勾选 1 个指定交易所账户（例如只勾选 Binance 账户跑 BTC 三角，实现 A所BTC跑A策略）。',
-                'Single-exchange strategy: you can check just 1 exchange account (e.g. only Binance for BTC Triangular -> Exchange A BTC runs Strategy A).'
-            )
-            : t(
-                '当前为【跨交易所策略】：请勾选至少 2 个不同交易所账户（策略仅在勾选的账户之间搬砖对冲，绝不触碰未勾选的交易所）。',
-                'Cross-exchange strategy: check at least 2 accounts across different exchanges (executes strictly within checked accounts).'
-            );
+
+    const isCross = isCrossExchangeArchetype(arch);
+    const crossGroup = document.getElementById('inst-cross-acc-group');
+    const singleGroup = document.getElementById('inst-single-acc-group');
+    if (crossGroup) crossGroup.classList.toggle('hidden', !isCross);
+    if (singleGroup) singleGroup.classList.toggle('hidden', isCross);
+
+    const pLbl = document.getElementById('inst-primary-acc-label');
+    const tLbl = document.getElementById('inst-target-acc-label');
+    if (arch === 'dislocation_wick_sniper') {
+        if (pLbl) pLbl.textContent = t('主交易所账户（公允价格脱离检测基准 & 瞬间反向对冲盘 — 推荐一线大所）：', 'Primary Anchor Account (Fair-Price Reference & Instant Hedge Venue):');
+        if (tLbl) tLbl.textContent = t('套利交易所账户（被监测价格脱离与插针的目标从盘，可多选）：', 'Target Arbitrage Accounts (Monitored for Wicks & Dislocations):');
+        if (hintEl) hintEl.textContent = t('以【主交易所】盘口作为公允价格基准检测【套利交易所】的价格脱离与插针，命中瞬间在套利所吃单并在主交易所反向对冲（1 主 1 从即可运行，绝不反向误打主盘）。', 'Uses Primary Exchange as fair-value anchor to detect dislocations on Target Exchanges and hedges immediately on Primary Exchange.');
+    } else if (arch === 'spatial_maker_taker') {
+        if (pLbl) pLbl.textContent = t('主交易所账户（高深度流动性兜底 Taker 吃单对冲盘 — 推荐一线大所）：', 'Primary Hedge Account (Deep-Liquidity Taker Hedge Venue):');
+        if (tLbl) tLbl.textContent = t('套利交易所账户（挂被动 Maker 限价单吃宽点差/返佣的目标盘，可多选）：', 'Target Maker Accounts (Passive Quoting Venues):');
+        if (hintEl) hintEl.textContent = t('在二线/宽点差【套利交易所】挂被动限价单（Maker），一旦成交毫秒级前往深度充足的【主交易所】发 IOC 吃单对冲（Taker），防止在薄盘口追单打穿滑点。', 'Quotes passive Maker orders on Target Exchanges and fires instant Taker hedges into deep Primary Exchange liquidity upon fill.');
+    } else if (isCross) {
+        if (pLbl) pLbl.textContent = t('主交易所账户（一线定价核心 & 星型路由对冲中心盘）：', 'Primary Hub Account (Tier-1 Pricing & Hedge Hub):');
+        if (tLbl) tLbl.textContent = t('套利交易所账户（捕捉滞后价差/调仓配对的目标从盘，可多选）：', 'Target Arbitrage Accounts (Paired strictly with Primary Hub):');
+        if (hintEl) hintEl.textContent = t('所有跨所双腿交易严格锁定在【主交易所 ↔ 套利交易所】之间星型配对执行，确保每笔交易都有主流大所深度兜底，杜绝多个二线小所之间盲目互打。', 'Every cross-exchange trade pairs Primary Hub <-> Target Venue, preventing risky thin-vs-thin execution between secondary venues.');
+    } else {
+        const sLbl = document.getElementById('inst-single-acc-label');
+        if (sLbl) sLbl.textContent = t('运行交易所账户（单所内闭环完成全部买卖腿，不涉及跨所对手盘，可勾选 1 个或多个账户独立运行）：', 'Execution Accounts (All legs close inside the same exchange; select 1 or more accounts):');
+        if (hintEl) hintEl.textContent = t('当前为【单交易所内闭环策略】（同所现货+永续吃资金费率，或同所三币种循环换币）：每笔交易均在同一交易所内部完成，无跨所主从对手盘。', 'Intra-exchange closed-loop strategy (same-venue Spot+Perp Funding Carry or 3-pair Triangular): all legs execute within a single exchange.');
     }
+    onPrimaryAccountChange();
+}
+
+/**
+ * 当切换主交易所下拉框时，自动禁用与主交易所同属一家交易所的目标勾选框，防止主从选为同一交易所。
+ */
+function onPrimaryAccountChange() {
+    const accounts = latestState?.accounts || [];
+    const accMap = new Map(accounts.map(a => [a.account_id, a]));
+    const primaryId = document.getElementById('inst-primary-acc')?.value || '';
+    const primaryEx = accMap.get(primaryId)?.exchange;
+
+    document.querySelectorAll('input[name="inst-target-cb"]').forEach(cb => {
+        const cbEx = accMap.get(cb.value)?.exchange;
+        const sameVenue = Boolean(primaryEx && cbEx && cbEx === primaryEx);
+        cb.disabled = sameVenue;
+        if (sameVenue) {
+            cb.checked = false;
+        }
+        const pill = cb.closest('.check-pill');
+        if (pill) {
+            pill.style.opacity = sameVenue ? '0.45' : '1';
+        }
+    });
 }
 
 function openInstanceModal(instanceId, prefillSymbol) {
     const existing = instanceId ? (latestState?.instances || []).find(i => i.instance_id === instanceId) : null;
-    const accounts = latestState?.accounts || [];
+    const accounts = [...(latestState?.accounts || [])].sort((a, b) => {
+        const rA = EXCHANGE_ANCHOR_TIER_RANK[String(a.exchange || '').toLowerCase()] ?? 99;
+        const rB = EXCHANGE_ANCHOR_TIER_RANK[String(b.exchange || '').toLowerCase()] ?? 99;
+        return rA - rB;
+    });
+    const accMap = new Map(accounts.map(a => [a.account_id, a]));
     const targetDefaultSym = prefillSymbol ? String(prefillSymbol).trim().toUpperCase() : 'BTC/USDT';
 
     const titleEl = document.getElementById('modal-inst-title');
@@ -2922,7 +3466,7 @@ function openInstanceModal(instanceId, prefillSymbol) {
         ? localizeName(existing.name)
         : t(`自定义 ${targetDefaultSym} 套利策略`, `Custom ${targetDefaultSym} Strategy`);
     const archEl = document.getElementById('inst-archetype');
-    if (archEl) archEl.value = existing ? existing.archetype : 'derivatives_funding_lifecycle';
+    if (archEl) archEl.value = existing ? existing.archetype : 'spatial_taker_taker';
     document.getElementById('inst-stage').value = existing ? existing.stage : 'shadow_paper';
     document.getElementById('inst-notional').value = existing ? existing.order_notional_usd : '1000';
     document.getElementById('inst-spread').value = existing ? existing.min_net_spread_bps : '4.0';
@@ -2931,8 +3475,42 @@ function openInstanceModal(instanceId, prefillSymbol) {
     const capEl = document.getElementById('inst-capital');
     if (capEl) capEl.value = existing ? existing.allocated_capital_usd : '15000';
 
-    updateInstSpreadHint();
-    onInstArchetypeChange();
+    const roles = existing
+        ? resolveInstanceAccountRoles(existing, accMap)
+        : {
+            isCross: true,
+            primaryId: accounts[0]?.account_id || '',
+            targetIds: accounts
+                .filter(a => a.exchange !== accounts[0]?.exchange)
+                .slice(0, 1)
+                .map(a => a.account_id),
+            allIds: accounts.length ? [accounts[0].account_id] : []
+        };
+
+    const primarySel = document.getElementById('inst-primary-acc');
+    if (primarySel) {
+        const defaultPrimary = roles.primaryId || accounts[0]?.account_id || '';
+        primarySel.innerHTML = accounts.map(a => `
+            <option value="${a.account_id}" ${a.account_id === defaultPrimary ? 'selected' : ''}>
+                ${a.exchange.toUpperCase()} · ${localizeName(a.label)} (${a.account_id})
+            </option>
+        `).join('');
+    }
+
+    const selTargets = new Set(
+        roles.targetIds.length
+            ? roles.targetIds
+            : accounts.filter(a => a.exchange !== accMap.get(primarySel?.value)?.exchange).slice(0, 1).map(a => a.account_id)
+    );
+    const targetBox = document.getElementById('inst-target-acc-checkboxes');
+    if (targetBox) {
+        targetBox.innerHTML = accounts.map(a => `
+            <label class="check-pill">
+                <input type="checkbox" name="inst-target-cb" value="${a.account_id}" ${selTargets.has(a.account_id) ? 'checked' : ''} />
+                <span><strong>${a.exchange.toUpperCase()}</strong> · ${localizeName(a.label)} (<span class="mono">${a.account_id}</span>)</span>
+            </label>
+        `).join('');
+    }
 
     const selectedAccs = new Set(
         existing && existing.account_ids && existing.account_ids.length
@@ -2948,6 +3526,9 @@ function openInstanceModal(instanceId, prefillSymbol) {
             </label>
         `).join('');
     }
+
+    updateInstSpreadHint();
+    onInstArchetypeChange();
 
     const ruleSyms = (latestState?.rules || []).map(r => r.symbol);
     const allSyms = Array.from(new Set([...ruleSyms, ...(existing ? existing.symbols : [targetDefaultSym])]));
@@ -2971,27 +3552,39 @@ async function saveInstanceModal() {
             throw new Error(t('请填写策略名称', 'Strategy name is required'));
         }
         const archetype = document.getElementById('inst-archetype')?.value || (existing?.archetype || 'spatial_taker_taker');
-        const accountIds = Array.from(document.querySelectorAll('input[name="inst-acc-cb"]:checked')).map(el => el.value);
         const syms = Array.from(document.querySelectorAll('input[name="inst-sym-cb"]:checked')).map(el => el.value);
-
-        if (!accountIds.length) {
-            throw new Error(t('请至少勾选 1 个绑定的交易所账户', 'Select at least 1 bound exchange account'));
-        }
         if (!syms.length) {
             throw new Error(t('请至少勾选 1 个监控的交易币对', 'Select at least 1 monitored trading pair'));
         }
 
-        const isSingleEx = archetype === 'derivatives_funding_lifecycle' || archetype === 'auto_graph_triangular';
-        if (!isSingleEx) {
-            const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a.exchange]));
-            const distinctEx = new Set(accountIds.map(id => accMap.get(id)).filter(Boolean));
-            if (distinctEx.size < 2) {
+        const isCross = isCrossExchangeArchetype(archetype);
+        const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a.exchange]));
+        let primaryAccountId = null;
+        let targetAccountIds = [];
+        let accountIds = [];
+
+        if (isCross) {
+            primaryAccountId = (document.getElementById('inst-primary-acc')?.value || '').trim();
+            if (!primaryAccountId) {
+                throw new Error(t('请选择 1 个主交易所账户（定价基准与对冲盘）', 'Select 1 Primary Exchange account'));
+            }
+            const primaryEx = accMap.get(primaryAccountId);
+            targetAccountIds = Array.from(document.querySelectorAll('input[name="inst-target-cb"]:checked'))
+                .map(el => el.value)
+                .filter(id => id && id !== primaryAccountId && accMap.get(id) !== primaryEx);
+            if (!targetAccountIds.length) {
                 throw new Error(
                     t(
-                        '跨交易所策略需要至少勾选 2 个属于不同交易所的账户（单所策略请选择「期现套利」或「单所三角套利」）',
-                        'Cross-exchange strategies require accounts on at least 2 distinct exchanges (for single-exchange, choose Funding Carry or Triangular)'
+                        '请至少勾选 1 个与主交易所不同的【套利交易所账户】作为目标从盘',
+                        'Check at least 1 Target Exchange account on a different exchange than the Primary account'
                     )
                 );
+            }
+            accountIds = [primaryAccountId, ...targetAccountIds];
+        } else {
+            accountIds = Array.from(document.querySelectorAll('input[name="inst-acc-cb"]:checked')).map(el => el.value);
+            if (!accountIds.length) {
+                throw new Error(t('请至少勾选 1 个运行的交易所账户', 'Select at least 1 bound exchange account'));
             }
         }
 
@@ -3011,6 +3604,8 @@ async function saveInstanceModal() {
                 allocated_capital_usd: capitalStr,
                 symbols: syms,
                 account_ids: accountIds,
+                primary_account_id: primaryAccountId,
+                target_account_ids: targetAccountIds,
                 depth_tier: 'l2_top5',
                 min_net_spread_bps: '4.0',
                 order_notional_usd: notionalStr,
@@ -3035,16 +3630,26 @@ async function saveInstanceModal() {
                 depth_tier: document.getElementById('inst-depth').value,
                 enabled: document.getElementById('inst-enabled').value === 'true',
                 account_ids: accountIds,
+                primary_account_id: primaryAccountId,
+                target_account_ids: targetAccountIds,
                 symbols: syms
             }
         );
 
-        await apiFetch('/api/admin/instances', { method: 'PUT', body: JSON.stringify(payload) });
+        const res = await apiFetch('/api/admin/instances', { method: 'PUT', body: JSON.stringify(payload) });
+        if (Array.isArray(res?.instances) && latestState) {
+            latestState.instances = res.instances;
+            renderAdminInstances(latestState.instances);
+            applyRbacUiLocks();
+        }
         closeModal('modal-instance');
+        const roleSummary = isCross
+            ? t(`主所: ${primaryAccountId} → 套利所: ${targetAccountIds.join(', ')}`, `Main: ${primaryAccountId} -> Targets: ${targetAccountIds.join(', ')}`)
+            : accountIds.join(', ');
         showToast(
             t(
-                `策略【${payload.name}】已保存（绑定账户: ${accountIds.join(', ')} · 币对: ${syms.join(', ')}）！`,
-                `Strategy "${payload.name}" saved (Accounts: ${accountIds.join(', ')} · Pairs: ${syms.join(', ')})!`
+                `策略【${payload.name}】已保存（${roleSummary} · 币对: ${syms.join(', ')}）！`,
+                `Strategy "${payload.name}" saved (${roleSummary} · Pairs: ${syms.join(', ')})!`
             )
         );
         refreshAdminExtras();
@@ -3148,8 +3753,18 @@ async function instantiatePreset(tplId) {
 
 async function diagnoseAccount(accountId) {
     try {
-        const r = await apiFetch(`/api/admin/accounts/${accountId}/diagnostics`, { method: 'POST' });
-        showToast(`${accountId} 测试完成：延迟 ${r.report.rtt_ms} 毫秒，时间误差 ${r.report.server_clock_offset_ms} 毫秒`);
+        const r = await apiFetch(`/api/admin/accounts/${encodeURIComponent(accountId)}/diagnostics`, { method: 'POST' });
+        if (Array.isArray(r?.accounts) && latestState) {
+            latestState.accounts = r.accounts;
+            renderAccountsTable(latestState.accounts);
+            applyRbacUiLocks();
+        }
+        const updatedAcc = (r?.accounts || []).find(x => x.account_id === accountId) || { exchange: r?.report?.exchange };
+        const reg = resolveAccountRegionView(updatedAcc);
+        showToast(t(
+            `${accountId} 检测完成：推荐地区 ${reg.regionLabel} (${reg.utcOffset} · ${reg.timezone}) · 延迟 ${r.report.rtt_ms}ms · 时钟误差 ${r.report.server_clock_offset_ms}ms`,
+            `${accountId} probed: ${reg.regionLabel} (${reg.utcOffset} · ${reg.timezone}) · RTT ${r.report.rtt_ms}ms · drift ${r.report.server_clock_offset_ms}ms`
+        ));
     } catch (e) { showToast(e.message, true); }
 }
 
@@ -3284,7 +3899,10 @@ async function settleTransfer(id) {
 async function runLedgerReconcile() {
     try {
         const r = await apiFetch('/api/admin/treasury/reconcile', { method: 'POST' });
-        showToast(`三家交易所余额核对完成：${r.reconciliation.status === 'RECONCILED_OK' ? '账目完全一致 (零误差)' : '发现余额差异'}`);
+        showToast(t(
+            `各交易所余额核对完成：${r.reconciliation.status === 'RECONCILED_OK' ? '账目完全一致 (零误差)' : '发现余额差异'}`,
+            `Exchange ledger reconciliation complete: ${r.reconciliation.status === 'RECONCILED_OK' ? 'All balances matched (zero drift)' : 'Balance discrepancy detected'}`
+        ));
     } catch (e) { showToast(e.message, true); }
 }
 
@@ -3357,6 +3975,7 @@ async function saveAlertsConfig() {
             notify_on_skew: document.getElementById('al-on-sk').checked
         };
         await apiFetch('/api/admin/config/alerts', { method: 'PUT', body: JSON.stringify(payload) });
+        _adminConfigFetchedAtMs = Date.now();
         showToast('消息通知机器人设置已保存');
     } catch (e) { showToast(e.message, true); }
 }
@@ -3371,6 +3990,7 @@ async function sendTestWebhook() {
 async function rollbackConfig(ver) {
     try {
         const r = await apiFetch(`/api/admin/config/rollback/${ver}`, { method: 'POST' });
+        _adminConfigFetchedAtMs = 0;
         showToast(`已成功恢复到历史配置 v${ver}（生成新记录 v${r.version}）`);
         refreshAdminExtras();
     } catch (e) { showToast(e.message, true); }
@@ -3379,11 +3999,18 @@ async function rollbackConfig(ver) {
 async function resetFactoryDefaults() {
     try {
         await apiFetch('/api/admin/config/reset', { method: 'POST' });
+        _adminConfigFetchedAtMs = 0;
         showToast(t('已恢复出厂默认配置', 'Factory default configuration restored'));
         refreshAdminExtras();
     } catch (e) { showToast(e.message, true); }
 }
 
+/**
+ * 将后端当前生效的存储驱动类型格式化为可读标签。
+ * @param {string} driver 驱动枚举名称
+ * @param {boolean} usingFallback 是否处于 SQLite 兜底模式
+ * @returns {string} 驱动展示标签
+ */
 function formatDbDriverLabel(driver, usingFallback) {
     if (driver === 'postgres') return 'PostgreSQL';
     if (driver === 'mysql') return 'MySQL';
@@ -3391,20 +4018,11 @@ function formatDbDriverLabel(driver, usingFallback) {
     return 'SQLite';
 }
 
-function onDbDriverChange() {
-    const drv = document.getElementById('db-driver')?.value || 'postgres';
-    const urlInput = document.getElementById('db-url');
-    if (!urlInput) return;
-    if (drv === 'postgres') {
-        urlInput.placeholder = 'postgres://avnadmin:password@pg-xxx.aivencloud.com:25060/defaultdb?sslmode=require';
-    } else if (drv === 'mysql') {
-        urlInput.placeholder = 'mysql://root:password@gateway01.us-east-1.prod.aws.tidbcloud.com:4000/arbitrage?ssl-mode=REQUIRED';
-    } else {
-        urlInput.placeholder = t('留空默认使用本地 data/arbitrage.db (WAL 模式)', 'Leave empty to use local data/arbitrage.db (WAL mode)');
-    }
-}
-
-function renderDatabaseStatus(st, dbCfg, skipFormFill = false) {
+/**
+ * 同步更新侧边栏与配置备份面板的只读存储引擎徽章（由服务端启动环境变量决定）。
+ * @param {object} st 后端返回的只读存储状态快照
+ */
+function renderDatabaseStatus(st) {
     if (!st) return;
     const activeLabel = formatDbDriverLabel(st.active_driver, st.using_sqlite_fallback);
     const sideBadge = document.getElementById('side-db-badge');
@@ -3414,141 +4032,12 @@ function renderDatabaseStatus(st, dbCfg, skipFormFill = false) {
             : (st.active_driver === 'mysql' ? 'MySQL' : 'SQLite');
     }
 
-    const badge = document.getElementById('db-active-badge');
-    if (badge) {
-        badge.textContent = activeLabel;
-        badge.className = st.using_sqlite_fallback
+    const sysBadge = document.getElementById('sys-storage-badge');
+    if (sysBadge) {
+        sysBadge.textContent = activeLabel;
+        sysBadge.className = st.using_sqlite_fallback
             ? 'tag tag-warning'
             : (st.active_driver === 'postgres' || st.active_driver === 'mysql' ? 'tag tag-positive' : 'tag tag-cyan');
-    }
-
-    setText('db-ping-label', `RTT: ${st.ping_ms ?? 0} ms`);
-    setText('db-version-label', `${st.server_version || activeLabel}${st.using_sqlite_fallback ? ' · ' + (st.status_note || '') : ''}`);
-    setText('db-endpoint-label', st.endpoint_masked || '--');
-
-    const c = st.counts || {};
-    setText(
-        'db-counts-summary',
-        t(
-            `账号:${c.rbac_users ?? 0} · 交易所:${c.exchange_accounts ?? 0} · 币对:${c.routing_rules ?? 0} · 策略:${c.strategy_instances ?? 0} · 成交:${c.executions ?? 0} · 审计:${c.audit_logs ?? 0}`,
-            `Users:${c.rbac_users ?? 0} · Accounts:${c.exchange_accounts ?? 0} · Rules:${c.routing_rules ?? 0} · Strategies:${c.strategy_instances ?? 0} · Fills:${c.executions ?? 0} · Audits:${c.audit_logs ?? 0}`
-        )
-    );
-
-    if (dbCfg && !skipFormFill) {
-        const drvEl = document.getElementById('db-driver');
-        if (drvEl) drvEl.value = dbCfg.driver || 'postgres';
-        const maxEl = document.getElementById('db-max-conns');
-        if (maxEl) maxEl.value = dbCfg.max_connections ?? 10;
-        const toEl = document.getElementById('db-timeout-ms');
-        if (toEl) {
-            const rawTo = dbCfg.connect_timeout_ms ?? 15000;
-            toEl.value = (!dbCfg.url && rawTo === 5000) ? 15000 : rawTo;
-        }
-        const urlEl = document.getElementById('db-url');
-        if (urlEl) urlEl.value = dbCfg.url || '';
-        const fbEl = document.getElementById('db-fallback-sqlite');
-        if (fbEl) fbEl.checked = dbCfg.fallback_to_sqlite !== false;
-        onDbDriverChange();
-    }
-}
-
-function escapeDbHtml(raw) {
-    return String(raw || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-}
-
-function formatDbErrorHtml(rawMsg) {
-    const parts = String(rawMsg || '').split(' | ');
-    const cause = escapeDbHtml(parts[0] || '');
-    if (parts.length > 1) {
-        const hint = escapeDbHtml(parts.slice(1).join(' | '));
-        return `<span class="mono">${cause}</span><div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(239,68,68,0.35);color:var(--text-primary);font-size:12.5px;">${hint}</div>`;
-    }
-    return `<span class="mono">${cause}</span>`;
-}
-
-function collectDatabaseFormPayload() {
-    const cleanedUrl = (document.getElementById('db-url')?.value || '')
-        .replace(/[\r\n\t]+/g, '')
-        .trim();
-    const urlInput = document.getElementById('db-url');
-    if (urlInput && urlInput.value !== cleanedUrl) {
-        urlInput.value = cleanedUrl;
-    }
-    return {
-        driver: document.getElementById('db-driver')?.value || 'postgres',
-        url: cleanedUrl,
-        max_connections: Math.max(1, Number(document.getElementById('db-max-conns')?.value || 10)),
-        min_connections: 1,
-        connect_timeout_ms: Math.max(500, Number(document.getElementById('db-timeout-ms')?.value || 15000)),
-        fallback_to_sqlite: Boolean(document.getElementById('db-fallback-sqlite')?.checked)
-    };
-}
-
-function showDbProbeBanner(ok, htmlMsg) {
-    const box = document.getElementById('db-probe-result');
-    if (!box) return;
-    box.style.display = 'block';
-    box.style.background = ok ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)';
-    box.style.border = ok ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(239, 68, 68, 0.45)';
-    box.style.color = ok ? 'var(--positive)' : 'var(--negative)';
-    box.innerHTML = htmlMsg;
-}
-
-async function refreshDatabaseStatus() {
-    try {
-        const [stRes, cfgRes] = await Promise.all([
-            apiFetch('/api/admin/database/status'),
-            apiFetch('/api/admin/config')
-        ]);
-        renderDatabaseStatus(stRes.status, cfgRes.config?.database, false);
-        showToast(t('数据库连接状态已刷新', 'Database connection status refreshed'));
-    } catch (e) {
-        showToast(e.message, true);
-    }
-}
-
-async function testDatabaseConnection() {
-    const payload = collectDatabaseFormPayload();
-    showDbProbeBanner(true, t('正在执行 TLS 握手与 9 表连通性探测（跨洋节点首次握手约需 2~5 秒）...', 'Probing TLS connection & 9-table schema readiness (2-5s across regions)...'));
-    try {
-        const res = await apiFetch('/api/admin/database/test', {
-            method: 'POST',
-            body: JSON.stringify(payload)
-        });
-        const p = res.probe || {};
-        showDbProbeBanner(
-            true,
-            `<strong>✓ ${t('连接探测成功', 'Connection Probe Passed')}</strong> · <span class="mono">${escapeDbHtml(p.driver?.toUpperCase() || '')}</span> · RTT <strong>${p.rtt_ms ?? 0} ms</strong> · <span class="mono">${escapeDbHtml(p.server_version || '')}</span> (${escapeDbHtml(p.masked_url || '')})`
-        );
-        showToast(t(`数据库连接测试成功 (${p.rtt_ms ?? 0} ms)`, `Database probe succeeded (${p.rtt_ms ?? 0} ms)`));
-    } catch (e) {
-        showDbProbeBanner(false, `<strong>✕ ${t('数据库连接失败', 'Connection Probe Failed')}:</strong> ${formatDbErrorHtml(e.message)}`);
-        showToast(e.message.split(' | ')[0], true);
-    }
-}
-
-async function saveDatabaseConfig() {
-    const payload = collectDatabaseFormPayload();
-    showDbProbeBanner(true, t('正在连接云数据库并并发同步全量治理与金库数据...', 'Connecting to cloud database & syncing governance tables in parallel...'));
-    try {
-        const res = await apiFetch('/api/admin/database/config', {
-            method: 'PUT',
-            body: JSON.stringify(payload)
-        });
-        renderDatabaseStatus(res.status, res.config?.database, false);
-        showDbProbeBanner(
-            true,
-            `<strong>✓ ${t('已热切换并同步全量配置', 'Database Hot-Switched & Synchronized')}</strong> · <span class="mono">${escapeDbHtml(res.status?.endpoint_masked || '')}</span> (${escapeDbHtml(res.status?.server_version || '')})`
-        );
-        showToast(t('数据库配置已保存并完成免重启热切换！', 'Database config saved & hot-switched without downtime!'));
-        refreshAdminExtras();
-    } catch (e) {
-        showDbProbeBanner(false, `<strong>✕ ${t('热切换失败（原数据库连接保持不变）', 'Hot-Switch Aborted (Active DB Preserved)')}:</strong> ${formatDbErrorHtml(e.message)}`);
-        showToast(e.message.split(' | ')[0], true);
     }
 }
 
@@ -3722,14 +4211,23 @@ function ensureLatestStateParsed() {
     return latestState;
 }
 
+function isEditingWorkspaceControl() {
+    const active = document.activeElement;
+    if (!active) return false;
+    const tag = active.tagName;
+    if (tag !== 'SELECT' && tag !== 'INPUT' && tag !== 'TEXTAREA') return false;
+    const ws = document.querySelector('.workspace');
+    return Boolean(ws && ws.contains(active));
+}
+
 function flushPendingWsRender() {
     if (!pendingWsRaw) return;
-    if (performance.now() < scrollIdleAtMs) return;
+    if (performance.now() < scrollIdleAtMs || isEditingWorkspaceControl()) return;
     if (wsRafId) return;
 
     wsRafId = requestAnimationFrame(() => {
         wsRafId = 0;
-        if (!pendingWsRaw || performance.now() < scrollIdleAtMs) return;
+        if (!pendingWsRaw || performance.now() < scrollIdleAtMs || isEditingWorkspaceControl()) return;
         const parsed = ensureLatestStateParsed();
         if (parsed) {
             lastWsRenderMs = performance.now();
@@ -3739,14 +4237,26 @@ function flushPendingWsRender() {
 }
 
 function handleScrollActivity() {
-    scrollIdleAtMs = performance.now() + 220;
+    scrollIdleAtMs = Math.max(scrollIdleAtMs, performance.now() + 220);
     if (scrollResumeTimer) clearTimeout(scrollResumeTimer);
     scrollResumeTimer = setTimeout(() => {
         scrollResumeTimer = null;
         flushPendingWsRender();
-    }, 230);
+    }, 240);
 }
 
+// 按下鼠标/触控板或展开表格内下拉框期间暂停后台 innerHTML 重建，杜绝吞点击与下拉框闪退
+window.addEventListener('pointerdown', () => {
+    scrollIdleAtMs = Math.max(scrollIdleAtMs, performance.now() + 320);
+    if (scrollResumeTimer) clearTimeout(scrollResumeTimer);
+    scrollResumeTimer = setTimeout(() => {
+        scrollResumeTimer = null;
+        flushPendingWsRender();
+    }, 340);
+}, { passive: true, capture: true });
+window.addEventListener('focusout', () => {
+    setTimeout(flushPendingWsRender, 60);
+}, { passive: true });
 window.addEventListener('scroll', handleScrollActivity, { passive: true, capture: true });
 window.addEventListener('wheel', handleScrollActivity, { passive: true });
 window.addEventListener('touchmove', handleScrollActivity, { passive: true });
@@ -3883,7 +4393,7 @@ function renderAdminFleetView(fl) {
                     </select>
                 </td>
                 <td>
-                    <button class="btn btn-xs btn-admin" onclick="applyStrategyPlacement('${a.instance_id}')">${t('应用调度 / 热迁移', 'Apply / Migrate')}</button>
+                    <button type="button" class="btn btn-xs btn-tinted" onclick="applyStrategyPlacement('${a.instance_id}')">${t('应用调度 / 热迁移', 'Apply / Migrate')}</button>
                 </td>
             </tr>`;
         }).join(''));
@@ -4009,9 +4519,9 @@ function connectWebSocket() {
 async function loadInitialAdminState() {
     const init = await apiFetch('/api/state');
     lastWsRenderMs = performance.now();
-    renderDashboard(init);
-    await refreshAdminExtras();
+    renderDashboard(init, true);
     connectWebSocket();
+    refreshAdminExtras();
 }
 
 async function bootstrapAuthenticatedSession() {
@@ -4042,6 +4552,19 @@ async function bootstrapAuthenticatedSession() {
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
+    // 支持点击遮罩空白处及按 Escape 键快速退出模态 Sheet 与窄屏抽屉导航
+    document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+        backdrop.addEventListener('click', e => {
+            if (e.target === backdrop) backdrop.classList.remove('open');
+        });
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+            closeMobileSidebar();
+        }
+    });
+
     updateApiOriginBadge();
     applyAppearance();
     applyLanguage();
