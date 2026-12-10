@@ -1050,11 +1050,12 @@
                 <button class="btn btn-xs" onclick="closeModal('modal-rule')">✕ 关闭</button>
             </div>
             <div class="modal-body">
+                <div id="rule-dup-banner" class="help-callout hidden" style="border-left-color:#f59e0b;margin-bottom:12px;"></div>
                 <div class="form-grid-2">
                     <div class="field">
-                        <label>交易币对 (格式如 BTC/USDT)</label>
-                        <input id="rule-sym" type="text" value="BTC/USDT" />
-                        <span class="field-hint">支持任意主流币、山寨币或币币交叉盘 (如 ETH/BTC)。</span>
+                        <label>交易币对 (唯一主键，格式如 BTC/USDT)</label>
+                        <input id="rule-sym" type="text" value="BNB/USDT" oninput="onRuleSymbolInput()" />
+                        <span id="rule-sym-hint" class="field-hint">每个交易币对在此表全局仅维护 1 条底盘规则；同一币对跑多套策略请在【套利策略管理】中新建多条策略。</span>
                     </div>
                     <div class="field">
                         <label>币种分类标签</label>
@@ -1416,6 +1417,6 @@
 
     <div id="toast" class="toast"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/admin.js?v=4.3"></script>
+    <script src="/admin.js?v=4.4"></script>
 </body>
 </html>

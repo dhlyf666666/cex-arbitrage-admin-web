@@ -2570,18 +2570,79 @@ function updateSpreadHelper() {
         `约合 ${pct}% 净利润（扣除双边手续费后，每交易 $1,000 至少净赚 $${usdPer1k} 才会下单）`;
 }
 
+let editingRuleOriginalSymbol = null;
+let editingAccountOriginalId = null;
+
+function pickNextUnconfiguredPair() {
+    const existingSet = new Set((latestState?.rules || []).map(r => String(r.symbol).toUpperCase()));
+    const candidates = [
+        'BNB/USDT', 'DOGE/USDT', 'USDC/USDT', 'FDUSD/USDT',
+        'SOL/BTC', 'SOL/ETH', 'AVAX/USDT', 'LINK/USDT', 'TON/USDT', 'SUI/USDT'
+    ];
+    for (const c of candidates) {
+        if (!existingSet.has(c)) return c;
+    }
+    return '';
+}
+
+function pickNextUnusedAccountId() {
+    const existingIds = new Set((latestState?.accounts || []).map(a => String(a.account_id).toLowerCase()));
+    for (let idx = 2; idx <= 99; idx++) {
+        const suffix = String(idx).padStart(2, '0');
+        const id = `bn-sub-${suffix}`;
+        if (!existingIds.has(id)) {
+            return { id, label: t(`币安子账户 ${suffix}`, `Binance Subaccount ${suffix}`) };
+        }
+    }
+    return { id: `sub-${Date.now().toString().slice(-4)}`, label: t('新建子账户', 'New Subaccount') };
+}
+
+function onRuleSymbolInput() {
+    const banner = document.getElementById('rule-dup-banner');
+    if (!banner) return;
+    if (editingRuleOriginalSymbol) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        return;
+    }
+    const sym = (document.getElementById('rule-sym')?.value || '').trim().toUpperCase();
+    const dup = sym && (latestState?.rules || []).some(r => String(r.symbol).toUpperCase() === sym);
+    if (!dup) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        return;
+    }
+    banner.classList.remove('hidden');
+    banner.innerHTML = isEn()
+        ? `<strong>⚠️ Pair <code>${sym}</code> already exists in Trading Pair Rules!</strong><br/>Each trading pair has <strong>1 global whitelist &amp; guardrail row</strong> here (adding the same pair will not create a second row). To run multiple different exchange/strategy combinations on <code>${sym}</code>, create multiple instances in <strong>[Strategy Management]</strong>:<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><button type="button" class="btn btn-xs btn-primary" onclick="jumpToCreateStrategyForSymbol('${sym}')">+ Create Another Strategy for ${sym} &rarr;</button><button type="button" class="btn btn-xs" onclick="openRuleModal('${sym}')">Switch to Edit Existing ${sym} Rule</button></div>`
+        : `<strong>⚠️ 交易币对 <code>${sym}</code> 已存在于当前列表中！</strong><br/>【套利币对管理】以币对为唯一主键，<strong>每个币对全局只维护 1 条白名单与风控护栏规则</strong>（不能新增两条相同的币对）。如果您希望同一个 <code>${sym}</code> 跑多套不同的交易所或策略参数，请前往【套利策略管理】新建多条策略：<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><button type="button" class="btn btn-xs btn-primary" onclick="jumpToCreateStrategyForSymbol('${sym}')">+ 去为 ${sym} 新建多套独立策略 &rarr;</button><button type="button" class="btn btn-xs" onclick="openRuleModal('${sym}')">切换为编辑现有的 ${sym} 规则</button></div>`;
+}
+
+function jumpToCreateStrategyForSymbol(symbol) {
+    closeModal('modal-rule');
+    switchView('adm-instances');
+    openInstanceModal(null, symbol);
+}
+
 function openRuleModal(symbolOrNull) {
     const accounts = latestState?.accounts || [];
     const existing = symbolOrNull ? (latestState?.rules || []).find(r => r.symbol === symbolOrNull) : null;
+    editingRuleOriginalSymbol = existing ? existing.symbol : null;
 
-    document.getElementById('modal-rule-title').textContent = existing ? `编辑套利币对：${existing.symbol}` : '新增套利币对规则';
-    document.getElementById('rule-sym').value = existing ? existing.symbol : 'BNB/USDT';
+    document.getElementById('modal-rule-title').textContent = existing
+        ? t(`编辑套利币对：${existing.symbol}`, `Edit Pair Rule: ${existing.symbol}`)
+        : t('新增套利币对规则（每币对唯一 1 条全局规则）', 'Add New Trading Pair Rule (1 Global Rule per Pair)');
+    const symInput = document.getElementById('rule-sym');
+    symInput.value = existing ? existing.symbol : pickNextUnconfiguredPair();
+    symInput.readOnly = Boolean(existing);
+    symInput.style.opacity = existing ? '0.72' : '1';
     document.getElementById('rule-cat').value = existing ? existing.category_tag : 'ALTCOIN';
     document.getElementById('rule-depth').value = existing?.depth_tier_override || 'l2_top5';
     document.getElementById('rule-enabled').value = existing ? String(existing.enabled) : 'true';
     document.getElementById('rule-spread').value = existing?.min_net_spread_bps_override ?? '5.0';
     document.getElementById('rule-maxusd').value = existing?.max_order_usd_override ?? '1500';
     updateSpreadHelper();
+    onRuleSymbolInput();
 
     const selSpot = new Set(existing ? existing.spot_account_ids : accounts.map(a => a.account_id));
     const selPerp = new Set(existing ? existing.perp_account_ids : []);
@@ -2596,7 +2657,7 @@ function openRuleModal(symbolOrNull) {
     document.getElementById('rule-perp-checkboxes').innerHTML = accounts.map(a => `
         <label class="check-pill">
             <input type="checkbox" name="rule-perp-acc" value="${a.account_id}" ${selPerp.has(a.account_id) ? 'checked' : ''} />
-            <span>${localizeName(a.label)} (${a.exchange.toUpperCase()})</span>
+        <span>${localizeName(a.label)} (${a.exchange.toUpperCase()})</span>
         </label>
     `).join('');
 
@@ -2610,12 +2671,23 @@ function openRuleModal(symbolOrNull) {
 
 async function saveRoutingRule() {
     try {
+        const sym = document.getElementById('rule-sym').value.trim().toUpperCase();
+        if (!sym || !sym.includes('/')) {
+            throw new Error(t('请输入标准交易币对格式，例如 BNB/USDT 或 ETH/BTC', 'Enter a valid pair format such as BNB/USDT or ETH/BTC'));
+        }
+        if (!editingRuleOriginalSymbol && (latestState?.rules || []).some(r => String(r.symbol).toUpperCase() === sym)) {
+            onRuleSymbolInput();
+            throw new Error(t(
+                `${sym} 已存在！【套利币对管理】每个币对只需 1 条全局规则；若需同币跑多套策略请点弹窗内的「去为 ${sym} 新建多套独立策略」`,
+                `${sym} already exists! Each pair has 1 global rule here — create multiple strategy bots in [Strategy Management].`
+            ));
+        }
         const spotAccs = Array.from(document.querySelectorAll('input[name="rule-spot-acc"]:checked')).map(el => el.value);
         const perpAccs = Array.from(document.querySelectorAll('input[name="rule-perp-acc"]:checked')).map(el => el.value);
         const blocked = Array.from(document.querySelectorAll('#rule-blocked-checkboxes input[type="checkbox"]:checked')).map(el => el.value);
 
         const payload = {
-            symbol: document.getElementById('rule-sym').value.trim().toUpperCase(),
+            symbol: sym,
             enabled: document.getElementById('rule-enabled').value === 'true',
             category_tag: document.getElementById('rule-cat').value,
             spot_account_ids: spotAccs,
@@ -2626,7 +2698,8 @@ async function saveRoutingRule() {
             max_order_usd_override: document.getElementById('rule-maxusd').value,
             slippage_bps_override: "1.5"
         };
-        const r = await apiFetch('/api/admin/rules', { method: 'PUT', body: JSON.stringify(payload) });
+        const endpoint = editingRuleOriginalSymbol ? '/api/admin/rules' : '/api/admin/rules?mode=create';
+        const r = await apiFetch(endpoint, { method: 'PUT', body: JSON.stringify(payload) });
         closeModal('modal-rule');
         showToast(`币对规则已保存！行情订阅自动更新：新增 ${r.topics_added} 个 / 退订 ${r.topics_removed} 个`);
     } catch (e) { showToast(e.message, true); }
@@ -2641,9 +2714,14 @@ async function deleteRule(symbol) {
 
 function openAccountModal(accountIdOrNull) {
     const existing = accountIdOrNull ? (latestState?.accounts || []).find(a => a.account_id === accountIdOrNull) : null;
+    editingAccountOriginalId = existing ? existing.account_id : null;
+    const nextAcc = pickNextUnusedAccountId();
     document.getElementById('modal-acc-title').textContent = existing ? `编辑账户：${localizeName(existing.label)}` : '新增交易所账户';
-    document.getElementById('acc-id').value = existing ? existing.account_id : 'bn-sub-02';
-    document.getElementById('acc-label').value = existing ? localizeName(existing.label) : '币安子账户 02';
+    const idInput = document.getElementById('acc-id');
+    idInput.value = existing ? existing.account_id : nextAcc.id;
+    idInput.readOnly = Boolean(existing);
+    idInput.style.opacity = existing ? '0.72' : '1';
+    document.getElementById('acc-label').value = existing ? localizeName(existing.label) : nextAcc.label;
     document.getElementById('acc-ex').value = existing ? existing.exchange : 'binance';
     document.getElementById('acc-env').value = existing ? existing.environment : 'local_paper';
     document.getElementById('acc-margin').value = existing ? existing.margin_mode : 'unified_trading_account';
@@ -2661,8 +2739,15 @@ function openAccountModal(accountIdOrNull) {
 
 async function saveAccount() {
     try {
+        const accId = document.getElementById('acc-id').value.trim();
+        if (!accId) {
+            throw new Error(t('请填写账户唯一英文标识 ID', 'Account ID is required'));
+        }
+        if (!editingAccountOriginalId && (latestState?.accounts || []).some(a => a.account_id === accId)) {
+            throw new Error(t(`账户标识 '${accId}' 已存在，请更换新的账户 ID 或直接编辑现有账户`, `Account ID '${accId}' already exists`));
+        }
         const payload = {
-            account_id: document.getElementById('acc-id').value.trim(),
+            account_id: accId,
             label: document.getElementById('acc-label').value.trim(),
             exchange: document.getElementById('acc-ex').value,
             enabled: document.getElementById('acc-enabled').checked,
@@ -2680,7 +2765,8 @@ async function saveAccount() {
             raw_api_secret: document.getElementById('acc-sec').value || null,
             raw_passphrase: document.getElementById('acc-pass').value || null
         };
-        const r = await apiFetch('/api/admin/accounts', { method: 'PUT', body: JSON.stringify(payload) });
+        const endpoint = editingAccountOriginalId ? '/api/admin/accounts' : '/api/admin/accounts?mode=create';
+        const r = await apiFetch(endpoint, { method: 'PUT', body: JSON.stringify(payload) });
         closeModal('modal-account');
         showToast(r.message);
     } catch (e) { showToast(e.message, true); }
@@ -2718,9 +2804,10 @@ function onInstArchetypeChange() {
     }
 }
 
-function openInstanceModal(instanceId) {
+function openInstanceModal(instanceId, prefillSymbol) {
     const existing = instanceId ? (latestState?.instances || []).find(i => i.instance_id === instanceId) : null;
     const accounts = latestState?.accounts || [];
+    const targetDefaultSym = prefillSymbol ? String(prefillSymbol).trim().toUpperCase() : 'BTC/USDT';
 
     const titleEl = document.getElementById('modal-inst-title');
     if (titleEl) {
@@ -2732,7 +2819,7 @@ function openInstanceModal(instanceId) {
     document.getElementById('inst-id').value = existing ? existing.instance_id : '';
     document.getElementById('inst-name').value = existing
         ? localizeName(existing.name)
-        : t('自定义单所/跨所套利策略', 'Custom Exchange-Scoped Strategy');
+        : t(`自定义 ${targetDefaultSym} 套利策略`, `Custom ${targetDefaultSym} Strategy`);
     const archEl = document.getElementById('inst-archetype');
     if (archEl) archEl.value = existing ? existing.archetype : 'derivatives_funding_lifecycle';
     document.getElementById('inst-stage').value = existing ? existing.stage : 'shadow_paper';
@@ -2762,8 +2849,8 @@ function openInstanceModal(instanceId) {
     }
 
     const ruleSyms = (latestState?.rules || []).map(r => r.symbol);
-    const allSyms = Array.from(new Set([...ruleSyms, ...(existing ? existing.symbols : ['BTC/USDT'])]));
-    const selSyms = new Set(existing ? existing.symbols : ['BTC/USDT']);
+    const allSyms = Array.from(new Set([...ruleSyms, ...(existing ? existing.symbols : [targetDefaultSym])]));
+    const selSyms = new Set(existing ? existing.symbols : [targetDefaultSym]);
     document.getElementById('inst-sym-checkboxes').innerHTML = allSyms.map(sym => `
         <label class="check-pill">
             <input type="checkbox" name="inst-sym-cb" value="${sym}" ${selSyms.has(sym) ? 'checked' : ''} />
