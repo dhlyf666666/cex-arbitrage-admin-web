@@ -31,6 +31,7 @@ Physically separated into its own frontend repository so internal governance cod
   - 2-Tier Risk Limits & Master Ceilings, Feishu / Telegram / Slack Webhooks
   - **Distributed `arb-worker` Fleet Placement Scheduler** (`LatencyAffinity` / `LeastLoaded` / `ManualPin`, Graceful Drain & Split-Brain Failover Drills)
   - **Operator Account CRUD, Password Reset & Real-Time Active Session Revocation (`[Force Sign-Out]`)**
+  - **Cloud Database Persistence (`PostgreSQL` Default + `MySQL / TiDB Serverless` + `SQLite` Fallback)**: 1-click TLS connection RTT probing and zero-downtime live hot-switching with automatic 9-table schema & `AES-256-GCM` vault replication.
 
 ## Screenshots
 

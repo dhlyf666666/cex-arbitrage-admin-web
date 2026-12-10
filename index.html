@@ -165,7 +165,7 @@
                                 <span data-i18n="m_users">角色与账号权限</span>
                             </button>
                             <button class="side-btn" data-view="adm-system" onclick="switchView('adm-system')">
-                                <span data-i18n="m_system">配置备份与操作日志</span>
+                                <span data-i18n="m_system">云数据库与配置备份</span>
                             </button>
                         </nav>
                     </div>
@@ -173,7 +173,7 @@
             </div>
 
             <div class="sidebar-footer">
-                <div>配置版本: <span id="side-cfg-ver" class="pos">v1</span> · SQLite</div>
+                <div>配置版本: <span id="side-cfg-ver" class="pos">v1</span> · <span id="side-db-badge" class="cyan-text">PostgreSQL</span></div>
                 <div>行情省流: <span id="side-ws-saved" class="cyan-text">0%</span></div>
                 <div>运行时间: <span id="side-uptime">0s</span> · <a id="link-metrics" href="http://127.0.0.1:8080/metrics" target="_blank">/metrics</a></div>
             </div>
@@ -909,6 +909,74 @@
                     </div>
                 </section>
                 <section id="view-adm-system" class="view-pane">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                                <span class="panel-title">云端持久化数据库配置（支持 PostgreSQL / MySQL 热切换，默认 PostgreSQL）</span>
+                                <span id="db-active-badge" class="tag tag-cyan">PostgreSQL</span>
+                                <span id="db-ping-label" class="mono muted" style="font-size:12px;">RTT: -- ms</span>
+                            </div>
+                            <button class="btn btn-xs" onclick="refreshDatabaseStatus()">刷新连接状态</button>
+                        </div>
+                        <div class="panel-body">
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px;padding:12px 14px;border-radius:10px;background:rgba(14,165,233,0.06);border:1px solid var(--border);">
+                                <div>
+                                    <div class="muted" style="font-size:12px;">当前活动存储引擎</div>
+                                    <div id="db-version-label" class="mono" style="font-weight:600;margin-top:3px;">--</div>
+                                </div>
+                                <div>
+                                    <div class="muted" style="font-size:12px;">已脱敏连接端点</div>
+                                    <div id="db-endpoint-label" class="mono cyan-text" style="font-size:12px;margin-top:3px;word-break:break-all;">--</div>
+                                </div>
+                                <div>
+                                    <div class="muted" style="font-size:12px;">9 大核心业务表已持久化记录</div>
+                                    <div id="db-counts-summary" class="mono" style="font-size:12px;margin-top:3px;">--</div>
+                                </div>
+                            </div>
+
+                            <div class="form-grid-3">
+                                <div class="field">
+                                    <label>数据库引擎类型 (driver)</label>
+                                    <select id="db-driver" onchange="onDbDriverChange()">
+                                        <option value="postgres">PostgreSQL（默认推荐：Aiven / Supabase / Neon / 云 RDS）</option>
+                                        <option value="mysql">MySQL（兼容 TiDB Cloud Serverless / PlanetScale / 云 RDS）</option>
+                                        <option value="sqlite">SQLite（本地单机文件 WAL 模式）</option>
+                                    </select>
+                                    <span class="field-hint">切换引擎时会自动初始化全部 9 张业务与加密金库表，并同步当前内存配置。</span>
+                                </div>
+                                <div class="field">
+                                    <label>最大连接池大小 (max_connections)</label>
+                                    <input id="db-max-conns" type="number" min="1" max="64" value="10" />
+                                    <span class="field-hint">免费云数据库（如 Aiven 20 连接上限）建议设为 5 ~ 10。</span>
+                                </div>
+                                <div class="field">
+                                    <label>连接超时毫秒 (connect_timeout_ms)</label>
+                                    <input id="db-timeout-ms" type="number" min="500" max="60000" value="5000" />
+                                    <span class="field-hint">跨地域 TLS 握手建议保持 5000 ms（交易节点纯内存 0 数据库依赖，不受影响）。</span>
+                                </div>
+                            </div>
+
+                            <div class="field" style="margin-top:10px;">
+                                <label>云数据库连接串 DSN (Connection URL — 密码保存后自动脱敏为 ****)</label>
+                                <input id="db-url" class="mono" type="text" placeholder="postgres://avnadmin:password@pg-xxx.aivencloud.com:25060/defaultdb?sslmode=require" />
+                                <span id="db-url-hint" class="field-hint">支持标准 PostgreSQL DSN（自动兼容 Supabase 6543 PgBouncer 事务池）与 MySQL / TiDB Cloud TLS 连接串；也可通过环境变量 ARB_DATABASE_URL 或 DATABASE_URL 注入。</span>
+                            </div>
+
+                            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px;">
+                                <label class="check-pill">
+                                    <input id="db-fallback-sqlite" type="checkbox" checked />
+                                    <span>云端 URL 未配置或冷启动连接失败时，自动降级本地 SQLite 兜底启动</span>
+                                </label>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                    <button class="btn btn-admin" data-perm="super_admin" onclick="testDatabaseConnection()">测试数据库连接</button>
+                                    <button class="btn btn-primary btn-admin" data-perm="super_admin" onclick="saveDatabaseConfig()">保存并热切换数据库</button>
+                                </div>
+                            </div>
+
+                            <div id="db-probe-result" style="display:none;margin-top:12px;padding:10px 14px;border-radius:8px;font-size:13px;"></div>
+                        </div>
+                    </div>
+
                     <div class="panel">
                         <div class="panel-header">
                             <span class="panel-title">配置修改历史备份（改错参数可随时点「恢复此版本」一键还原）</span>

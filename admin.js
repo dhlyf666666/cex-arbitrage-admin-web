@@ -170,9 +170,9 @@ const ADMIN_PAGE_META = {
         desc: '通过超级管理员、风控总监、交易操作员、只读观察员四级角色分工，防止误操作与越权改参数。'
     },
     'adm-system': {
-        path: '系统管理后台 / 集群调度与权限 / 配置备份与操作日志',
-        title: '配置历史备份回滚与操作日志',
-        desc: '每次修改配置都会自动保存历史版本，改错参数可随时一键恢复到之前的任意版本。'
+        path: '系统管理后台 / 集群调度与权限 / 云数据库与配置备份',
+        title: '云端数据库热切换 (PostgreSQL / MySQL) 与配置历史回滚',
+        desc: '默认支持 PostgreSQL 与 MySQL / TiDB Cloud Serverless 云数据库持久化（交易节点纯内存 0 数据库依赖），支持在线连接测试、免重启热切换与历史版本一键回滚。'
     }
 };
 
@@ -248,9 +248,9 @@ const ADMIN_PAGE_META_EN = {
         desc: 'Enforce separation of duties across SuperAdmin, RiskOfficer, QuantOperator, and Viewer roles.'
     },
     'adm-system': {
-        path: 'Admin Backend / Fleet & Governance / Config Backup & Audit Logs',
-        title: 'Config Snapshot Rollback & Immutable Audit Trail',
-        desc: 'Every configuration mutation is versioned in SQLite — roll back to any historical snapshot in one click.'
+        path: 'Admin Backend / Fleet & Governance / Cloud DB & Config Backup',
+        title: 'Cloud Database Persistence (PostgreSQL / MySQL) & Snapshot Rollback',
+        desc: 'Persist all 9 governance & encrypted vault domains to Cloud PostgreSQL (default), Cloud MySQL / TiDB Serverless, or local SQLite WAL with zero-downtime hot switching.'
     }
 };
 
@@ -276,7 +276,7 @@ const I18N = {
         m_fleet: '执行节点与策略调度',
         m_cluster: '单节点分片与压测',
         m_users: '角色与账号权限',
-        m_system: '配置备份与操作日志'
+        m_system: '云数据库与配置备份'
     },
     en: {
         g_start: 'Quick Start',
@@ -299,7 +299,7 @@ const I18N = {
         m_fleet: 'Worker Fleet & Scheduler',
         m_cluster: 'Intra-Node Shards & Lab',
         m_users: 'Roles & Accounts',
-        m_system: 'Config Backup & Audit Logs'
+        m_system: 'Cloud DB & Config Backup'
     }
 };
 
@@ -1672,7 +1672,26 @@ const STATIC_TEXT_EN = {
     '姓名 / 岗位': 'Display Name',
     '所属角色': 'Assigned Role',
     '账号状态': 'Status',
-    '配置修改历史备份（改错参数可随时点「恢复此版本」一键还原）': 'SQLite Configuration Version Snapshots (1-Click Point-in-Time Rollback)',
+    '配置修改历史备份（改错参数可随时点「恢复此版本」一键还原）': 'Database Configuration Version Snapshots (1-Click Point-in-Time Rollback)',
+    '云端持久化数据库配置（支持 PostgreSQL / MySQL 热切换，默认 PostgreSQL）': 'Cloud Persistence Database Configuration (PostgreSQL Default / MySQL Hot-Switch)',
+    '刷新连接状态': 'Refresh Status',
+    '当前活动存储引擎': 'Active Relational Engine',
+    '已脱敏连接端点': 'Masked Connection Endpoint',
+    '9 大核心业务表已持久化记录': '9 Persisted Governance & Audit Tables',
+    '数据库引擎类型 (driver)': 'Database Engine Driver',
+    'PostgreSQL（默认推荐：Aiven / Supabase / Neon / 云 RDS）': 'PostgreSQL (Default Recommended: Aiven / Supabase / Neon / Cloud RDS)',
+    'MySQL（兼容 TiDB Cloud Serverless / PlanetScale / 云 RDS）': 'MySQL (Compatible with TiDB Cloud Serverless / PlanetScale / Cloud RDS)',
+    'SQLite（本地单机文件 WAL 模式）': 'SQLite (Local Single-Node Embedded WAL)',
+    '切换引擎时会自动初始化全部 9 张业务与加密金库表，并同步当前内存配置。': 'Hot-switching auto-initializes all 9 governance & encrypted vault tables and syncs active state.',
+    '最大连接池大小 (max_connections)': 'Max Connection Pool Size',
+    '免费云数据库（如 Aiven 20 连接上限）建议设为 5 ~ 10。': 'Recommended 5 ~ 10 for free cloud tiers (e.g. Aiven 20-conn cap).',
+    '连接超时毫秒 (connect_timeout_ms)': 'Connect Timeout (ms)',
+    '跨地域 TLS 握手建议保持 5000 ms（交易节点纯内存 0 数据库依赖，不受影响）。': 'Keep 5000 ms for cross-region TLS handshakes (arb-worker nodes are 100% in-memory, 0 ms trading impact).',
+    '云数据库连接串 DSN (Connection URL — 密码保存后自动脱敏为 ****)': 'Cloud Database DSN (Connection URL — password automatically masked as ****)',
+    '支持标准 PostgreSQL DSN（自动兼容 Supabase 6543 PgBouncer 事务池）与 MySQL / TiDB Cloud TLS 连接串；也可通过环境变量 ARB_DATABASE_URL 或 DATABASE_URL 注入。': 'Supports PostgreSQL DSN (auto-compatible with Supabase 6543 PgBouncer) and MySQL / TiDB Cloud TLS URLs; or inject via ARB_DATABASE_URL / DATABASE_URL.',
+    '云端 URL 未配置或冷启动连接失败时，自动降级本地 SQLite 兜底启动': 'Auto-fallback to local SQLite WAL on cold boot if cloud URL is empty or unreachable',
+    '测试数据库连接': 'Test DB Connection',
+    '保存并热切换数据库': 'Save & Hot-Switch DB',
     '恢复出厂默认配置': 'Reset Factory Defaults',
     '版本号': 'Version',
     '保存时间': 'Timestamp',
@@ -2286,6 +2305,12 @@ async function refreshAdminExtras() {
             document.getElementById('al-on-sk').checked = al.notify_on_skew;
         }
 
+        if (cfgRes.database_status) {
+            const sysPane = document.getElementById('view-adm-system');
+            const editingDb = sysPane && sysPane.contains(document.activeElement);
+            renderDatabaseStatus(cfgRes.database_status, cfgRes.config?.database, editingDb);
+        }
+
         presetsCache = instRes.presets || [];
         setHtml('presets-grid', presetsCache.map(p => `<div class="step-card">
             <div>
@@ -2796,9 +2821,149 @@ async function rollbackConfig(ver) {
 async function resetFactoryDefaults() {
     try {
         await apiFetch('/api/admin/config/reset', { method: 'POST' });
-        showToast('已恢复出厂默认配置');
+        showToast(t('已恢复出厂默认配置', 'Factory default configuration restored'));
         refreshAdminExtras();
     } catch (e) { showToast(e.message, true); }
+}
+
+function formatDbDriverLabel(driver, usingFallback) {
+    if (driver === 'postgres') return 'PostgreSQL';
+    if (driver === 'mysql') return 'MySQL';
+    if (usingFallback) return t('SQLite (本地降级兜底)', 'SQLite (Local Fallback)');
+    return 'SQLite';
+}
+
+function onDbDriverChange() {
+    const drv = document.getElementById('db-driver')?.value || 'postgres';
+    const urlInput = document.getElementById('db-url');
+    if (!urlInput) return;
+    if (drv === 'postgres') {
+        urlInput.placeholder = 'postgres://avnadmin:password@pg-xxx.aivencloud.com:25060/defaultdb?sslmode=require';
+    } else if (drv === 'mysql') {
+        urlInput.placeholder = 'mysql://root:password@gateway01.us-east-1.prod.aws.tidbcloud.com:4000/arbitrage?ssl-mode=REQUIRED';
+    } else {
+        urlInput.placeholder = t('留空默认使用本地 data/arbitrage.db (WAL 模式)', 'Leave empty to use local data/arbitrage.db (WAL mode)');
+    }
+}
+
+function renderDatabaseStatus(st, dbCfg, skipFormFill = false) {
+    if (!st) return;
+    const activeLabel = formatDbDriverLabel(st.active_driver, st.using_sqlite_fallback);
+    const sideBadge = document.getElementById('side-db-badge');
+    if (sideBadge) {
+        sideBadge.textContent = st.active_driver === 'postgres'
+            ? 'PostgreSQL'
+            : (st.active_driver === 'mysql' ? 'MySQL' : 'SQLite');
+    }
+
+    const badge = document.getElementById('db-active-badge');
+    if (badge) {
+        badge.textContent = activeLabel;
+        badge.className = st.using_sqlite_fallback
+            ? 'tag tag-warning'
+            : (st.active_driver === 'postgres' || st.active_driver === 'mysql' ? 'tag tag-positive' : 'tag tag-cyan');
+    }
+
+    setText('db-ping-label', `RTT: ${st.ping_ms ?? 0} ms`);
+    setText('db-version-label', `${st.server_version || activeLabel}${st.using_sqlite_fallback ? ' · ' + (st.status_note || '') : ''}`);
+    setText('db-endpoint-label', st.endpoint_masked || '--');
+
+    const c = st.counts || {};
+    setText(
+        'db-counts-summary',
+        t(
+            `账号:${c.rbac_users ?? 0} · 交易所:${c.exchange_accounts ?? 0} · 币对:${c.routing_rules ?? 0} · 策略:${c.strategy_instances ?? 0} · 成交:${c.executions ?? 0} · 审计:${c.audit_logs ?? 0}`,
+            `Users:${c.rbac_users ?? 0} · Accounts:${c.exchange_accounts ?? 0} · Rules:${c.routing_rules ?? 0} · Strategies:${c.strategy_instances ?? 0} · Fills:${c.executions ?? 0} · Audits:${c.audit_logs ?? 0}`
+        )
+    );
+
+    if (dbCfg && !skipFormFill) {
+        const drvEl = document.getElementById('db-driver');
+        if (drvEl) drvEl.value = dbCfg.driver || 'postgres';
+        const maxEl = document.getElementById('db-max-conns');
+        if (maxEl) maxEl.value = dbCfg.max_connections ?? 10;
+        const toEl = document.getElementById('db-timeout-ms');
+        if (toEl) toEl.value = dbCfg.connect_timeout_ms ?? 5000;
+        const urlEl = document.getElementById('db-url');
+        if (urlEl) urlEl.value = dbCfg.url || '';
+        const fbEl = document.getElementById('db-fallback-sqlite');
+        if (fbEl) fbEl.checked = dbCfg.fallback_to_sqlite !== false;
+        onDbDriverChange();
+    }
+}
+
+function collectDatabaseFormPayload() {
+    return {
+        driver: document.getElementById('db-driver')?.value || 'postgres',
+        url: (document.getElementById('db-url')?.value || '').trim(),
+        max_connections: Math.max(1, Number(document.getElementById('db-max-conns')?.value || 10)),
+        min_connections: 1,
+        connect_timeout_ms: Math.max(500, Number(document.getElementById('db-timeout-ms')?.value || 5000)),
+        fallback_to_sqlite: Boolean(document.getElementById('db-fallback-sqlite')?.checked)
+    };
+}
+
+function showDbProbeBanner(ok, htmlMsg) {
+    const box = document.getElementById('db-probe-result');
+    if (!box) return;
+    box.style.display = 'block';
+    box.style.background = ok ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)';
+    box.style.border = ok ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(239, 68, 68, 0.45)';
+    box.style.color = ok ? 'var(--positive)' : 'var(--negative)';
+    box.innerHTML = htmlMsg;
+}
+
+async function refreshDatabaseStatus() {
+    try {
+        const [stRes, cfgRes] = await Promise.all([
+            apiFetch('/api/admin/database/status'),
+            apiFetch('/api/admin/config')
+        ]);
+        renderDatabaseStatus(stRes.status, cfgRes.config?.database, false);
+        showToast(t('数据库连接状态已刷新', 'Database connection status refreshed'));
+    } catch (e) {
+        showToast(e.message, true);
+    }
+}
+
+async function testDatabaseConnection() {
+    const payload = collectDatabaseFormPayload();
+    showDbProbeBanner(true, t('正在执行 TLS 握手与 9 表连通性探测...', 'Probing TLS connection & 9-table schema readiness...'));
+    try {
+        const res = await apiFetch('/api/admin/database/test', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+        const p = res.probe || {};
+        showDbProbeBanner(
+            true,
+            `<strong>✓ ${t('连接探测成功', 'Connection Probe Passed')}</strong> · <span class="mono">${p.driver?.toUpperCase() || ''}</span> · RTT <strong>${p.rtt_ms ?? 0} ms</strong> · <span class="mono">${p.server_version || ''}</span> (${p.masked_url || ''})`
+        );
+        showToast(t(`数据库连接测试成功 (${p.rtt_ms ?? 0} ms)`, `Database probe succeeded (${p.rtt_ms ?? 0} ms)`));
+    } catch (e) {
+        showDbProbeBanner(false, `<strong>✕ ${t('数据库连接失败', 'Connection Probe Failed')}:</strong> ${e.message}`);
+        showToast(e.message, true);
+    }
+}
+
+async function saveDatabaseConfig() {
+    const payload = collectDatabaseFormPayload();
+    try {
+        const res = await apiFetch('/api/admin/database/config', {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        });
+        renderDatabaseStatus(res.status, res.config?.database, false);
+        showDbProbeBanner(
+            true,
+            `<strong>✓ ${t('已热切换并同步全量配置', 'Database Hot-Switched & Synchronized')}</strong> · <span class="mono">${res.status?.endpoint_masked || ''}</span> (${res.status?.server_version || ''})`
+        );
+        showToast(t('数据库配置已保存并完成免重启热切换！', 'Database config saved & hot-switched without downtime!'));
+        refreshAdminExtras();
+    } catch (e) {
+        showDbProbeBanner(false, `<strong>✕ ${t('热切换失败（原数据库连接保持不变）', 'Hot-Switch Aborted (Active DB Preserved)')}:</strong> ${e.message}`);
+        showToast(e.message, true);
+    }
 }
 
 
