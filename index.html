@@ -453,7 +453,7 @@
                 <!-- 3.1 套利规则与策略 -> 套利币对管理 -->
                 <section id="view-adm-rules" class="view-pane">
                     <div class="help-callout">
-                        <strong>核心配置页：</strong> 在这里直观管理<strong>「系统只套利哪些币对」、「每个币对允许在哪些交易所账户之间交易」、「该币对单独使用什么行情深度」</strong>。您可以随时用开关一键启用或停用某个币对，点击右侧<strong>【编辑】</strong>可在弹窗中勾选交易所与参数。
+                        <strong>核心配置页（第 1 层：币对白名单与全局安全护栏）：</strong> 与下方<strong>【套利策略管理】</strong>是<strong>「先修高速公路设护栏 → 再派不同策略机器人上路」</strong>的上下游两层关系：本页统一决定<strong>哪些币对允许交易并订阅行情、该币对允许接入哪些账户、单笔最高限额与单向禁行（如某所缺币时临时禁买/禁卖）</strong>；停用某个币对会立即暂停所有策略对该币的交易并自动退订行情。
                     </div>
 
                     <div class="panel">
@@ -481,6 +481,9 @@
 
                 <!-- 3.2 套利规则与策略 -> 套利策略管理 -->
                 <section id="view-adm-instances" class="view-pane">
+                    <div class="help-callout">
+                        <strong>策略机器人编排页（第 2 层：具体用什么算法去交易）：</strong> 在<strong>【套利币对管理】</strong>开启了允许交易的币对池之后，在这里创建与管理具体的<strong>套利策略实例（6 大量化模型）</strong>——支持同一个币对派多个策略分头跑（例如 <code>Binance BTC</code> 跑三角循环、<code>OKX BTC</code> 跑期现吃资金费率），独立控制<strong>「模拟试跑 → 小额实盘 → 正式运行」</strong>灰度阶段与分布式 <code>arb-worker</code> 节点分配。重叠参数自动<strong>取交集与更严值</strong>（单笔金额不超过币对上限、净利不低于币对底线）。
+                    </div>
                     <div class="panel">
                         <div class="toolbar">
                             <div class="toolbar-left">
