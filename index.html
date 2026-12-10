@@ -362,7 +362,7 @@
                         <div class="panel-body flush table-scroll">
                             <table>
                                 <thead>
-                                    <tr><th>账户标识</th><th>账户名称 / 交易所</th><th>当前环境</th><th>账户模式</th><th>手续费优惠说明</th><th class="num">现货手续费 (挂单/吃单)</th><th class="num">合约吃单费</th><th>推荐地区</th><th>网络与时间同步</th><th>操作</th></tr>
+                                    <tr><th>账户标识</th><th>账户名称 / 交易所</th><th>当前环境</th><th>密钥状态</th><th>账户模式</th><th>手续费优惠说明</th><th class="num">现货手续费 (挂单/吃单)</th><th class="num">合约吃单费</th><th>推荐地区</th><th>网络与时间同步</th><th>操作</th></tr>
                                 </thead>
                                 <tbody id="accounts-tbody"></tbody>
                             </table>
@@ -1167,7 +1167,7 @@
                     </div>
                     <div class="field">
                         <label>所属交易所</label>
-                        <select id="acc-ex">
+                        <select id="acc-ex" onchange="syncAccountCredentialFormUi()">
                             <option value="binance">Binance (币安)</option>
                             <option value="okx">OKX (欧易)</option>
                             <option value="bybit">Bybit</option>
@@ -1177,7 +1177,7 @@
                     </div>
                     <div class="field">
                         <label>运行环境</label>
-                        <select id="acc-env">
+                        <select id="acc-env" onchange="syncAccountCredentialFormUi()">
                             <option value="local_paper">本地模拟盘 (用虚拟资金测试，无需填 API Key)</option>
                             <option value="exchange_testnet">交易所官方测试网 (需测试网 API Key)</option>
                             <option value="mainnet">正式实盘主网 (需实盘只读+交易 API Key)</option>
@@ -1208,17 +1208,21 @@
                         <label>永续合约【吃单 Taker】手续费 (bps)</label>
                         <input id="acc-pt" type="number" step="0.05" value="4.00" />
                     </div>
+                    <div id="acc-cred-status-box" class="cred-status-card" role="status" aria-live="polite"></div>
                     <div class="field">
-                        <label>API Key (加密存储，模拟盘留空)</label>
-                        <input id="acc-key" type="password" placeholder="模拟盘无需填写" />
+                        <label id="lbl-acc-key" for="acc-key">API Key (AES-256 加密存储)</label>
+                        <input id="acc-key" type="password" autocomplete="new-password" placeholder="模拟盘无需填写" oninput="onAccountCredentialInput()" />
+                        <span id="hint-acc-key" class="field-hint"></span>
                     </div>
-                    <div class="field">
-                        <label>API Secret 私钥 (加密存储，绝不回传)</label>
-                        <input id="acc-sec" type="password" placeholder="模拟盘无需填写" />
+                    <div class="field" id="wrap-acc-sec">
+                        <label id="lbl-acc-sec" for="acc-sec">API Secret 私钥 (加密存储，绝不回传)</label>
+                        <input id="acc-sec" type="password" autocomplete="new-password" placeholder="模拟盘无需填写" oninput="onAccountCredentialInput()" />
+                        <span id="hint-acc-sec" class="field-hint"></span>
                     </div>
-                    <div class="field">
-                        <label>API Passphrase 口令 (仅 OKX 需要)</label>
-                        <input id="acc-pass" type="password" placeholder="仅欧易 OKX 需填写" />
+                    <div class="field" id="wrap-acc-pass">
+                        <label id="lbl-acc-pass" for="acc-pass">API Passphrase 口令 (仅 OKX 需要)</label>
+                        <input id="acc-pass" type="password" autocomplete="new-password" placeholder="仅欧易 OKX 需填写" oninput="onAccountCredentialInput()" />
+                        <span id="hint-acc-pass" class="field-hint"></span>
                     </div>
                 </div>
 

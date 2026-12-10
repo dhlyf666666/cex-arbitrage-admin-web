@@ -2484,6 +2484,35 @@ function triggerAutoAccountDiagnosticsIfNeeded(accounts) {
     }
 }
 
+/**
+ * 生成账户表格中的「密钥状态」列 HTML，回显脱敏 API Key 与各交易所所需字段完整度。
+ * @param {object} a 交易所账户对象
+ * @returns {string}
+ */
+function renderAccountCredentialCell(a) {
+    const masked = String(a.api_key_masked || '').trim();
+    const hasKey = Boolean(a.has_api_key || masked);
+    if (!hasKey) {
+        return `<span class="tag muted">${t('未配密钥', 'No API Key')}</span>`;
+    }
+    const hasSec = a.has_api_secret ?? Boolean(masked);
+    const hasPass = a.has_passphrase ?? (a.exchange === 'okx' && Boolean(masked));
+    let isComplete = hasKey && hasSec;
+    if (a.exchange === 'astralx') {
+        isComplete = hasKey;
+    } else if (a.exchange === 'okx') {
+        isComplete = hasKey && hasSec && hasPass;
+    }
+    const safeMask = escapeAccountText(masked || '******');
+    const warnBadge = isComplete
+        ? ''
+        : ` <span class="tag tag-warning">${t('待补全私钥/口令', 'Incomplete')}</span>`;
+    const subNote = a.exchange === 'astralx'
+        ? `<div class="muted" style="font-size:0.75rem;margin-top:2px;">${t('单 Key 已就绪', 'Single-Key Ready')}</div>`
+        : '';
+    return `<span class="tag tag-positive mono">${t('已配', 'Saved')} · ${safeMask}</span>${warnBadge}${subNote}`;
+}
+
 function renderAccountsTable(accounts) {
     triggerAutoAccountDiagnosticsIfNeeded(accounts);
     const filterEx = document.getElementById('filter-acc-ex')?.value || 'all';
@@ -2498,6 +2527,7 @@ function renderAccountsTable(accounts) {
         <td class="mono"><strong>${a.account_id}</strong></td>
         <td><strong>${localizeName(a.label)}</strong> <span class="tag tag-cyan">${a.exchange.toUpperCase()}</span></td>
         <td><span class="tag ${a.environment === 'mainnet' ? 'tag-warning' : 'tag-positive'}">${envNames[a.environment] || a.environment}</span></td>
+        <td>${renderAccountCredentialCell(a)}</td>
         <td>${a.margin_mode === 'unified_trading_account' ? `<span class="tag tag-cyan">${t('统一账户 UTA', 'Unified UTA')}</span>` : `<span class="tag">${t('普通分仓', 'Classic Split')}</span>`}</td>
         <td>${a.vip_tier} · ${a.platform_token_fee_discount ? `<span class="pos">${t('平台币抵扣', 'Token Fee Discount')}</span>` : `<span class="warn-text">${t('扣币自动多买补齐', 'Auto Base Gross-Up')}</span>`}</td>
         <td class="num">${a.spot_maker_bps} / ${a.spot_taker_bps} bps</td>
@@ -3162,6 +3192,23 @@ function updateSpreadHelper() {
 
 let editingRuleOriginalSymbol = null;
 let editingAccountOriginalId = null;
+let editingAccountSnapshot = null;
+let pendingClearAccountCredentials = false;
+let autoDowngradedEnvForClear = false;
+
+/**
+ * 转义账户脱敏密钥或提示文本中的 HTML 特殊字符。
+ * @param {string} raw 原始字符串
+ * @returns {string}
+ */
+function escapeAccountText(raw) {
+    return String(raw || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 function pickNextUnconfiguredPair() {
     const existingSet = new Set((latestState?.rules || []).map(r => String(r.symbol).toUpperCase()));
@@ -3305,9 +3352,250 @@ async function deleteRule(symbol) {
     } catch (e) { showToast(e.message, true); }
 }
 
+/**
+ * 切换当前编辑账户的「清空已保存密钥」标记；标记清空时若原环境为实盘/测试网则自动切回本地模拟盘，支持一键撤销。
+ */
+function toggleClearAccountCredentials() {
+    pendingClearAccountCredentials = !pendingClearAccountCredentials;
+    const envSelect = document.getElementById('acc-env');
+    if (pendingClearAccountCredentials) {
+        document.getElementById('acc-key').value = '';
+        document.getElementById('acc-sec').value = '';
+        document.getElementById('acc-pass').value = '';
+        if (envSelect && envSelect.value !== 'local_paper') {
+            envSelect.value = 'local_paper';
+            autoDowngradedEnvForClear = true;
+        }
+    } else if (autoDowngradedEnvForClear && envSelect && editingAccountSnapshot) {
+        envSelect.value = editingAccountSnapshot.environment || 'local_paper';
+        autoDowngradedEnvForClear = false;
+    }
+    syncAccountCredentialFormUi();
+}
+
+/**
+ * 监听密钥输入框变更：一旦用户输入了新密钥，若此前点过清空则自动转为「用新密钥覆盖」并刷新提示面板。
+ */
+function onAccountCredentialInput() {
+    const hasTyped = Boolean(
+        document.getElementById('acc-key')?.value.trim()
+        || document.getElementById('acc-sec')?.value.trim()
+        || document.getElementById('acc-pass')?.value.trim()
+    );
+    if (hasTyped && pendingClearAccountCredentials) {
+        pendingClearAccountCredentials = false;
+        autoDowngradedEnvForClear = false;
+    }
+    syncAccountCredentialFormUi();
+}
+
+/**
+ * 计算 API Key 输入框在当前状态下的动态占位提示文案。
+ * @param {object} ctx 字段状态上下文
+ * @returns {string}
+ */
+function resolveApiKeyPlaceholder(ctx) {
+    if (pendingClearAccountCredentials) {
+        return t('已标记待清空 — 直接输入新值可改为替换密钥', 'Marked for removal — type new key to replace');
+    }
+    if (ctx.hasKey) {
+        return t(`已保存 (${ctx.masked}) — 留空保持不变，输入新值则替换`, `Saved (${ctx.masked}) — leave blank to keep, type to replace`);
+    }
+    if (ctx.exchange === 'astralx') {
+        return t('粘贴 AstralX 后台生成的单串 API key', 'Paste AstralX single API key');
+    }
+    if (ctx.env !== 'local_paper') {
+        return t('必填：粘贴交易所 API Key', 'Required: Exchange API Key');
+    }
+    return t('本地模拟盘可留空，也可预存密钥', 'Optional for Local Paper');
+}
+
+/**
+ * 计算 API Secret 输入框在当前状态下的动态占位提示文案。
+ * @param {object} ctx 字段状态上下文
+ * @returns {string}
+ */
+function resolveApiSecretPlaceholder(ctx) {
+    if (ctx.exchange === 'astralx') {
+        return t('AstralX 仅单串 API Key，此处无需填写', 'Not used by AstralX');
+    }
+    if (pendingClearAccountCredentials) {
+        return t('已标记待清空', 'Marked for removal');
+    }
+    if (ctx.hasSec) {
+        return t('已加密保存 — 留空保持不变，输入新值则替换', 'Saved — leave blank to keep, type to replace');
+    }
+    if (ctx.env !== 'local_paper') {
+        return t('必填：粘贴交易所 API Secret', 'Required: Exchange API Secret');
+    }
+    return t('本地模拟盘无需填写', 'Not required for Local Paper');
+}
+
+/**
+ * 计算 API Passphrase 口令输入框在当前状态下的动态占位提示文案。
+ * @param {object} ctx 字段状态上下文
+ * @returns {string}
+ */
+function resolveApiPassphrasePlaceholder(ctx) {
+    if (ctx.exchange !== 'okx') {
+        return t('仅欧易 OKX 需填写', 'OKX only');
+    }
+    if (pendingClearAccountCredentials) {
+        return t('已标记待清空', 'Marked for removal');
+    }
+    if (ctx.hasPass) {
+        return t('已加密保存 — 留空保持不变，输入新值则替换', 'Saved — leave blank to keep, type to replace');
+    }
+    if (ctx.env !== 'local_paper') {
+        return t('必填：输入创建 OKX API 时设置的口令', 'Required: OKX API Passphrase');
+    }
+    return t('本地模拟盘可留空', 'Optional for Local Paper');
+}
+
+/**
+ * 返回未配置密钥时针对不同交易所的填写指引说明。
+ * @param {string} exchange 交易所标识
+ * @returns {string}
+ */
+function resolveVenueEmptyCredentialTip(exchange) {
+    if (exchange === 'astralx') {
+        return t(
+            'AstralX 后台仅提供单串 API key（无 Secret / 口令）：请直接填入下方第一个【API Key】输入框，其余两项无需填写。',
+            'AstralX issues only one API key string: paste it into the first API Key box and leave the rest blank.'
+        );
+    }
+    if (exchange === 'okx') {
+        return t(
+            '欧易 OKX 实盘/测试网需填写 API Key、API Secret 与 Passphrase 口令三项；本地模拟盘可留空。',
+            'OKX Live/Testnet requires API Key, Secret, and Passphrase; Local Paper can stay blank.'
+        );
+    }
+    return t(
+        '实盘/测试网需填写 API Key 与 API Secret 两项；本地模拟盘可全部留空。',
+        'Live/Testnet requires API Key and Secret; Local Paper can stay blank.'
+    );
+}
+
+/**
+ * 按当前所选交易所与已保存凭证状态更新三个密钥输入框的标签、禁用态、占位提示与辅助文案。
+ * @param {object} ctx 字段渲染上下文
+ */
+function applyAccountCredentialFieldRules(ctx) {
+    const isAstralx = ctx.exchange === 'astralx';
+    const isOkx = ctx.exchange === 'okx';
+    const keyInput = document.getElementById('acc-key');
+    const secInput = document.getElementById('acc-sec');
+    const passInput = document.getElementById('acc-pass');
+    if (!keyInput || !secInput || !passInput) return;
+
+    document.getElementById('lbl-acc-key').textContent = isAstralx
+        ? t('API Key (AstralX 唯一必填密钥，AES-256 加密存储)', 'API Key (AstralX Single Required Key, Encrypted)')
+        : t('API Key (AES-256 加密存储)', 'API Key (AES-256 Encrypted)');
+    keyInput.placeholder = resolveApiKeyPlaceholder(ctx);
+    document.getElementById('hint-acc-key').textContent = isAstralx
+        ? t('AstralX 仅提供一个 API key（无 Secret），直接填在此框即可。', 'AstralX issues a single API key (no Secret); paste it here.')
+        : '';
+
+    secInput.disabled = isAstralx;
+    if (isAstralx) {
+        secInput.value = '';
+    }
+    document.getElementById('lbl-acc-sec').textContent = isAstralx
+        ? t('API Secret 私钥 (AstralX 无需填写)', 'API Secret (Not used by AstralX)')
+        : t('API Secret 私钥 (加密存储，绝不回传)', 'API Secret (Encrypted, never echoed)');
+    secInput.placeholder = resolveApiSecretPlaceholder(ctx);
+
+    passInput.disabled = !isOkx;
+    if (!isOkx) {
+        passInput.value = '';
+    }
+    passInput.placeholder = resolveApiPassphrasePlaceholder(ctx);
+}
+
+/**
+ * 组装编辑账户弹窗内的密钥状态回显与操作说明卡片 HTML。
+ * @param {object} ctx 状态面板上下文
+ * @returns {string}
+ */
+function buildCredentialStatusBannerHtml(ctx) {
+    const { exchange, hasSavedAny, hasKey, hasSec, hasPass, masked, hasTypedNew } = ctx;
+    const safeMask = escapeAccountText(masked || '******');
+    if (pendingClearAccountCredentials) {
+        const downgradeNote = autoDowngradedEnvForClear
+            ? t('（已自动将运行环境切回「本地模拟盘」，防止实盘空密钥报错）', ' (Auto-switched environment to Local Paper)')
+            : '';
+        return `<div class="cred-status-head">
+            <div class="cred-status-badges"><span class="tag tag-negative">${t('待清空已保存密钥', 'Pending Key Wipe')}</span></div>
+            <button type="button" class="btn btn-xs" onclick="toggleClearAccountCredentials()">${t('撤销清空（保留原密钥）', 'Undo Clear (Keep Keys)')}</button>
+        </div>
+        <div class="cred-status-rules">${t(`点击底部「保存账户设置」后，将彻底清除该账户已加密存储的密钥${downgradeNote}。`, `Clicking "Save Account" will permanently erase stored credentials${downgradeNote}.`)}</div>`;
+    }
+    if (hasSavedAny) {
+        const secStatusTxt = hasSec ? t('已保存', 'Saved') : t('未保存', 'Missing');
+        const secPill = exchange === 'astralx'
+            ? `<span class="tag">${t('单 Key 模式（无需 Secret）', 'Single-Key Venue')}</span>`
+            : `<span class="tag ${hasSec ? 'tag-positive' : 'tag-warning'}">Secret: ${secStatusTxt}</span>`;
+        const passStatusTxt = hasPass ? t('已保存', 'Saved') : t('未保存', 'Missing');
+        const passPill = exchange === 'okx'
+            ? `<span class="tag ${hasPass ? 'tag-positive' : 'tag-warning'}">${t('口令', 'Passphrase')}: ${passStatusTxt}</span>`
+            : '';
+        const keyStatusTxt = hasKey ? t('已保存', 'Saved') : t('未保存', 'Missing');
+        const liveTypingLine = hasTypedNew
+            ? `<div class="pos"><strong>${t('已检测到新密钥输入：', 'New input detected: ')}</strong>${t('点击保存后将用您刚输入的新值加密替换对应字段。', 'Saving will encrypt and replace the fields you typed.')}</div>`
+            : `<div><strong>${t('不改密钥：', 'Keep existing keys: ')}</strong>${t('下方密钥框保持留空直接点保存，原密钥 100% 保留、绝不会被清空或覆盖。', 'Leave boxes blank and click Save; existing keys stay intact.')}</div>
+               <div class="cred-status-sub"><strong>${t('更换或清空：', 'Replace or clear: ')}</strong>${t('直接粘贴新值并保存即可替换；若需彻底移除密钥，请点右上角「清空已保存密钥」后保存。', 'Paste new values to overwrite, or click "Clear Saved Keys" above then Save.')}</div>`;
+        return `<div class="cred-status-head">
+            <div class="cred-status-badges">
+                <span class="tag tag-positive mono">${t('已加密保存', 'Encrypted')} · ${safeMask}</span>
+                <span class="tag ${hasKey ? 'tag-positive' : 'tag-warning'}">API Key: ${keyStatusTxt}</span>
+                ${secPill}${passPill}
+            </div>
+            <button type="button" class="btn btn-xs btn-danger" onclick="toggleClearAccountCredentials()">${t('清空已保存密钥', 'Clear Saved Keys')}</button>
+        </div>
+        <div class="cred-status-rules">${liveTypingLine}</div>`;
+    }
+    const newBadge = hasTypedNew
+        ? `<span class="tag tag-cyan">${t('已填写新密钥（保存后加密生效）', 'New key entered (Save to encrypt)')}</span>`
+        : '';
+    return `<div class="cred-status-head">
+        <div class="cred-status-badges"><span class="tag muted">${t('当前未保存任何 API 密钥', 'No Saved API Credentials')}</span>${newBadge}</div>
+    </div>
+    <div class="cred-status-rules cred-status-sub">${resolveVenueEmptyCredentialTip(exchange)}</div>`;
+}
+
+/**
+ * 同步编辑账户弹窗的密钥状态提示卡片、字段禁用态与动态占位符。
+ */
+function syncAccountCredentialFormUi() {
+    const box = document.getElementById('acc-cred-status-box');
+    const exchange = document.getElementById('acc-ex')?.value || 'binance';
+    const env = document.getElementById('acc-env')?.value || 'local_paper';
+    const snap = editingAccountSnapshot;
+    const masked = String(snap?.api_key_masked || '').trim();
+    const hasKey = Boolean(snap && (snap.has_api_key || masked));
+    const hasSec = Boolean(snap && (snap.has_api_secret ?? (snap.exchange !== 'astralx' && Boolean(masked))));
+    const hasPass = Boolean(snap && (snap.has_passphrase ?? (snap.exchange === 'okx' && Boolean(masked))));
+    const hasSavedAny = hasKey || hasSec || hasPass;
+    const hasTypedNew = Boolean(
+        document.getElementById('acc-key')?.value.trim()
+        || document.getElementById('acc-sec')?.value.trim()
+        || document.getElementById('acc-pass')?.value.trim()
+    );
+    const ctx = { exchange, env, hasSavedAny, hasKey, hasSec, hasPass, masked: masked || '******', hasTypedNew };
+    applyAccountCredentialFieldRules(ctx);
+    if (box) {
+        box.classList.toggle('is-saved', hasSavedAny && !pendingClearAccountCredentials);
+        box.classList.toggle('is-clearing', pendingClearAccountCredentials);
+        box.innerHTML = buildCredentialStatusBannerHtml(ctx);
+    }
+}
+
 function openAccountModal(accountIdOrNull) {
     const existing = accountIdOrNull ? (latestState?.accounts || []).find(a => a.account_id === accountIdOrNull) : null;
     editingAccountOriginalId = existing ? existing.account_id : null;
+    editingAccountSnapshot = existing || null;
+    pendingClearAccountCredentials = false;
+    autoDowngradedEnvForClear = false;
     const nextAcc = pickNextUnusedAccountId();
     document.getElementById('modal-acc-title').textContent = existing ? `编辑账户：${localizeName(existing.label)}` : '新增交易所账户';
     const idInput = document.getElementById('acc-id');
@@ -3327,6 +3615,7 @@ function openAccountModal(accountIdOrNull) {
     document.getElementById('acc-key').value = '';
     document.getElementById('acc-sec').value = '';
     document.getElementById('acc-pass').value = '';
+    syncAccountCredentialFormUi();
     openModal('modal-account');
 }
 
@@ -3354,9 +3643,10 @@ async function saveAccount() {
             platform_token_fee_discount: document.getElementById('acc-bnb').checked,
             max_orders_per_sec: 20,
             rest_weight_per_min: 1200,
-            raw_api_key: document.getElementById('acc-key').value || null,
-            raw_api_secret: document.getElementById('acc-sec').value || null,
-            raw_passphrase: document.getElementById('acc-pass').value || null
+            raw_api_key: document.getElementById('acc-key').value.trim() || null,
+            raw_api_secret: document.getElementById('acc-sec').value.trim() || null,
+            raw_passphrase: document.getElementById('acc-pass').value.trim() || null,
+            clear_credentials: Boolean(pendingClearAccountCredentials)
         };
         const endpoint = editingAccountOriginalId ? '/api/admin/accounts' : '/api/admin/accounts?mode=create';
         const r = await apiFetch(endpoint, { method: 'PUT', body: JSON.stringify(payload) });

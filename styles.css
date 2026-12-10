@@ -1324,6 +1324,61 @@ tbody tr:hover {
     outline-offset: 0;
 }
 
+.field input:disabled,
+.field select:disabled {
+    opacity: 0.62;
+    cursor: not-allowed;
+}
+
+/* 账户 API 密钥状态回显与操作指引分组面板（内容承载层严禁毛玻璃，深浅色对比度 >= 4.5:1） */
+.cred-status-card {
+    grid-column: 1 / -1;
+    background-color: var(--bg-elevated);
+    border: 0.5px solid var(--separator);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.cred-status-card.is-saved {
+    border-color: rgba(52, 199, 89, 0.45);
+}
+
+.cred-status-card.is-clearing {
+    border-color: rgba(255, 59, 48, 0.52);
+    background-color: var(--signal-neg-bg);
+}
+
+.cred-status-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.cred-status-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.cred-status-rules {
+    font-size: var(--text-caption-1);
+    color: var(--label);
+    line-height: 1.55;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.cred-status-sub {
+    color: var(--label-2);
+}
+
 .checkbox-group {
     display: flex;
     flex-wrap: wrap;
