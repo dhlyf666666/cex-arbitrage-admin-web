@@ -41,10 +41,14 @@ assert.ok(js.includes('account_ids: accountIds') && js.includes('deleteInstance(
 assert.ok(html.includes('id="asset-wallets-tbody"') && html.includes('id="filter-catalog-inst"'), 'Missing dedicated Per-Coin Wallet Matrix or catalog instrument filter');
 assert.ok(js.includes('setAssetWalletStatus(') && js.includes('renderAssetWalletsTable(') && js.includes('quote_deposit_enabled'), 'Missing independent per-coin deposit/withdrawal handlers or dual-coin Base+Quote rendering');
 
-// 6. Must contain ZERO observation-desk views, ZERO portal switchers, ZERO simulated role dropdowns
+// 6. Must prevent silent duplicate pair/account overwrite on Create and display Layer-1 rule restriction badges on Strategy rows
+assert.ok(html.includes('id="rule-dup-banner"') && js.includes('onRuleSymbolInput(') && js.includes('/api/admin/rules?mode=create'), 'Missing duplicate pair rule protection');
+assert.ok(js.includes('diagnoseInstanceAgainstRules(') && js.includes('jumpToCreateStrategyForSymbol('), 'Missing Layer-1 rule impact diagnosis on Strategy rows');
+
+// 7. Must contain ZERO observation-desk views, ZERO portal switchers, ZERO simulated role dropdowns
 for (const forbidden of ['view-desk-', 'rbac-role-select', 'X-Simulated-Role', 'portal-switcher', 'switchPortal']) {
     assert.ok(!html.includes(forbidden), `Forbidden artifact '${forbidden}' found in admin-web index.html`);
     assert.ok(!js.includes(forbidden), `Forbidden artifact '${forbidden}' found in admin.js`);
 }
 
-console.log('[PASS] cex-arbitrage-admin-web physical isolation, per-coin wallet matrix, Cloud PostgreSQL/MySQL UI, 6-strategy guides & enterprise auth assertions passed.');
+console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');
