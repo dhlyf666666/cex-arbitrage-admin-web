@@ -1256,3 +1256,49 @@ tbody tr:hover { background-color: var(--bg-hover); }
     border: 1px solid var(--border-hairline);
     color: var(--text-primary);
 }
+
+
+/* ================= Strategy Production Specs Panel ================= */
+.guide-hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
+.guide-spec-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: rgba(0, 113, 227, 0.12);
+    color: var(--accent-blue, #0071e3);
+    border: 1px solid rgba(0, 113, 227, 0.24);
+    white-space: nowrap;
+}
+
+.guide-specs-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.guide-specs-header {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border-hairline);
+}
+
+.guide-spec-item {
+    background: var(--bg-elevated);
+}

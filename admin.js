@@ -595,13 +595,129 @@ Using <strong>Dual-Anchor Consensus</strong>, the sniper verifies global fair va
     }
 };
 
+const STRATEGY_DEPLOY_SPECS = {
+    spatial_taker_taker: {
+        badge: '极速拼延迟 · 双边吃单',
+        prereq: '• <strong>账户与底仓</strong>：至少 2 家交易所开通现货交易 API（<strong>严禁勾选提币权限</strong>），且两边必须各预留 <strong>50% USDT + 50% 目标现货</strong>（可配合【现货底仓保值对冲】开 1x 空单防币价下跌）。<br/>• <strong>费率硬门槛</strong>：双边吃单付 2 份 Taker 费，散户默认费率（双边共 20 bps）几乎无利可图；<strong>必须开启 BNB/OKB 抵扣（降至 ≤ 7.5 bps/边）或具备 VIP1+ / 零费率币对</strong>。',
+        latency: '• <strong>推荐延迟</strong>：Worker 到主所 <strong>≤ 5 ms</strong>、辅所 <strong>≤ 20 ms</strong>（强烈建议绑定 <strong>东京 ap-northeast-1</strong> 节点贴近币安）。<br/>• <strong>高延迟后果</strong>：若延迟 <strong>&gt; 30~50 ms</strong>，订单在途时盘口易被同行抢空，导致第 1 腿成交、第 2 腿撤单并频繁触发<strong>自动平仓回滚</strong>，虽无裸敞口但会磨损手续费；<strong>家用宽带（&gt;80 ms）不建议实盘开启</strong>。',
+        minCapital: '• <strong>单笔硬下限</strong>：交易所限制约 $10，考虑步长截断与回滚余量<strong>单笔建议 ≥ $50</strong>。<br/>• <strong>建议启动总资金</strong>：<strong>≥ $2,000</strong>（如两家所各放 $500 U + $500 等值主流币）；主力舒适规模 <strong>$10,000 ~ $100,000</strong>。',
+        defaultCfg: '• <strong>系统默认参数</strong>：币对 <code>BTC / ETH / SOL</code> ｜ 深度 <strong>一档 BBO</strong> ｜ 最低净利 <strong>4.2 bps</strong>（已扣双边手续费） ｜ 单笔 <strong>$1,500</strong> ｜ 滑点缓冲 <strong>1.0 bps</strong>。<br/>• <strong>调参建议</strong>：首次上线先选「小额验证 ($250 上限)」；若跑挂单较薄的山寨币，务必改为 <strong>20 档深度</strong>并将最低净利调至 <strong>6 ~ 8 bps</strong>。'
+    },
+    spatial_maker_taker: {
+        badge: '高频高性价比 · 省一半手续费',
+        prereq: '• <strong>账户分工</strong>：<strong>挂单腿（Maker）</strong>放在 Maker 费率最低甚至有负费率返佣的平台（如 Bybit / OKX，0 ~ 2 bps）；<strong>对冲腿（Taker）</strong>放在深度最厚的定价主所（币安）。<br/>• <strong>底仓要求</strong>：做现货需双所预留 <strong>USDT + 对应币</strong>；若做双永续合约跨所基差，两边只需放纯 <strong>USDT 保证金</strong>。',
+        latency: '• <strong>推荐延迟</strong>：到<strong>挂单所机房 ≤ 3~8 ms</strong>（挂 Bybit 绑<strong>新加坡节点</strong>，挂欧易绑<strong>香港节点</strong>），到对冲主所 ≤ 25 ms。<br/>• <strong>高延迟后果</strong>：最怕<strong>“撤单慢半拍”</strong>——主所暴跌时若撤单延迟 <strong>&gt; 30 ms</strong>，旧挂单易被毒流砸穿，转身去主所对冲时价格已跌，产生逆向选择滑点。',
+        minCapital: '• <strong>单笔硬下限</strong>：<strong>≥ $50</strong>（防止挂单部分成交后，去对冲所补货金额低于交易所 $10 最小门槛）。<br/>• <strong>建议启动总资金</strong>：<strong>≥ $1,500</strong>（双所各 $750 等值资产）；舒适运行规模 <strong>$5,000 ~ $50,000</strong>。',
+        defaultCfg: '• <strong>系统默认参数</strong>：默认处于<strong>「模拟试跑（不真下单）」</strong> ｜ 币对 <code>ARB / SOL</code> ｜ 深度 <strong>20 档 (L2Top20)</strong> ｜ 最低净利 <strong>2.5 bps</strong> ｜ 单笔 <strong>$800</strong> ｜ 挂单超时重挂 <strong>2200 ms</strong>。<br/>• <strong>调参建议</strong>：先在观测端确认 <strong>50ms 信号存活率 ≥ 85%</strong> 再切实盘；单笔不宜超过盘口前 3 档挂单量的 30%。'
+    },
+    derivatives_funding_lifecycle: {
+        badge: '新手首选 · 大资金稳健吃息',
+        prereq: '• <strong>账户强烈建议</strong>：优先开启欧易（OKX）或 Bybit 的<strong>「统一交易账户 (UTA)」</strong>——买进的现货可直接折算 85%~98% 共享保证金给永续空单兜底，抗暴涨插针能力翻倍。<br/>• <strong>底仓要求</strong>：<strong>极简！只需在单家交易所放纯 USDT</strong>，无需提前买币，无需跨所转钱。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 100~150 ms 即可稳定运行</strong>（对延迟最不敏感的模型，普通云服务器均可跑，默认绑<strong>香港节点</strong>）。<br/>• <strong>高延迟后果</strong>：持仓周期为 8 小时至数周，建仓慢几十毫秒几乎不影响吃息收益；仅需保持连接稳定以确保极端暴涨 <strong>&lt;15% 强平距离自动减仓保护</strong>及时触发。',
+        minCapital: '• <strong>单笔硬下限</strong>：<strong>≥ $100</strong>（即 $50 买现货 + $50 开 1x 空单，满足主流合约最小张数）。<br/>• <strong>建议启动总资金</strong>：<strong>≥ $1,000 纯 USDT</strong> 即可跑通；<strong>资金容量上限最高（$10,000 ~ $500,000+）</strong>，大资金自动走 TWAP 分批建仓。',
+        defaultCfg: '• <strong>系统默认参数</strong>：币对 <code>ETH / SOL</code> ｜ 深度 <strong>5 档 (L2Top5)</strong> ｜ 建仓门槛 <strong>≥ 2.5 bps/8h（年化 ≥ 25% APR）</strong> ｜ 自动退场线 <strong>&lt; 5.0% APR</strong> ｜ 最长回本周期 <strong>2.5 天</strong> ｜ 单笔 <strong>$2,000</strong>（TWAP 切片 $1,000）。<br/>• <strong>调参建议</strong>：合约有效杠杆务必保持在 <strong>1x ~ 2x</strong>，切勿贪高杠杆导致牛市频繁触发保护减仓。'
+    },
+    auto_graph_triangular: {
+        badge: '单所纯 U 闭环 · 极度拼同机房速度',
+        prereq: '• <strong>交易所与币对</strong>：必须选交叉计价盘（如 <code>ETH/BTC</code>、<code>SOL/BTC</code>）深度最好的交易所——<strong>首选币安（Binance）</strong>。<br/>• <strong>费率生命线</strong>：转一圈连交 <strong>3 次手续费</strong>！<strong>必须开启 BNB 手续费 75 折抵扣（账户常备 $20~$50 BNB 别断粮）</strong>或具备 VIP 低费率，否则三腿手续费高达 30 bps 极难成交。',
+        latency: '• <strong>推荐延迟</strong>：<strong>极度严苛，强烈要求 ≤ 2~5 ms</strong>（必须部署在币安同区机房 <strong>东京 ap-northeast-1</strong>）。<br/>• <strong>高延迟后果</strong>：第 2 腿交叉盘挂单薄，若延迟 <strong>&gt; 15~20 ms</strong>，往往第 1 腿刚买完 BTC，第 2 腿折扣价已被抢光，系统被迫市价卖回 USDT 退出，频繁产生几美分滑点磨损。',
+        minCapital: '• <strong>单笔硬下限</strong>：<strong>≥ $80 ~ $100</strong>（确保连乘 3 次步长取整后每条腿均高于交易所 $10 最小下单额）。<br/>• <strong>建议启动总资金</strong>：<strong>≥ $800 纯 USDT</strong>；注意<strong>单笔有上限（建议 ≤ $2,000）</strong>，交叉盘较薄，单笔太大自身滑点会吃光利润。',
+        defaultCfg: '• <strong>系统默认参数</strong>：自动发现 <code>USDT-BTC-ETH / SOL</code> 等闭环 ｜ 深度 <strong>5 档 (L2Top5)</strong> ｜ 扣完 3 腿费后最低净利 <strong>3.5 bps</strong> ｜ 单笔 <strong>$1,200</strong>。<br/>• <strong>调参建议</strong>：若服务器延迟 &gt; 10 ms，请把最低净利调高至 <strong>6 ~ 8 bps</strong> 宁缺毋滥，并定期用「碎币归集」清理尾数。'
+    },
+    vip_volume_rebalance_assist: {
+        badge: '运维辅助工具 · 默认按需开启',
+        prereq: '• <strong>开启前提</strong>：当你跑跨所搬砖导致<strong>一边币卖空、另一边 U 花光（库存偏斜 &gt; 65%）</strong>，或距离交易所下一档 VIP 30 天交易量只差临门一脚时临时开启。<br/>• <strong>账户要求</strong>：两家交易所均已有现货底仓与 USDT，且建议开启平台币手续费抵扣。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 15 ~ 25 ms</strong>（中等要求，东京/香港/新加坡节点均可）。<br/>• <strong>高延迟后果</strong>：若延迟 <strong>&gt; 50 ms</strong>，原本算好“刚好覆盖双边手续费打平”的搬仓单，第 2 腿可能滑点 1~2 bps 变成微亏几美分（虽通常仍比链上提币费便宜）。',
+        minCapital: '• <strong>单笔硬下限</strong>：<strong>≥ $100</strong>。<br/>• <strong>建议适用总资金</strong>：跨所总资产 <strong>≥ $3,000</strong> 时价值明显（小资金偶发直接走 Arbitrum / Solana 链上提币仅几美分，无需开此策略）。',
+        defaultCfg: '• <strong>系统默认参数</strong>：默认状态<strong>「已暂停」</strong> ｜ 最低净利要求 <strong>0.2 ~ 0.5 bps（严格保本红线，绝不亏手续费硬刷）</strong> ｜ 单笔切片 <strong>$500 ~ $1,500</strong> ｜ 深度 <strong>5 档</strong>。<br/>• <strong>调参建议</strong>：两边仓位恢复 45%~55% 平衡后建议手动暂停，将 API 下单限频配额留给主力赚钱策略。'
+    },
+    dislocation_wick_sniper: {
+        badge: '黑天鹅捕手 · 单笔高暴利低频狙击',
+        prereq: '• <strong>三所联动硬前提（缺一不可）</strong>：<br/>1) <strong>双大所铁锚在线</strong>：必须同时接入<strong>币安 + 欧易</strong>实时行情作公允价标尺（两所分歧 ≤ 25 bps 才放行）；<br/>2) <strong>目标所抄底弹药</strong>：在易插针的薄盘交易所备好 <strong>USDT</strong>，且该币种<strong>充提状态必须正常开放</strong>；<br/>3) <strong>主所对冲保证金</strong>：在<strong>币安永续合约账户</strong>备足 USDT 保证金，用于同毫秒开 1x 空单锁死下跌风险。',
+        latency: '• <strong>推荐延迟</strong>：到目标狙击所 <strong>≤ 5~15 ms</strong>（如狙击 Bybit 绑<strong>新加坡节点</strong>），到币安合约网关 <strong>≤ 25 ms</strong>。<br/>• <strong>高延迟后果</strong>：爆仓大针在针尖停留仅 <strong>100 ~ 800 ms</strong>。延迟 <strong>&gt; 50 ms</strong> 会导致 IOC 抄底单到达时针尖已被吃光（安静撤单不亏钱，但抢不到肉）；对冲腿也必须低延迟秒锁空单。',
+        minCapital: '• <strong>单笔硬下限</strong>：<strong>≥ $50</strong>。<br/>• <strong>建议启动总资金</strong>：<strong>≥ $2,000</strong>（如目标所放 $1,000 U 接针 + 币安合约放 $1,000 U 保证金）；单笔建议控制在 <strong>$500 ~ $1,500</strong>，针尖挂单薄，单笔适中才能一口吃满不滑点。',
+        defaultCfg: '• <strong>系统默认参数</strong>：币对 <code>SOL / ETH / ARB</code> ｜ 深度 <strong>必须 20 档 (L2Top20)</strong> ｜ 脱锚触发带 <strong>160 ~ 1200 bps（偏离 1.6% ~ 12% 才出手，&gt;12% 防暴雷自动熔断）</strong> ｜ 单笔 <strong>$800</strong> ｜ 强制开启<strong>币安 1x 永续对冲锁仓</strong>。<br/>• <strong>调参建议</strong>：严禁把触发线调低到 80 bps 以下，也<strong>绝不要关闭大所合约对冲开关</strong>裸接飞刀！'
+    }
+};
+
+const STRATEGY_DEPLOY_SPECS_EN = {
+    spatial_taker_taker: {
+        badge: 'Ultra-Low-Latency · Dual IOC Taker',
+        prereq: '• <strong>Accounts & Inventory</strong>: Spot trading API keys on ≥2 exchanges (<strong>NEVER enable withdrawal permission</strong>), pre-funded with <strong>50% USDT + 50% Base Coin on BOTH venues</strong> (use [Spot Inventory Hedge] 1x short to neutralize coin price drops).<br/>• <strong>Fee Prerequisite</strong>: Pays 2 Taker fees. Retail 10+10=20 bps fees erase most edges — <strong>enable BNB/OKB fee discount (≤7.5 bps/leg) or VIP1+ / zero-fee pairs</strong>.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 5 ms</strong> to primary exchange, <strong>≤ 20 ms</strong> to secondary (colocate on <strong>Tokyo ap-northeast-1</strong> near Binance).<br/>• <strong>High-Latency Impact</strong>: At <strong>&gt; 30~50 ms</strong>, quotes get picked off in-flight, causing Leg-2 IOC misses and frequent <strong>single-leg auto-rollbacks</strong> (eroding fees). <strong>Do NOT run live over home broadband (&gt;80 ms)</strong>.',
+        minCapital: '• <strong>Per-Order Hard Floor</strong>: Exchange minNotional is ~$10; keep <strong>≥ $50/order</strong> so lot-step rounding and emergency unwinds never hit min-notional rejections.<br/>• <strong>Recommended Total Capital</strong>: <strong>≥ $2,000</strong> ($500 USDT + $500 Coin per venue); optimal scale <strong>$10,000 ~ $100,000</strong>.',
+        defaultCfg: '• <strong>System Defaults</strong>: Pairs <code>BTC / ETH / SOL</code> ｜ Depth <strong>1-Level BBO</strong> ｜ Min Net Edge <strong>4.2 bps</strong> (post-fee) ｜ Order Size <strong>$1,500</strong> ｜ Slippage Buffer <strong>1.0 bps</strong>.<br/>• <strong>Tuning Tip</strong>: Start in <code>CanaryLive ($250 cap)</code>; for thinner altcoins switch depth to <strong>L2 Top-20</strong> and raise min net edge to <strong>6 ~ 8 bps</strong>.'
+    },
+    spatial_maker_taker: {
+        badge: 'Best Fee Efficiency · Cuts Taker Fees by 50%+',
+        prereq: '• <strong>Venue Pairing</strong>: Place the passive <strong>Maker leg</strong> on your lowest-fee / rebate exchange (Bybit / OKX UTA, 0~2 bps Maker) and the <strong>Taker hedge leg</strong> on the deepest price-discovery exchange (Binance).<br/>• <strong>Inventory</strong>: Spot mode requires <strong>USDT + Coin</strong> on both venues; Perp Cross-Basis mode only needs <strong>USDT margin</strong>.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 3~8 ms</strong> to the Maker venue (bind <strong>Singapore node</strong> for Bybit, <strong>Hong Kong node</strong> for OKX) and ≤ 25 ms to the Taker hedge venue.<br/>• <strong>High-Latency Impact</strong>: Slow cancels (<strong>&gt; 30 ms</strong>) suffer <strong>adverse selection</strong> — toxic sweeps fill your stale quote during sudden BTC jumps before cancel arrives.',
+        minCapital: '• <strong>Per-Order Hard Floor</strong>: <strong>≥ $50</strong> (ensures partial Maker fills still exceed the hedge venue $10 minimum notional).<br/>• <strong>Recommended Total Capital</strong>: <strong>≥ $1,500</strong> ($750 per venue); sweet spot <strong>$5,000 ~ $50,000</strong>.',
+        defaultCfg: '• <strong>System Defaults</strong>: Stage <strong>ShadowPaper (zero real orders)</strong> ｜ Pairs <code>ARB / SOL</code> ｜ Depth <strong>L2 Top-20</strong> ｜ Min Net Edge <strong>2.5 bps</strong> ｜ Order Size <strong>$800</strong> ｜ Quote Refresh <strong>2,200 ms</strong>.<br/>• <strong>Tuning Tip</strong>: Verify <strong>50ms Alpha Survival ≥ 85%</strong> in Shadow mode before promoting to CanaryLive -> ProductionLive.'
+    },
+    derivatives_funding_lifecycle: {
+        badge: 'Beginner-Friendly · Highest Capital Capacity',
+        prereq: '• <strong>Account Mode (Crucial)</strong>: Use OKX or Bybit <strong>Unified Trading Account (UTA / Portfolio Margin)</strong> so purchased Spot collateral backs your 1x Perp Short with 85%~98% margin weight, doubling rally resilience.<br/>• <strong>Inventory</strong>: <strong>Pure USDT on a SINGLE exchange</strong> — zero pre-bought coins and zero cross-exchange transfers.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 100~150 ms is plenty</strong> (least latency-sensitive strategy; runs reliably on standard cloud VMs, defaulting to <strong>Hong Kong node</strong>).<br/>• <strong>High-Latency Impact</strong>: Holding periods span 8h to weeks, so 50ms entry lag is negligible; just maintain stable connectivity for the <strong>&lt;15% liquidation auto-deleverage shield</strong>.',
+        minCapital: '• <strong>Per-Order Hard Floor</strong>: <strong>≥ $100</strong> ($50 Spot + $50 1x Perp Short to satisfy minimum contract multipliers).<br/>• <strong>Recommended Total Capital</strong>: <strong>≥ $1,000 pure USDT</strong>; scales cleanly to <strong>$10,000 ~ $500,000+</strong> via automated TWAP entry slicing.',
+        defaultCfg: '• <strong>System Defaults</strong>: Pairs <code>ETH / SOL</code> ｜ Depth <strong>L2 Top-5</strong> ｜ Entry Floor <strong>≥ 2.5 bps/8h (≥ 25% APR)</strong> ｜ Auto-Exit <strong>&lt; 5.0% APR</strong> ｜ Max Breakeven <strong>2.5 days</strong> ｜ Tranche <strong>$2,000</strong> ($1,000 TWAP slice).<br/>• <strong>Tuning Tip</strong>: Keep effective Perp leverage at <strong>1x ~ 2x</strong> to survive sharp bull-market squeezes without premature deleveraging.'
+    },
+    auto_graph_triangular: {
+        badge: 'Single-Venue Pure USDT · Extreme Colocation Speed',
+        prereq: '• <strong>Exchange Choice</strong>: Requires deep cross-quote orderbooks (<code>ETH/BTC</code>, <code>SOL/BTC</code>, <code>SOL/ETH</code>) — <strong>Binance is strongly recommended</strong>.<br/>• <strong>Fee Lifeline</strong>: Pays <strong>3 Taker fees per cycle</strong>! <strong>Must enable 25% BNB fee discount (keep $20~$50 BNB buffer)</strong> or hold VIP tiers; otherwise 30 bps triple-leg fees block 90% of cycles.',
+        latency: '• <strong>Target RTT</strong>: <strong>Strictly ≤ 2~5 ms</strong> (must run on <strong>Tokyo AWS ap-northeast-1</strong> adjacent to Binance matching engines).<br/>• <strong>High-Latency Impact</strong>: Cross-pair books (Leg 2) are thin; at <strong>&gt; 15~20 ms</strong>, Leg 2 often vanishes after Leg 1 fills, forcing an immediate scratch exit back to USDT with minor slippage.',
+        minCapital: '• <strong>Per-Order Hard Floor</strong>: <strong>≥ $80 ~ $100</strong> (guarantees all 3 quantized legs clear the ~$10 exchange minNotional).<br/>• <strong>Recommended Total Capital</strong>: <strong>≥ $800 pure USDT</strong>; <strong>cap single orders at ≤ $2,000</strong> because cross-pair books slip quickly on oversized clips.',
+        defaultCfg: '• <strong>System Defaults</strong>: Auto-discovers <code>USDT-BTC-ETH / SOL</code> cycles ｜ Depth <strong>L2 Top-5</strong> ｜ Min Net Profit <strong>3.5 bps</strong> (after all 3 fees) ｜ Order Size <strong>$1,200</strong>.<br/>• <strong>Tuning Tip</strong>: If RTT &gt; 10 ms, raise min net profit to <strong>6 ~ 8 bps</strong> and periodically click [Sweep Dust to USDT].'
+    },
+    vip_volume_rebalance_assist: {
+        badge: 'Operational Utility · Enable On-Demand Only',
+        prereq: '• <strong>When to Enable</strong>: Turn on temporarily when spatial trading leaves <strong>one venue out of Coin and the other out of USDT (skew &gt; 65%)</strong>, or when pushing 30-day volume toward the next VIP fee tier.<br/>• <strong>Accounts</strong>: Spot accounts on ≥2 venues with platform-token fee discounts enabled.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 15 ~ 25 ms</strong> (moderate; Tokyo, HK, or SG worker nodes all perform well).<br/>• <strong>High-Latency Impact</strong>: At <strong>&gt; 50 ms</strong>, a break-even (+0.2 bps) rebalance clip may slip 1~2 bps on Leg 2 (costing a few cents, though still cheaper than L1 withdrawal gas).',
+        minCapital: '• <strong>Per-Order Hard Floor</strong>: <strong>≥ $100</strong>.<br/>• <strong>Recommended Portfolio Size</strong>: <strong>≥ $3,000</strong> total cross-venue inventory (smaller accounts can simply withdraw via Arbitrum/Solana for pennies).',
+        defaultCfg: '• <strong>System Defaults</strong>: Default state <strong>Paused</strong> ｜ Min Net Edge <strong>0.2 ~ 0.5 bps (strict zero-loss floor)</strong> ｜ Clip Size <strong>$500 ~ $1,500</strong> ｜ Depth <strong>L2 Top-5</strong>.<br/>• <strong>Tuning Tip</strong>: Pause again once inventory returns to 45%~55% balance so API rate-limit quotas stay reserved for high-edge strategies.'
+    },
+    dislocation_wick_sniper: {
+        badge: 'Flash-Wick Predator · High-Edge Event Sniper',
+        prereq: '• <strong>3-Venue Triangle Prerequisite (All Mandatory)</strong>:<br/>1) <strong>Dual Primary Anchors Live</strong>: <strong>Binance + OKX</strong> feeds must both be online and agreeing within <strong>≤ 25 bps</strong>;<br/>2) <strong>Target Venue Ammo</strong>: Pre-fund <strong>USDT</strong> on thinner target exchanges, with <strong>deposits/withdrawals verified OPEN</strong>;<br/>3) <strong>Primary Perp Margin</strong>: Hold <strong>USDT Perp collateral on Binance</strong> to open the 1x short hedge on millisecond zero.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 5~15 ms</strong> to target thin exchange (e.g. <strong>Singapore node</strong> for Bybit) and <strong>≤ 25 ms</strong> to Binance Futures.<br/>• <strong>High-Latency Impact</strong>: Liquidation wicks last <strong>100 ~ 800 ms</strong>. Above <strong>50 ms</strong>, your IOC buy simply arrives late and cancels harmlessly (missed profit), while fast hedge latency is vital to lock Beta immediately.',
+        minCapital: '• <strong>Per-Order Hard Floor</strong>: <strong>≥ $50</strong>.<br/>• <strong>Recommended Total Capital</strong>: <strong>≥ $2,000</strong> ($1,000 USDT on target venue + $1,000 USDT Perp margin on Binance); keep single snipes at <strong>$500 ~ $1,500</strong> to sweep thin wick tips cleanly.',
+        defaultCfg: '• <strong>System Defaults</strong>: Pairs <code>SOL / ETH / ARB</code> ｜ Depth <strong>Mandatory L2 Top-20</strong> ｜ Trigger Band <strong>160 ~ 1,200 bps (1.6% ~ 12.0%; &gt;12% auto-vetoed as exploit/insolvency)</strong> ｜ Order Size <strong>$800</strong> ｜ <strong>1x Anchor Perp Hedge = ON</strong>.<br/>• <strong>Tuning Tip</strong>: Never lower trigger below 80 bps and <strong>never disable 1x Anchor Perp Hedging</strong>!'
+    }
+};
+
 function buildStrategyGuideHtml(archKey) {
     const dict = isEn() ? STRATEGY_GUIDES_EN : STRATEGY_GUIDES;
+    const specDict = isEn() ? STRATEGY_DEPLOY_SPECS_EN : STRATEGY_DEPLOY_SPECS;
     const g = dict[archKey] || dict.spatial_taker_taker;
+    const s = specDict[archKey] || specDict.spatial_taker_taker;
     return `
         <div class="guide-hero">
-            <div class="guide-hero-title">${g.title}</div>
+            <div class="guide-hero-top">
+                <div class="guide-hero-title">${g.title}</div>
+                <span class="guide-spec-badge">${s.badge}</span>
+            </div>
             <div class="guide-hero-summary"><strong>${t('说明：', 'Summary: ')}</strong>${g.oneLiner}</div>
+        </div>
+        <div class="guide-specs-panel">
+            <div class="guide-specs-header">${t('🧭 实盘落地标准与建议（开跑前必看）', '🧭 Production Deployment Standards & Recommendations')}</div>
+            <div class="guide-grid">
+                <div class="guide-card guide-spec-item">
+                    <div class="guide-card-title">${t('🔑 先决条件（账户 · 费率 · 底仓）', '🔑 Prerequisites (Accounts · Fees · Inventory)')}</div>
+                    <div class="guide-card-body">${s.prereq}</div>
+                </div>
+                <div class="guide-card guide-spec-item">
+                    <div class="guide-card-title">${t('⚡ 网络延迟要求与超时影响', '⚡ Latency Requirement & High-RTT Impact')}</div>
+                    <div class="guide-card-body">${s.latency}</div>
+                </div>
+                <div class="guide-card guide-spec-item">
+                    <div class="guide-card-title">${t('💵 建议最低资金与单笔门槛', '💵 Minimum Capital & Order Size Floor')}</div>
+                    <div class="guide-card-body">${s.minCapital}</div>
+                </div>
+                <div class="guide-card guide-spec-item">
+                    <div class="guide-card-title">${t('⚙️ 系统默认配置与调参建议', '⚙️ System Defaults & Tuning Advice')}</div>
+                    <div class="guide-card-body">${s.defaultCfg}</div>
+                </div>
+            </div>
         </div>
         <div class="guide-card">
             <div class="guide-card-title">${t('💡 举个真实例子：钱到底是怎么赚到手的？', '💡 Real-World Example: How Does It Make Money?')}</div>
@@ -609,11 +725,11 @@ function buildStrategyGuideHtml(archKey) {
         </div>
         <div class="guide-grid">
             <div class="guide-card">
-                <div class="guide-card-title">${t('💰 开跑前准备 & 参数怎么填？', '💰 Capital Prep & Recommended Parameters')}</div>
+                <div class="guide-card-title">${t('💰 资金摆放细节 & 常用参数速查', '💰 Capital Layout & Quick Parameter Tips')}</div>
                 <div class="guide-card-body">${g.prepAndParams}</div>
             </div>
             <div class="guide-card">
-                <div class="guide-card-title">${t('⚠️ 会亏钱吗？有啥要注意的坑？', '⚠️ Key Risks & Built-in Safeguards')}</div>
+                <div class="guide-card-title">${t('⚠️ 会亏钱吗？内置了哪些保命护盾？', '⚠️ Key Risks & Built-in Safety Shields')}</div>
                 <div class="guide-card-body">${g.pitfalls}</div>
             </div>
         </div>
