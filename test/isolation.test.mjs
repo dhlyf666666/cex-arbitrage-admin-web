@@ -33,6 +33,10 @@ assert.ok(html.includes('id="db-driver"') && html.includes('value="postgres"') &
 assert.ok(html.includes('id="db-url"') && html.includes('id="db-fallback-sqlite"'), 'Missing database DSN input or SQLite fallback toggle');
 assert.ok(js.includes('/api/admin/database/test') && js.includes('/api/admin/database/config'), 'Missing database probe & hot-switch API calls');
 
+// 4. Must contain 3D (Exchange Account x Symbol x Strategy) binding controls in Strategy Instance modal
+assert.ok(html.includes('id="inst-archetype"') && html.includes('id="inst-acc-checkboxes"'), 'Missing 3D Exchange Account x Strategy binding controls');
+assert.ok(js.includes('account_ids: accountIds') && js.includes('deleteInstance('), 'Missing account_ids persistence or deleteInstance handler');
+
 // 4. Must contain ZERO observation-desk views, ZERO portal switchers, ZERO simulated role dropdowns
 for (const forbidden of ['view-desk-', 'rbac-role-select', 'X-Simulated-Role', 'portal-switcher', 'switchPortal']) {
     assert.ok(!html.includes(forbidden), `Forbidden artifact '${forbidden}' found in admin-web index.html`);

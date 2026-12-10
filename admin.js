@@ -1710,6 +1710,21 @@ const STATIC_TEXT_EN = {
     '配置交易所账户': 'Configure Exchange Account',
     '保存账户设置': 'Save Account',
     '编辑套利策略参数': 'Edit Strategy Instance Parameters',
+    '新建自定义套利策略': 'Create Custom Arbitrage Strategy',
+    '支持「A交易所BTC跑A策略、B交易所BTC跑B策略」三维账户级隔离；新策略建议先「模拟试跑」': 'Supports 3D (Exchange Account × Pair × Strategy) isolation (e.g. Binance BTC -> Strategy A, OKX BTC -> Strategy B)',
+    '从模板添加': 'From Presets',
+    '+ 新建自定义策略': '+ New Custom Strategy',
+    '绑定交易所账户': 'Bound Accounts',
+    '策略模型类型 (6 大量化套利模型)': 'Strategy Archetype (6 Quant Models)',
+    '1. 跨所现货极速搬砖 (双边吃单 IOC)': '1. Cross-CEX Spatial Taker-Taker (Dual IOC)',
+    '2. 跨所主从挂单搬砖 (Maker-Taker 省手续费)': '2. Cross-CEX Lead-Lag Maker-Taker',
+    '3. 期现套利吃资金费率 (单所现货+永续对冲)': '3. Derivatives Funding Carry (Single-CEX Spot+Perp)',
+    '4. 单所三币种循环套利 (单所内闭环换币)': '4. Single-Exchange Triangular Cycle',
+    '5. 平衡跨所仓位与刷 VIP 等级': '5. VIP Volume Farming & Inventory Rebalancer',
+    '6. 主从盘异常插针与价格脱钩狙击': '6. Dual-Anchor Flash-Wick & Dislocation Sniper',
+    '分配策略资金上限 (USD)': 'Allocated Capital Limit (USD)',
+    '该策略绑定的交易所账户（直接勾选 — 只在勾选的账户上执行，可实现 A所BTC跑A策略、B所BTC跑B策略）：': 'Bound Exchange Accounts (executes ONLY on checked accounts — e.g. Exchange A BTC -> Strategy A, Exchange B BTC -> Strategy B):',
+    '单所策略（期现吃息、单所三角）可只勾选 1 个交易所账户；跨所搬砖与插针狙击请勾选至少 2 个不同交易所账户。': 'Single-venue strategies (Funding Carry, Triangular) allow 1+ account; Cross-CEX strategies require 2+ accounts across different exchanges.',
     'ⓘ 查看该策略说明': 'ⓘ View Strategy Guide',
     '保存策略配置': 'Save Strategy',
     '策略详解：这 5 种策略到底是怎么赚钱的？': 'Strategy Guide: How Each of the 5 Arbitrage Strategies Works',
@@ -2204,6 +2219,7 @@ function renderSubscriptionTopics(sub) {
 }
 
 function renderAdminInstances(instances) {
+    const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a]));
     setHtml('adm-instances-tbody', instances.map(i => {
         const nextStage = i.stage === 'shadow_paper' ? 'canary_live' : (i.stage === 'canary_live' ? 'production_live' : 'shadow_paper');
         const btnTxt = i.stage === 'shadow_paper'
@@ -2211,6 +2227,12 @@ function renderAdminInstances(instances) {
             : (i.stage === 'canary_live' ? t('升级为正式运行', 'Promote to Live') : t('切回模拟试跑', 'Demote to Shadow'));
         const stCls = i.stage === 'production_live' ? 'tag-positive' : (i.stage === 'shadow_paper' ? 'tag-cyan' : 'tag-warning');
         const safeName = localizeName(i.name).replace(/'/g, '');
+        const boundHtml = (i.account_ids && i.account_ids.length)
+            ? i.account_ids.map(aid => {
+                const ex = accMap.get(aid)?.exchange?.toUpperCase();
+                return `<span class="tag tag-cyan mono" style="margin:1px 2px;">${ex ? `${ex}:${aid}` : aid}</span>`;
+            }).join('')
+            : `<span class="muted">${t('全部启用账户', 'All Active')}</span>`;
         return `<tr>
             <td><strong>${localizeName(i.name)}</strong><div class="mono muted">${i.instance_id}</div></td>
             <td>
@@ -2220,15 +2242,17 @@ function renderAdminInstances(instances) {
                 </div>
             </td>
             <td><span class="tag ${stCls}">${stageLabel(i.stage)}</span></td>
+            <td><div style="display:flex;flex-wrap:wrap;gap:2px;">${boundHtml}</div></td>
             <td class="mono">${i.symbols.join(', ')}</td>
             <td><span class="tag">${depthLabel(i.depth_tier)}</span></td>
             <td class="num">$${i.order_notional_usd}</td>
             <td class="num pos">${i.alpha_decay_50ms_survival_pct}%</td>
             <td class="num">$${fmtNum(i.realized_pnl_usd, 4)}</td>
             <td>
-                <div style="display:flex;gap:6px;">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
                     <button class="btn btn-xs" onclick="openInstanceModal('${i.instance_id}')">${t('编辑参数', 'Edit')}</button>
-                    <button class="btn btn-xs btn-admin" onclick="promoteInstance('${i.instance_id}', '${nextStage}')">${btnTxt}</button>
+                    <button class="btn btn-xs btn-admin" data-perm="strategy_edit" onclick="promoteInstance('${i.instance_id}', '${nextStage}')">${btnTxt}</button>
+                    <button class="btn btn-xs btn-danger btn-admin" data-perm="strategy_edit" onclick="deleteInstance('${i.instance_id}')">${t('删除', 'Delete')}</button>
                 </div>
             </td>
         </tr>`;
@@ -2491,28 +2515,76 @@ function updateInstSpreadHint() {
     }
 }
 
-function openInstanceModal(instanceId) {
-    const inst = (latestState?.instances || []).find(i => i.instance_id === instanceId);
-    if (!inst) return;
-    document.getElementById('inst-id').value = inst.instance_id;
-    document.getElementById('inst-name').value = localizeName(inst.name);
-    document.getElementById('inst-stage').value = inst.stage;
-    document.getElementById('inst-notional').value = inst.order_notional_usd;
-    document.getElementById('inst-spread').value = inst.min_net_spread_bps;
-    document.getElementById('inst-depth').value = inst.depth_tier;
-    document.getElementById('inst-enabled').value = String(inst.enabled);
-    updateInstSpreadHint();
-
+function onInstArchetypeChange() {
+    const arch = document.getElementById('inst-archetype')?.value || 'spatial_taker_taker';
+    const hintEl = document.getElementById('inst-acc-hint');
     const tipBtn = document.getElementById('btn-inst-modal-tip');
     if (tipBtn) {
-        tipBtn.onclick = () => openStrategyGuideModal(inst.archetype, localizeName(inst.name));
+        tipBtn.onclick = () => openStrategyGuideModal(arch, document.getElementById('inst-name')?.value || null);
+    }
+    const isSingleEx = arch === 'derivatives_funding_lifecycle' || arch === 'auto_graph_triangular';
+    if (hintEl) {
+        hintEl.textContent = isSingleEx
+            ? t(
+                '当前为【单交易所内闭环策略】：可只勾选 1 个指定交易所账户（例如只勾选 Binance 账户跑 BTC 三角，实现 A所BTC跑A策略）。',
+                'Single-exchange strategy: you can check just 1 exchange account (e.g. only Binance for BTC Triangular -> Exchange A BTC runs Strategy A).'
+            )
+            : t(
+                '当前为【跨交易所策略】：请勾选至少 2 个不同交易所账户（策略仅在勾选的账户之间搬砖对冲，绝不触碰未勾选的交易所）。',
+                'Cross-exchange strategy: check at least 2 accounts across different exchanges (executes strictly within checked accounts).'
+            );
+    }
+}
+
+function openInstanceModal(instanceId) {
+    const existing = instanceId ? (latestState?.instances || []).find(i => i.instance_id === instanceId) : null;
+    const accounts = latestState?.accounts || [];
+
+    const titleEl = document.getElementById('modal-inst-title');
+    if (titleEl) {
+        titleEl.textContent = existing
+            ? t('编辑套利策略参数', 'Edit Strategy Instance Parameters')
+            : t('新建自定义套利策略', 'Create Custom Arbitrage Strategy');
     }
 
-    const allSyms = Array.from(new Set([...(latestState?.rules || []).map(r => r.symbol), ...inst.symbols]));
-    const sel = new Set(inst.symbols);
+    document.getElementById('inst-id').value = existing ? existing.instance_id : '';
+    document.getElementById('inst-name').value = existing
+        ? localizeName(existing.name)
+        : t('自定义单所/跨所套利策略', 'Custom Exchange-Scoped Strategy');
+    const archEl = document.getElementById('inst-archetype');
+    if (archEl) archEl.value = existing ? existing.archetype : 'derivatives_funding_lifecycle';
+    document.getElementById('inst-stage').value = existing ? existing.stage : 'shadow_paper';
+    document.getElementById('inst-notional').value = existing ? existing.order_notional_usd : '1000';
+    document.getElementById('inst-spread').value = existing ? existing.min_net_spread_bps : '4.0';
+    document.getElementById('inst-depth').value = existing ? existing.depth_tier : 'l2_top5';
+    document.getElementById('inst-enabled').value = existing ? String(existing.enabled) : 'true';
+    const capEl = document.getElementById('inst-capital');
+    if (capEl) capEl.value = existing ? existing.allocated_capital_usd : '15000';
+
+    updateInstSpreadHint();
+    onInstArchetypeChange();
+
+    const selectedAccs = new Set(
+        existing && existing.account_ids && existing.account_ids.length
+            ? existing.account_ids
+            : (accounts.length ? [accounts[0].account_id] : [])
+    );
+    const accBox = document.getElementById('inst-acc-checkboxes');
+    if (accBox) {
+        accBox.innerHTML = accounts.map(a => `
+            <label class="check-pill">
+                <input type="checkbox" name="inst-acc-cb" value="${a.account_id}" ${selectedAccs.has(a.account_id) ? 'checked' : ''} />
+                <span><strong>${a.exchange.toUpperCase()}</strong> · ${localizeName(a.label)} (<span class="mono">${a.account_id}</span>)</span>
+            </label>
+        `).join('');
+    }
+
+    const ruleSyms = (latestState?.rules || []).map(r => r.symbol);
+    const allSyms = Array.from(new Set([...ruleSyms, ...(existing ? existing.symbols : ['BTC/USDT'])]));
+    const selSyms = new Set(existing ? existing.symbols : ['BTC/USDT']);
     document.getElementById('inst-sym-checkboxes').innerHTML = allSyms.map(sym => `
         <label class="check-pill">
-            <input type="checkbox" name="inst-sym-cb" value="${sym}" ${sel.has(sym) ? 'checked' : ''} />
+            <input type="checkbox" name="inst-sym-cb" value="${sym}" ${selSyms.has(sym) ? 'checked' : ''} />
             <span class="mono">${sym}</span>
         </label>
     `).join('');
@@ -2521,23 +2593,99 @@ function openInstanceModal(instanceId) {
 }
 
 async function saveInstanceModal() {
-    const id = document.getElementById('inst-id').value;
-    const existing = (latestState?.instances || []).find(i => i.instance_id === id);
-    if (!existing) return;
+    const rawId = document.getElementById('inst-id').value.trim();
+    const existing = rawId ? (latestState?.instances || []).find(i => i.instance_id === rawId) : null;
     try {
+        const name = document.getElementById('inst-name').value.trim();
+        if (!name) {
+            throw new Error(t('请填写策略名称', 'Strategy name is required'));
+        }
+        const archetype = document.getElementById('inst-archetype')?.value || (existing?.archetype || 'spatial_taker_taker');
+        const accountIds = Array.from(document.querySelectorAll('input[name="inst-acc-cb"]:checked')).map(el => el.value);
         const syms = Array.from(document.querySelectorAll('input[name="inst-sym-cb"]:checked')).map(el => el.value);
-        const updated = Object.assign({}, existing, {
-            name: document.getElementById('inst-name').value.trim(),
-            stage: document.getElementById('inst-stage').value,
-            order_notional_usd: document.getElementById('inst-notional').value,
-            min_net_spread_bps: document.getElementById('inst-spread').value,
-            depth_tier: document.getElementById('inst-depth').value,
-            enabled: document.getElementById('inst-enabled').value === 'true',
-            symbols: syms.length ? syms : existing.symbols
-        });
-        await apiFetch('/api/admin/instances', { method: 'PUT', body: JSON.stringify(updated) });
+
+        if (!accountIds.length) {
+            throw new Error(t('请至少勾选 1 个绑定的交易所账户', 'Select at least 1 bound exchange account'));
+        }
+        if (!syms.length) {
+            throw new Error(t('请至少勾选 1 个监控的交易币对', 'Select at least 1 monitored trading pair'));
+        }
+
+        const isSingleEx = archetype === 'derivatives_funding_lifecycle' || archetype === 'auto_graph_triangular';
+        if (!isSingleEx) {
+            const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a.exchange]));
+            const distinctEx = new Set(accountIds.map(id => accMap.get(id)).filter(Boolean));
+            if (distinctEx.size < 2) {
+                throw new Error(
+                    t(
+                        '跨交易所策略需要至少勾选 2 个属于不同交易所的账户（单所策略请选择「期现套利」或「单所三角套利」）',
+                        'Cross-exchange strategies require accounts on at least 2 distinct exchanges (for single-exchange, choose Funding Carry or Triangular)'
+                    )
+                );
+            }
+        }
+
+        const notionalStr = String(document.getElementById('inst-notional').value || '1000');
+        const capitalStr = String(document.getElementById('inst-capital')?.value || '15000');
+        const instanceId = existing
+            ? existing.instance_id
+            : `inst-custom-${Date.now().toString(36)}`;
+
+        const payload = Object.assign(
+            {
+                instance_id: instanceId,
+                name,
+                archetype,
+                stage: 'shadow_paper',
+                enabled: true,
+                allocated_capital_usd: capitalStr,
+                symbols: syms,
+                account_ids: accountIds,
+                depth_tier: 'l2_top5',
+                min_net_spread_bps: '4.0',
+                order_notional_usd: notionalStr,
+                maker_timeout_ms: archetype === 'spatial_maker_taker' ? 2200 : 0,
+                twap_slice_usd: notionalStr,
+                max_breakeven_days: '2.0',
+                daily_fee_budget_usd: archetype === 'vip_volume_rebalance_assist' ? '50' : '0',
+                realized_pnl_usd: '0',
+                trades_count: 0,
+                shadow_signals_count: 0,
+                alpha_decay_50ms_survival_pct: '90.0'
+            },
+            existing || {},
+            {
+                instance_id: instanceId,
+                name,
+                archetype,
+                stage: document.getElementById('inst-stage').value,
+                allocated_capital_usd: capitalStr,
+                order_notional_usd: notionalStr,
+                min_net_spread_bps: String(document.getElementById('inst-spread').value || '4.0'),
+                depth_tier: document.getElementById('inst-depth').value,
+                enabled: document.getElementById('inst-enabled').value === 'true',
+                account_ids: accountIds,
+                symbols: syms
+            }
+        );
+
+        await apiFetch('/api/admin/instances', { method: 'PUT', body: JSON.stringify(payload) });
         closeModal('modal-instance');
-        showToast(`策略【${updated.name}】参数已保存生效！`);
+        showToast(
+            t(
+                `策略【${payload.name}】已保存（绑定账户: ${accountIds.join(', ')} · 币对: ${syms.join(', ')}）！`,
+                `Strategy "${payload.name}" saved (Accounts: ${accountIds.join(', ')} · Pairs: ${syms.join(', ')})!`
+            )
+        );
+        refreshAdminExtras();
+    } catch (e) { showToast(e.message, true); }
+}
+
+async function deleteInstance(instanceId) {
+    try {
+        await apiFetch(`/api/admin/instances/${encodeURIComponent(instanceId)}`, { method: 'DELETE' });
+        showToast(t(`已删除策略实例 ${instanceId}`, `Deleted strategy instance ${instanceId}`));
+        refreshAdminExtras();
     } catch (e) { showToast(e.message, true); }
 }
 

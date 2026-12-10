@@ -451,17 +451,18 @@
                         <div class="toolbar">
                             <div class="toolbar-left">
                                 <span style="font-weight:600;">当前已配置的策略列表</span>
-                                <span class="panel-meta">新策略建议先「模拟试跑」，确认赚钱后再切「正式运行」</span>
+                                <span class="panel-meta">支持「A交易所BTC跑A策略、B交易所BTC跑B策略」三维账户级隔离；新策略建议先「模拟试跑」</span>
                             </div>
                             <div class="topbar-controls">
                                 <button class="btn" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 策略详解说明</button>
-                                <button class="btn btn-admin" onclick="switchView('adm-wizard')">+ 从模板添加策略</button>
+                                <button class="btn" onclick="switchView('adm-wizard')">从模板添加</button>
+                                <button class="btn btn-primary btn-admin" data-perm="strategy_edit" onclick="openInstanceModal(null)">+ 新建自定义策略</button>
                             </div>
                         </div>
                         <div class="panel-body flush table-scroll">
                             <table>
                                 <thead>
-                                    <tr><th>策略名称</th><th>策略类型</th><th>当前运行阶段</th><th>监控套利币对</th><th>采用行情深度</th><th class="num">单笔下单额</th><th class="num">信号存活率</th><th class="num">累计净盈亏</th><th>操作</th></tr>
+                                    <tr><th>策略名称</th><th>策略类型</th><th>当前运行阶段</th><th>绑定交易所账户</th><th>监控套利币对</th><th>采用行情深度</th><th class="num">单笔下单额</th><th class="num">信号存活率</th><th class="num">累计净盈亏</th><th>操作</th></tr>
                                 </thead>
                                 <tbody id="adm-instances-tbody"></tbody>
                             </table>
@@ -1178,12 +1179,12 @@
         </div>
     </div>
 
-    <!-- ================= 弹窗 3：编辑套利策略参数 Modal ================= -->
+    <!-- ================= 弹窗 3：新建 / 编辑套利策略参数 Modal ================= -->
     <div id="modal-instance" class="modal-backdrop">
         <div class="modal-card">
             <div class="modal-header">
                 <div style="display:flex;align-items:center;gap:8px;">
-                    <span>编辑套利策略参数</span>
+                    <span id="modal-inst-title">编辑套利策略参数</span>
                     <button id="btn-inst-modal-tip" type="button" class="tip-pill-btn">ⓘ 查看该策略说明</button>
                 </div>
                 <button class="btn btn-xs" onclick="closeModal('modal-instance')">✕ 关闭</button>
@@ -1193,7 +1194,18 @@
                 <div class="form-grid-2">
                     <div class="field">
                         <label>策略名称</label>
-                        <input id="inst-name" type="text" />
+                        <input id="inst-name" type="text" placeholder="例如：Binance BTC 三角套利 / OKX BTC 期现吃息" />
+                    </div>
+                    <div class="field">
+                        <label>策略模型类型 (6 大量化套利模型)</label>
+                        <select id="inst-archetype" onchange="onInstArchetypeChange()">
+                            <option value="spatial_taker_taker">1. 跨所现货极速搬砖 (双边吃单 IOC)</option>
+                            <option value="spatial_maker_taker">2. 跨所主从挂单搬砖 (Maker-Taker 省手续费)</option>
+                            <option value="derivatives_funding_lifecycle">3. 期现套利吃资金费率 (单所现货+永续对冲)</option>
+                            <option value="auto_graph_triangular">4. 单所三币种循环套利 (单所内闭环换币)</option>
+                            <option value="vip_volume_rebalance_assist">5. 平衡跨所仓位与刷 VIP 等级</option>
+                            <option value="dislocation_wick_sniper">6. 主从盘异常插针与价格脱钩狙击</option>
+                        </select>
                     </div>
                     <div class="field">
                         <label>运行阶段</label>
@@ -1201,6 +1213,13 @@
                             <option value="shadow_paper">模拟试跑（只用真实行情算收益，不真发单）</option>
                             <option value="canary_live">小额实盘验证（单笔自动限制最高 $250）</option>
                             <option value="production_live">正式全额运行（按下方单笔金额自动下单）</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>启用状态</label>
+                        <select id="inst-enabled">
+                            <option value="true">运行中</option>
+                            <option value="false">已暂停</option>
                         </select>
                     </div>
                     <div class="field">
@@ -1222,12 +1241,14 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label>启用状态</label>
-                        <select id="inst-enabled">
-                            <option value="true">运行中</option>
-                            <option value="false">已暂停</option>
-                        </select>
+                        <label>分配策略资金上限 (USD)</label>
+                        <input id="inst-capital" type="number" step="500" value="15000" />
                     </div>
+                </div>
+                <div class="field">
+                    <label>该策略绑定的交易所账户（直接勾选 — 只在勾选的账户上执行，可实现 A所BTC跑A策略、B所BTC跑B策略）：</label>
+                    <div id="inst-acc-checkboxes" class="checkbox-group"></div>
+                    <span id="inst-acc-hint" class="field-hint">单所策略（期现吃息、单所三角）可只勾选 1 个交易所账户；跨所搬砖与插针狙击请勾选至少 2 个不同交易所账户。</span>
                 </div>
                 <div class="field">
                     <label>该策略监控的交易币对（直接勾选）：</label>
@@ -1235,7 +1256,7 @@
                 </div>
                 <div class="form-actions">
                     <button class="btn" onclick="closeModal('modal-instance')">取消</button>
-                    <button class="btn btn-admin" onclick="saveInstanceModal()">保存策略配置</button>
+                    <button class="btn btn-primary btn-admin" data-perm="strategy_edit" onclick="saveInstanceModal()">保存策略配置</button>
                 </div>
             </div>
         </div>
