@@ -2240,8 +2240,8 @@ function renderTreasuryView(tr) {
 
 function renderCatalogTable() {
     const kw = (document.getElementById('search-catalog')?.value || '').trim().toUpperCase();
-    const rows = catalogSpecsCache.filter(s => !kw || s.symbol.includes(kw));
-    setHtml('catalog-tbody', rows.slice(0, 40).map(s => {
+    const rows = catalogSpecsCache.filter(s => !kw || s.symbol.includes(kw) || s.exchange.toUpperCase().includes(kw));
+    setHtml('catalog-tbody', rows.slice(0, 64).map(s => {
         const healthy = s.deposit_enabled && s.withdraw_enabled;
         return `<tr>
             <td class="mono"><strong>${s.symbol}</strong></td>
