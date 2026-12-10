@@ -989,15 +989,15 @@
                                 </div>
                                 <div class="field">
                                     <label>连接超时毫秒 (connect_timeout_ms)</label>
-                                    <input id="db-timeout-ms" type="number" min="500" max="60000" value="5000" />
-                                    <span class="field-hint">跨地域 TLS 握手建议保持 5000 ms（交易节点纯内存 0 数据库依赖，不受影响）。</span>
+                                    <input id="db-timeout-ms" type="number" min="500" max="60000" value="15000" />
+                                    <span class="field-hint">跨洋 TLS + SCRAM 握手建议保持 15000 ms（交易节点纯内存 0 数据库依赖，不受影响）。</span>
                                 </div>
                             </div>
 
                             <div class="field" style="margin-top:10px;">
                                 <label>云数据库连接串 DSN (Connection URL — 密码保存后自动脱敏为 ****)</label>
-                                <input id="db-url" class="mono" type="text" placeholder="postgres://avnadmin:password@pg-xxx.aivencloud.com:25060/defaultdb?sslmode=require" />
-                                <span id="db-url-hint" class="field-hint">支持标准 PostgreSQL DSN（自动兼容 Supabase 6543 PgBouncer 事务池）与 MySQL / TiDB Cloud TLS 连接串；也可通过环境变量 ARB_DATABASE_URL 或 DATABASE_URL 注入。</span>
+                                <input id="db-url" class="mono" type="text" placeholder="postgres://avnadmin:password@pg-xxx.aivencloud.com:10470/defaultdb?sslmode=require" />
+                                <span id="db-url-hint" class="field-hint">支持标准 PostgreSQL DSN（Aiven 粘贴前请确认已将 CLICK_TO:REVEAL_PASSWORD 替换为真实密码，且左上角状态为绿色 Running）与 MySQL / TiDB Cloud TLS 连接串。</span>
                             </div>
 
                             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px;">
@@ -1011,7 +1011,7 @@
                                 </div>
                             </div>
 
-                            <div id="db-probe-result" style="display:none;margin-top:12px;padding:10px 14px;border-radius:8px;font-size:13px;"></div>
+                            <div id="db-probe-result" style="display:none;margin-top:12px;padding:10px 14px;border-radius:8px;font-size:13px;line-height:1.55;word-break:break-word;"></div>
                         </div>
                     </div>
 

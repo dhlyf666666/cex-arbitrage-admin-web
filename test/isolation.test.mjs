@@ -28,10 +28,10 @@ for (const stratKey of [
 assert.ok(js.includes('STRATEGY_DEPLOY_SPECS') && js.includes('STRATEGY_DEPLOY_SPECS_EN'), 'Missing bilingual production deployment specs');
 assert.ok(js.includes('guide-specs-panel'), 'Missing strategy deployment specs panel renderer');
 
-// 3. Must contain Cloud PostgreSQL (default) & MySQL Persistence configuration & 1-click connection test UI
+// 3. Must contain Cloud PostgreSQL (default) & MySQL Persistence configuration, 15s cross-ocean timeout & 1-click connection test UI
 assert.ok(html.includes('id="db-driver"') && html.includes('value="postgres"') && html.includes('value="mysql"'), 'Missing PostgreSQL/MySQL driver selector');
-assert.ok(html.includes('id="db-url"') && html.includes('id="db-fallback-sqlite"'), 'Missing database DSN input or SQLite fallback toggle');
-assert.ok(js.includes('/api/admin/database/test') && js.includes('/api/admin/database/config'), 'Missing database probe & hot-switch API calls');
+assert.ok(html.includes('id="db-url"') && html.includes('id="db-fallback-sqlite"') && html.includes('value="15000"'), 'Missing database DSN input, 15s timeout default, or SQLite fallback toggle');
+assert.ok(js.includes('/api/admin/database/test') && js.includes('/api/admin/database/config') && js.includes('formatDbErrorHtml('), 'Missing database probe, hot-switch API calls, or diagnostic formatter');
 
 // 4. Must contain 3D (Exchange Account x Symbol x Strategy) binding controls in Strategy Instance modal
 assert.ok(html.includes('id="inst-archetype"') && html.includes('id="inst-acc-checkboxes"'), 'Missing 3D Exchange Account x Strategy binding controls');

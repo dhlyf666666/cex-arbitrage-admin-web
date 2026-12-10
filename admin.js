@@ -3441,7 +3441,10 @@ function renderDatabaseStatus(st, dbCfg, skipFormFill = false) {
         const maxEl = document.getElementById('db-max-conns');
         if (maxEl) maxEl.value = dbCfg.max_connections ?? 10;
         const toEl = document.getElementById('db-timeout-ms');
-        if (toEl) toEl.value = dbCfg.connect_timeout_ms ?? 5000;
+        if (toEl) {
+            const rawTo = dbCfg.connect_timeout_ms ?? 15000;
+            toEl.value = (!dbCfg.url && rawTo === 5000) ? 15000 : rawTo;
+        }
         const urlEl = document.getElementById('db-url');
         if (urlEl) urlEl.value = dbCfg.url || '';
         const fbEl = document.getElementById('db-fallback-sqlite');
@@ -3450,13 +3453,37 @@ function renderDatabaseStatus(st, dbCfg, skipFormFill = false) {
     }
 }
 
+function escapeDbHtml(raw) {
+    return String(raw || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+function formatDbErrorHtml(rawMsg) {
+    const parts = String(rawMsg || '').split(' | ');
+    const cause = escapeDbHtml(parts[0] || '');
+    if (parts.length > 1) {
+        const hint = escapeDbHtml(parts.slice(1).join(' | '));
+        return `<span class="mono">${cause}</span><div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(239,68,68,0.35);color:var(--text-primary);font-size:12.5px;">${hint}</div>`;
+    }
+    return `<span class="mono">${cause}</span>`;
+}
+
 function collectDatabaseFormPayload() {
+    const cleanedUrl = (document.getElementById('db-url')?.value || '')
+        .replace(/[\r\n\t]+/g, '')
+        .trim();
+    const urlInput = document.getElementById('db-url');
+    if (urlInput && urlInput.value !== cleanedUrl) {
+        urlInput.value = cleanedUrl;
+    }
     return {
         driver: document.getElementById('db-driver')?.value || 'postgres',
-        url: (document.getElementById('db-url')?.value || '').trim(),
+        url: cleanedUrl,
         max_connections: Math.max(1, Number(document.getElementById('db-max-conns')?.value || 10)),
         min_connections: 1,
-        connect_timeout_ms: Math.max(500, Number(document.getElementById('db-timeout-ms')?.value || 5000)),
+        connect_timeout_ms: Math.max(500, Number(document.getElementById('db-timeout-ms')?.value || 15000)),
         fallback_to_sqlite: Boolean(document.getElementById('db-fallback-sqlite')?.checked)
     };
 }
@@ -3486,7 +3513,7 @@ async function refreshDatabaseStatus() {
 
 async function testDatabaseConnection() {
     const payload = collectDatabaseFormPayload();
-    showDbProbeBanner(true, t('正在执行 TLS 握手与 9 表连通性探测...', 'Probing TLS connection & 9-table schema readiness...'));
+    showDbProbeBanner(true, t('正在执行 TLS 握手与 9 表连通性探测（跨洋节点首次握手约需 2~5 秒）...', 'Probing TLS connection & 9-table schema readiness (2-5s across regions)...'));
     try {
         const res = await apiFetch('/api/admin/database/test', {
             method: 'POST',
@@ -3495,17 +3522,18 @@ async function testDatabaseConnection() {
         const p = res.probe || {};
         showDbProbeBanner(
             true,
-            `<strong>✓ ${t('连接探测成功', 'Connection Probe Passed')}</strong> · <span class="mono">${p.driver?.toUpperCase() || ''}</span> · RTT <strong>${p.rtt_ms ?? 0} ms</strong> · <span class="mono">${p.server_version || ''}</span> (${p.masked_url || ''})`
+            `<strong>✓ ${t('连接探测成功', 'Connection Probe Passed')}</strong> · <span class="mono">${escapeDbHtml(p.driver?.toUpperCase() || '')}</span> · RTT <strong>${p.rtt_ms ?? 0} ms</strong> · <span class="mono">${escapeDbHtml(p.server_version || '')}</span> (${escapeDbHtml(p.masked_url || '')})`
         );
         showToast(t(`数据库连接测试成功 (${p.rtt_ms ?? 0} ms)`, `Database probe succeeded (${p.rtt_ms ?? 0} ms)`));
     } catch (e) {
-        showDbProbeBanner(false, `<strong>✕ ${t('数据库连接失败', 'Connection Probe Failed')}:</strong> ${e.message}`);
-        showToast(e.message, true);
+        showDbProbeBanner(false, `<strong>✕ ${t('数据库连接失败', 'Connection Probe Failed')}:</strong> ${formatDbErrorHtml(e.message)}`);
+        showToast(e.message.split(' | ')[0], true);
     }
 }
 
 async function saveDatabaseConfig() {
     const payload = collectDatabaseFormPayload();
+    showDbProbeBanner(true, t('正在连接云数据库并并发同步全量治理与金库数据...', 'Connecting to cloud database & syncing governance tables in parallel...'));
     try {
         const res = await apiFetch('/api/admin/database/config', {
             method: 'PUT',
@@ -3514,13 +3542,13 @@ async function saveDatabaseConfig() {
         renderDatabaseStatus(res.status, res.config?.database, false);
         showDbProbeBanner(
             true,
-            `<strong>✓ ${t('已热切换并同步全量配置', 'Database Hot-Switched & Synchronized')}</strong> · <span class="mono">${res.status?.endpoint_masked || ''}</span> (${res.status?.server_version || ''})`
+            `<strong>✓ ${t('已热切换并同步全量配置', 'Database Hot-Switched & Synchronized')}</strong> · <span class="mono">${escapeDbHtml(res.status?.endpoint_masked || '')}</span> (${escapeDbHtml(res.status?.server_version || '')})`
         );
         showToast(t('数据库配置已保存并完成免重启热切换！', 'Database config saved & hot-switched without downtime!'));
         refreshAdminExtras();
     } catch (e) {
-        showDbProbeBanner(false, `<strong>✕ ${t('热切换失败（原数据库连接保持不变）', 'Hot-Switch Aborted (Active DB Preserved)')}:</strong> ${e.message}`);
-        showToast(e.message, true);
+        showDbProbeBanner(false, `<strong>✕ ${t('热切换失败（原数据库连接保持不变）', 'Hot-Switch Aborted (Active DB Preserved)')}:</strong> ${formatDbErrorHtml(e.message)}`);
+        showToast(e.message.split(' | ')[0], true);
     }
 }
 
