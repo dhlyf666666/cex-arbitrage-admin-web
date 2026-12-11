@@ -446,7 +446,8 @@ const ARCH_LABELS = {
     dislocation_wick_sniper: '主从盘插针脱钩狙击套利',
     quant_xs_momentum: '量化多空截面强弱对冲',
     quant_obi_reversal: '量化微观盘口失衡反转',
-    quant_vol_breakout: '量化波动率突破共振 CTA'
+    quant_vol_breakout: '量化波动率突破共振 CTA',
+    quant_ml_gbdt: '量化机器学习自进化 GBDT'
 };
 
 const ARCH_LABELS_EN = {
@@ -462,7 +463,8 @@ const ARCH_LABELS_EN = {
     dislocation_wick_sniper: 'Anchor-Target Dislocation & Wick Sniper',
     quant_xs_momentum: 'Quant Cross-Sectional L/S Momentum',
     quant_obi_reversal: 'Quant Micro OBI & Z-Score Reversal',
-    quant_vol_breakout: 'Quant Volatility Breakout CTA'
+    quant_vol_breakout: 'Quant Volatility Breakout CTA',
+    quant_ml_gbdt: 'Quant Self-Evolving GBDT ML'
 };
 
 function archLabel(k) {
@@ -637,6 +639,13 @@ const STRATEGY_GUIDES = {
         example: `横盘蓄势后价格放量突破过去 15 分钟最高点、5 分钟涨幅超过 2 倍滚动波动率、买盘前 5 档持续垫厚且资金费率未过热，系统顺势做多捕捉主升浪。`,
         prepAndParams: `• <strong>资金准备</strong>：永续合约账户放 <strong>纯 USDT</strong>。<br/>• <strong>建议参数</strong>：最低预期净利 <strong>8.0 ~ 15.0 bps</strong>，深度选 <strong>20 档</strong>。`,
         pitfalls: `• 震荡市胜率约 42%~50%，依靠高盈亏比（赚大波段、小止损）获利，建议与多空截面或资金费率套利组合运行平滑曲线。`
+    },
+    quant_ml_gbdt: {
+        title: '量化机器学习自进化直方图 GBDT（零人工闭环训练 + 样本外门禁）',
+        oneLiner: '服务端纯 Rust 自动流式读取本地 Snappy Parquet 样本库，基于 17 维盘口微观与跨所特征训练多空双森林 GBDT，仅在 15m 隔离带样本外盲测扣费净收益为正时自动热更新上线。',
+        example: `系统积累达标样本后自动按时间轴切分前 70% 训练、中间 15 分钟隔离防穿越、后 30% 盲测；只有盲测扣完双边手续费与点差仍净赚 ≥ +0.50 bps 且胜率 ≥ 50.5% 时才自动上线推理。`,
+        prepAndParams: `• <strong>全自动闭环</strong>：无需下载或部署 Python，峰值训练内存 &lt; 15 MB，每 6 小时自动滚动重训适应最新行情。`,
+        pitfalls: `• 样本尚未攒够或市场处于无序噪音期时，样本外门禁会自动拦截新模型上线，杜绝过拟合模型盲目交易。`
     }
 };
 
@@ -803,6 +812,13 @@ Using <strong>Dual-Anchor Consensus</strong>, the sniper verifies global fair va
         example: `Targets 25~120+ bps trend bursts where VIP0 round-trip Perp fees (~8-10 bps) represent a small fraction of gross move.`,
         prepAndParams: `• Pure <strong>USDT Perp margin</strong>; Min Net Edge <strong>8.0 ~ 15.0 bps</strong>; Depth <strong>L2 Top-20</strong>.`,
         pitfalls: `• Trend-following thrives on high reward-to-risk ratios; pair with funding carry for smooth equity curves.`
+    },
+    quant_ml_gbdt: {
+        title: 'Quant Self-Evolving Histogram GBDT (Zero-Touch In-Process Auto-ML)',
+        oneLiner: 'Pure-Rust background trainer fits dual Long/Short Histogram GBDT forests on 17 dimensionless microstructure features and hot-swaps models only after passing Purged Walk-Forward OOS net-profit gates.',
+        example: `Enforces chronological 70% Train -> 15m Embargo -> 30% Blind OOS validation; automatically rejects models that fail post-fee profitability on unseen future ticks.`,
+        prepAndParams: `• Zero Python dependencies (&lt;15 MB peak RAM); pure <strong>USDT Perp margin</strong>; automatic 6-hour rolling retrain.`,
+        pitfalls: `• Stays silent during initial sample accumulation or noisy regimes where OOS net edge is below +0.50 bps.`
     }
 };
 
@@ -897,6 +913,13 @@ const STRATEGY_DEPLOY_SPECS = {
         latency: '• <strong>推荐延迟</strong>：<strong>≤ 30~60 ms</strong>。',
         minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $800 纯 USDT</strong>。',
         defaultCfg: '• <strong>推荐参数</strong>：15m 通道突破 + 2x 波动率扩张 ｜ 最低扣费净利 <strong>8.0 bps</strong>。'
+    },
+    quant_ml_gbdt: {
+        badge: '纯 Rust 自进化 ML · 样本外正收益门禁',
+        prereq: '• <strong>零人工干预</strong>：后台自动采样、训练、样本外盲测并热加载，无需手工下载训练。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 30~60 ms</strong>（微秒级扁平树内存推理）。',
+        minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $800 纯 USDT</strong>。',
+        defaultCfg: '• <strong>默认门禁</strong>：最低 1,200 条对齐样本首训 ｜ 15m 隔离带 ｜ 样本外扣费净利 <strong>≥ +0.50 bps</strong> 自动热替换。'
     }
 };
 
@@ -991,6 +1014,13 @@ const STRATEGY_DEPLOY_SPECS_EN = {
         latency: '• <strong>Target RTT</strong>: <strong>≤ 30~60 ms</strong>.',
         minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDT</strong>.',
         defaultCfg: '• <strong>Defaults</strong>: 15m Channel Breakout + 2x Vol Thrust ｜ Min Net Edge <strong>8.0 bps</strong>.'
+    },
+    quant_ml_gbdt: {
+        badge: 'Self-Evolving GBDT · Purged OOS Gate',
+        prereq: '• Zero manual training: streams local Snappy Parquet chunks in pure Rust (&lt;15 MB RAM).',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 30~60 ms</strong>.',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDT</strong>.',
+        defaultCfg: '• <strong>Defaults</strong>: Auto-trains at ≥1,200 rows &amp; every 6h ｜ 15m Embargo ｜ OOS Net Edge <strong>≥ +0.50 bps</strong>.'
     }
 };
 
@@ -3037,7 +3067,7 @@ function diagnoseInstanceAgainstRules(inst, rules, accMap) {
             } else {
                 activeSymbols.push(rawSym);
             }
-        } else if (arch === 'quant_xs_momentum' || arch === 'quant_obi_reversal' || arch === 'quant_vol_breakout') {
+        } else if (arch === 'quant_xs_momentum' || arch === 'quant_obi_reversal' || arch === 'quant_vol_breakout' || arch === 'quant_ml_gbdt') {
             if (perpEx.size === 0) {
                 blockedSymbols.push({ sym: rawSym, reasonZh: '币对已关永续合约', reasonEn: 'Perp Off' });
             } else {
@@ -3126,7 +3156,8 @@ const ADMIN_ALGO_META = {
     dislocation: { zh: '主从盘插针狙击', en: 'Dislocation Sniper', tag: 'tag-warning' },
     quant_xs: { zh: '量化-多空截面强弱对冲', en: 'Quant Cross-Sectional L/S', tag: 'tag-positive' },
     quant_obi: { zh: '量化-微观盘口失衡反转', en: 'Quant Micro OBI Reversal', tag: 'tag-cyan' },
-    quant_breakout: { zh: '量化-波动率突破共振 CTA', en: 'Quant Volatility Breakout', tag: 'tag-warning' }
+    quant_breakout: { zh: '量化-波动率突破共振 CTA', en: 'Quant Volatility Breakout', tag: 'tag-warning' },
+    quant_ml: { zh: '量化-机器学习自进化 GBDT', en: 'Quant Self-Evolving GBDT', tag: 'tag-positive' }
 };
 
 function renderAdminAlgorithmLeaderboard(algoStats) {
@@ -3149,8 +3180,8 @@ function renderAdminAlgorithmLeaderboard(algoStats) {
     const activeCnt = rows.filter(r => Number(r.opportunities_count || 0) > 0).length;
     const totalHits = rows.reduce((s, r) => s + Number(r.opportunities_count || 0), 0);
     setText('adm-algo-leaderboard-meta', t(
-        `已纳入 12 大算法（9 套套利 + 3 套规则量化）对比 · ${activeCnt} 类算法累计捕获 ${totalHits} 次机会`,
-        `12 Algorithms (9 Arbitrage + 3 Quant) Monitored · ${activeCnt} active algorithms captured ${totalHits} signals`
+        `已纳入 13 大算法（9 套套利 + 3 套规则量化 + 1 套自进化 GBDT）对比 · ${activeCnt} 类算法累计捕获 ${totalHits} 次机会`,
+        `13 Algorithms (9 Arbitrage + 3 Rule Quant + 1 Auto-GBDT) · ${activeCnt} active captured ${totalHits} signals`
     ));
 
     setHtml(tb, rows.map((r, idx) => {
@@ -3234,6 +3265,37 @@ function renderAdminQuantFeatureStore(fsSnap) {
         `Every ${fs.sample_interval_secs || 15}s · Flushes after ${Math.round((fs.label_horizon_secs || 900) / 60)}m label alignment`
     ));
 
+    const ml = fs.ml_auto_train || {};
+    const mlGen = Number(ml.active_generation || 0);
+    const minReq = Number(ml.min_train_rows_required || 1200);
+    if (ml.training_in_progress) {
+        setText('adm-ml-stage-tag', t('训练中...', 'Training...'));
+        setClass('adm-ml-stage-tag', 'tag tag-cyan');
+    } else if (mlGen > 0) {
+        setText('adm-ml-stage-tag', t('已热加载上线', 'Live Active'));
+        setClass('adm-ml-stage-tag', 'tag tag-positive');
+    } else if (ml.stage === 'rejected_oos') {
+        setText('adm-ml-stage-tag', t('门禁已拦截', 'OOS Held'));
+        setClass('adm-ml-stage-tag', 'tag tag-warning');
+    } else {
+        setText('adm-ml-stage-tag', `${Math.min(100, Math.round((rowsTotal * 100) / Math.max(1, minReq)))}%`);
+        setClass('adm-ml-stage-tag', 'tag tag-cyan');
+    }
+    setText('adm-ml-gen', mlGen > 0 ? `v${mlGen}` : `${rowsTotal.toLocaleString()} / ${minReq.toLocaleString()}`);
+    setText('adm-ml-oos-sub', mlGen > 0
+        ? t(
+            `样本外胜率 ${fmtNum(ml.last_oos_win_rate_pct, 1)}% · 笔均 ${Number(ml.last_oos_avg_net_bps || 0) >= 0 ? '+' : ''}${fmtNum(ml.last_oos_avg_net_bps, 2)} bps`,
+            `OOS Win ${fmtNum(ml.last_oos_win_rate_pct, 1)}% · Avg ${fmtNum(ml.last_oos_avg_net_bps, 2)} bps`
+        )
+        : t(`满 ${minReq.toLocaleString()} 条自动首训 · 每 6h 滚动重训`, `Auto-trains at ${minReq.toLocaleString()} rows · 6h cadence`));
+    const topFeats = Array.isArray(ml.top_features) && ml.top_features.length
+        ? ` · Top: ${ml.top_features.slice(0, 3).map(f => `${f.feature_name}(${fmtNum(f.importance_pct, 0)}%)`).join(', ')}`
+        : '';
+    setText('adm-ml-gate-strip', `${ml.gate_summary || ''}${topFeats}`);
+    setText('adm-quant-fs-badge', mlGen > 0
+        ? t(`GBDT v${mlGen} 运行中`, `GBDT v${mlGen} Active`)
+        : t('自动采集中', 'Auto-Collecting'));
+
     const paperRows = Array.isArray(fs.quant_paper_stats) ? fs.quant_paper_stats : [];
     setHtml('adm-quant-paper-tbody', paperRows.length ? paperRows.map(p => {
         const closed = Number(p.closed_trades || 0);
@@ -3262,6 +3324,22 @@ function renderAdminQuantFeatureStore(fsSnap) {
             return `<button type="button" class="btn btn-xs btn-tinted" onclick="downloadQuantParquetFile('${safeFile}')">⬇ ${t('下载', 'Download')} ${safeFile} (${Number(f.rows_count || 0).toLocaleString()} ${t('行', 'rows')} · ${kb} KB)</button>`;
         }).join(' ');
         setHtml('adm-quant-files-strip', `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span class="muted">${t('离线 LightGBM 训练数据包：', 'Offline LightGBM Datasets:')}</span>${btns}</div>`);
+    }
+}
+
+async function triggerQuantAutoTrain() {
+    try {
+        const res = await apiJson('POST', '/api/admin/quant/auto-train', {});
+        if (res?.feature_store && latestState) {
+            latestState.quant_feature_store = res.feature_store;
+            renderAdminQuantFeatureStore(res.feature_store);
+        }
+        const msg = res?.ml_auto_train?.gate_summary
+            || res?.message
+            || t('已触发 GBDT 训练与样本外门禁校验', 'Triggered GBDT training & OOS gate validation');
+        toast(msg);
+    } catch (e) {
+        toast(String(e?.message || e), true);
     }
 }
 

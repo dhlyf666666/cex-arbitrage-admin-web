@@ -28,7 +28,8 @@ for (const stratKey of [
     'dislocation_wick_sniper',
     'quant_xs_momentum',
     'quant_obi_reversal',
-    'quant_vol_breakout'
+    'quant_vol_breakout',
+    'quant_ml_gbdt'
 ]) {
     assert.ok(js.includes(stratKey), `Missing strategy guide definition for ${stratKey}`);
 }

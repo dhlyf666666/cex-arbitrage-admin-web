@@ -488,7 +488,7 @@
                             </div>
                             <div class="topbar-controls">
                                 <button type="button" class="btn" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 策略原理</button>
-                                <button type="button" class="btn btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">开启 12 算法影子观测</button>
+                                <button type="button" class="btn btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">开启 13 算法影子观测</button>
                                 <button type="button" class="btn btn-primary btn-admin" data-perm="strategy_edit" onclick="openInstanceModal(null)">+ 新建策略</button>
                             </div>
                         </div>
@@ -505,7 +505,7 @@
                     <div class="panel" id="adm-algo-leaderboard-panel">
                         <div class="toolbar">
                             <div class="toolbar-left">
-                                <span class="panel-title">12 算法机会捕获对比榜</span>
+                                <span class="panel-title">13 算法机会捕获对比榜</span>
                                 <span id="adm-algo-leaderboard-meta" class="panel-meta">按真实盘口扣费后净赚钱信号次数降序排名</span>
                             </div>
                         </div>
@@ -532,13 +532,18 @@
                         <summary class="apple-disclosure-summary">
                             <span class="apple-disclosure-title-wrap">
                                 <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
-                                <span>规则量化到期验真 &amp; 列式 Parquet 训练样本库</span>
-                                <span id="adm-quant-fs-meta" class="panel-meta">内存对齐 15m 扣费净收益后落盘 Snappy Parquet</span>
+                                <span>服务端 GBDT 自动训练、样本外门禁 &amp; 量化到期验真</span>
+                                <span id="adm-quant-fs-meta" class="panel-meta">纯 Rust 后台自动流式训练 · 样本外扣费正收益自动热更新上线</span>
                             </span>
-                            <span id="adm-quant-fs-badge" class="tag tag-positive">列式采集中</span>
+                            <span id="adm-quant-fs-badge" class="tag tag-positive">自动采集中</span>
                         </summary>
                         <div class="panel-body" style="display:flex;flex-direction:column;gap:14px;">
                             <div class="kpi-strip" style="margin-bottom:0;">
+                                <div class="kpi-card">
+                                    <div class="kpi-top"><span class="kpi-label">GBDT 自进化模型</span><span id="adm-ml-stage-tag" class="tag tag-cyan">攒样本中</span></div>
+                                    <div id="adm-ml-gen" class="kpi-value">v0</div>
+                                    <div id="adm-ml-oos-sub" class="kpi-sub">达标后自动训练并校验样本外收益</div>
+                                </div>
                                 <div class="kpi-card">
                                     <div class="kpi-top"><span class="kpi-label">已落盘训练样本</span><span class="tag tag-positive">Parquet</span></div>
                                     <div id="adm-qfs-rows" class="kpi-value">0</div>
@@ -554,6 +559,10 @@
                                     <div id="adm-qfs-pending" class="kpi-value">0</div>
                                     <div id="adm-qfs-cadence" class="kpi-sub">每 15s 采样 · 满 15m 对齐刷盘</div>
                                 </div>
+                            </div>
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                                <div id="adm-ml-gate-strip" class="muted">自动训练门禁：前 70% 训练 → 15m 隔离带 → 后 30% 样本外扣费净利 &gt; +0.50 bps 方可热加载上线</div>
+                                <button id="btn-trigger-ml-train" type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="triggerQuantAutoTrain()">立即训练校验</button>
                             </div>
                             <div class="table-scroll">
                                 <table>
@@ -1274,6 +1283,7 @@
                             <option value="quant_xs_momentum">11. [量化] 多空截面强弱对冲 (多强势币+空弱势币)</option>
                             <option value="quant_obi_reversal">12. [量化] 微观盘口失衡与超调反转 (OBI+ZScore)</option>
                             <option value="quant_vol_breakout">13. [量化] 波动率通道突破与跨所共振 CTA</option>
+                            <option value="quant_ml_gbdt">14. [量化] 机器学习自进化 GBDT (自动训练+样本外门禁)</option>
                         </select>
                     </div>
                     <div class="field">
@@ -1372,6 +1382,7 @@
                     <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="quant_xs_momentum" onclick="renderModalStrategyGuide('quant_xs_momentum')">11. 量化截面多空</button>
                     <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="quant_obi_reversal" onclick="renderModalStrategyGuide('quant_obi_reversal')">12. 量化盘口反转</button>
                     <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="quant_vol_breakout" onclick="renderModalStrategyGuide('quant_vol_breakout')">13. 量化突破CTA</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="quant_ml_gbdt" onclick="renderModalStrategyGuide('quant_ml_gbdt')">14. 机器学习GBDT</button>
                 </div>
                 <div id="modal-strategy-guide-content" style="display:flex;flex-direction:column;gap:14px;"></div>
                 <div class="form-actions">
