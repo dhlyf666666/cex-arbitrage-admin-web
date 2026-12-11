@@ -115,4 +115,8 @@ assert.equal(pkg.scripts?.build, 'node scripts/build-static.mjs', 'Missing npm r
 assert.equal(vercelCfg.outputDirectory, 'dist', 'vercel.json outputDirectory must point to dist');
 assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'build-static.mjs')), 'Missing scripts/build-static.mjs');
 
+// 9. Security audit regressions: block ?api= URL hijack, enforce escapeHtml & ephemeral ws-ticket
+assert.ok(!js.includes("_searchParams.get('api')"), 'Must NOT auto-overwrite adminApiOrigin from ?api= query parameter');
+assert.ok(js.includes('function escapeHtml(') && js.includes('/api/auth/ws-ticket'), 'Missing escapeHtml helper or one-time ws-ticket handshake');
+
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');

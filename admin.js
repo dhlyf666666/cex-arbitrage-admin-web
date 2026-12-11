@@ -25,12 +25,22 @@ function normalizeApiOriginInput(raw) {
     return val;
 }
 
-if (_searchParams.get('api')) {
-    localStorage.setItem('arb_v4_admin_api_origin', normalizeApiOriginInput(_searchParams.get('api')));
+/**
+ * 转义动态业务文本中的 HTML 特殊字符，防止存储型或反射型 DOM XSS。
+ * @param {unknown} raw 原始值
+ * @returns {string}
+ */
+function escapeHtml(raw) {
+    return String(raw ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 /**
- * 解析当前生效的管理后端网关地址：当 Vercel / Node 环境变量更新并重新部署时自动覆盖历史本地缓存。
+ * 解析当前生效的管理后端网关地址：禁止 URL 查询参数静默覆盖后端地址，防止会话 Token 外泄。
  * @returns {string}
  */
 function computeDefaultAdminApiOrigin() {
@@ -38,9 +48,7 @@ function computeDefaultAdminApiOrigin() {
     const prevEnvBase = localStorage.getItem('arb_v4_admin_env_api_origin') || '';
     if (envBase && envBase !== prevEnvBase) {
         localStorage.setItem('arb_v4_admin_env_api_origin', envBase);
-        if (!_searchParams.get('api')) {
-            localStorage.removeItem('arb_v4_admin_api_origin');
-        }
+        localStorage.removeItem('arb_v4_admin_api_origin');
     }
     const saved = normalizeApiOriginInput(localStorage.getItem('arb_v4_admin_api_origin'));
     if (saved) return saved;
@@ -117,22 +125,30 @@ function updateApiOriginBadge() {
 function configureApiGatewayPrompt() {
     const input = window.prompt(
         t(
-            '配置独立后端 arb-admin-api 服务地址（输入 reset 恢复默认 :8080）：',
-            'Configure standalone backend arb-admin-api URL (enter "reset" for default :8080):'
+            '配置独立后端 arb-admin-api 服务地址（输入 reset 恢复默认 :8080；切换网关将自动退出当前会话）：',
+            'Configure standalone backend arb-admin-api URL (enter "reset" for default :8080; switching host clears current session):'
         ),
         adminApiOrigin
     );
     if (!input) return;
     const trimmed = input.trim();
+    const prevOrigin = adminApiOrigin;
     if (trimmed.toLowerCase() === 'reset') {
         localStorage.removeItem('arb_v4_admin_api_origin');
     } else {
-        localStorage.setItem('arb_v4_admin_api_origin', trimmed.replace(/\/+$/, ''));
+        localStorage.setItem('arb_v4_admin_api_origin', normalizeApiOriginInput(trimmed));
     }
     adminApiOrigin = computeDefaultAdminApiOrigin();
     updateApiOriginBadge();
     if (activeWs) {
         try { activeWs.close(); } catch (_) {}
+    }
+    if (adminApiOrigin !== prevOrigin) {
+        sessionToken = '';
+        currentUser = null;
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        showLoginGate();
+        return;
     }
     if (sessionToken) {
         bootstrapAuthenticatedSession();
@@ -1223,6 +1239,8 @@ function renderUsersAndSessions(users, sessions) {
     const canManage = Boolean(currentPermissions.can_manage_accounts_and_users);
 
     setHtml('users-tbody', usersDirectoryCache.map(u => {
+        const safeUser = escapeHtml(u.username);
+        const safeDisplay = escapeHtml(u.display_name);
         const scopeBadge = u.role === 'viewer'
             ? `<span class="tag tag-warning">${t('仅独立观测台 (:3001)', 'Desk-Web (:3001) Only')}</span>`
             : `<span class="tag tag-positive">${t('管理后台 (:3000) + 观测台 (:3001)', 'Admin (:3000) + Desk (:3001)')}</span>`;
@@ -1230,36 +1248,40 @@ function renderUsersAndSessions(users, sessions) {
         const isSelf = currentUser && currentUser.username === u.username;
         const ops = canManage ? `
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button class="btn btn-xs" onclick="openUserModal('${u.username}')">${t('编辑', 'Edit')}</button>
-                <button class="btn btn-xs" onclick="openResetPasswordModal('${u.username}')">${t('重置密码', 'Reset Pwd')}</button>
-                ${!isSelf ? `<button class="btn btn-xs ${u.enabled ? 'btn-danger' : 'btn-admin'}" onclick="toggleUserEnabledQuick('${u.username}', ${!u.enabled})">${u.enabled ? t('禁用', 'Disable') : t('启用', 'Enable')}</button>` : ''}
-                ${!isSelf ? `<button class="btn btn-xs btn-danger" onclick="deleteUserAccount('${u.username}')">${t('删除', 'Delete')}</button>` : ''}
+                <button class="btn btn-xs" onclick="openUserModal('${safeUser}')">${t('编辑', 'Edit')}</button>
+                <button class="btn btn-xs" onclick="openResetPasswordModal('${safeUser}')">${t('重置密码', 'Reset Pwd')}</button>
+                ${!isSelf ? `<button class="btn btn-xs ${u.enabled ? 'btn-danger' : 'btn-admin'}" onclick="toggleUserEnabledQuick('${safeUser}', ${!u.enabled})">${u.enabled ? t('禁用', 'Disable') : t('启用', 'Enable')}</button>` : ''}
+                ${!isSelf ? `<button class="btn btn-xs btn-danger" onclick="deleteUserAccount('${safeUser}')">${t('删除', 'Delete')}</button>` : ''}
             </div>
         ` : `<span class="muted">${t('需超级管理员权限', 'SuperAdmin Only')}</span>`;
 
         return `<tr>
-            <td class="mono"><strong>${u.username}</strong> ${isSelf ? `<span class="tag tag-cyan">${t('当前登录', 'You')}</span>` : ''}</td>
-            <td>${u.display_name}</td>
-            <td><span class="tag tag-cyan">${roleDisplayLabel(u.role)}</span></td>
+            <td class="mono"><strong>${safeUser}</strong> ${isSelf ? `<span class="tag tag-cyan">${t('当前登录', 'You')}</span>` : ''}</td>
+            <td>${safeDisplay}</td>
+            <td><span class="tag tag-cyan">${escapeHtml(roleDisplayLabel(u.role))}</span></td>
             <td>${scopeBadge}</td>
-            <td class="mono muted">${lastLoginTxt}</td>
+            <td class="mono muted">${escapeHtml(lastLoginTxt)}</td>
             <td><span class="tag ${u.enabled ? 'tag-positive' : 'tag-negative'}">${u.enabled ? t('正常启用', 'Active') : t('已停用封禁', 'Disabled')}</span></td>
             <td>${ops}</td>
         </tr>`;
     }).join(''));
 
     setHtml('sessions-tbody', (sessions || []).map(s => {
+        const safeSid = escapeHtml(s.session_id);
+        const safeUser = escapeHtml(s.username);
+        const safeDisplay = escapeHtml(s.display_name);
+        const safePortal = escapeHtml(String(s.portal || 'admin').toUpperCase());
         const isCurrent = currentUser && currentUser.session_id === s.session_id;
         const kickBtn = canManage
             ? (isCurrent
                 ? `<span class="muted">${t('当前本机会话', 'Current Session')}</span>`
-                : `<button class="btn btn-xs btn-danger" onclick="forceRevokeSession('${s.session_id}')">${t('强制踢下线', 'Force Sign-Out')}</button>`)
+                : `<button class="btn btn-xs btn-danger" onclick="forceRevokeSession('${safeSid}')">${t('强制踢下线', 'Force Sign-Out')}</button>`)
             : `<span class="muted">--</span>`;
         return `<tr>
-            <td class="mono cyan-text">${s.session_id}</td>
-            <td class="mono"><strong>${s.username}</strong> (${s.display_name})</td>
-            <td><span class="tag">${roleDisplayLabel(s.role)}</span></td>
-            <td><span class="tag tag-cyan">${String(s.portal || 'admin').toUpperCase()}</span></td>
+            <td class="mono cyan-text">${safeSid}</td>
+            <td class="mono"><strong>${safeUser}</strong> (${safeDisplay})</td>
+            <td><span class="tag">${escapeHtml(roleDisplayLabel(s.role))}</span></td>
+            <td><span class="tag tag-cyan">${safePortal}</span></td>
             <td class="mono muted">${fmtTime(s.created_at_ms)}</td>
             <td class="mono muted">${fmtTime(s.expires_at_ms)}</td>
             <td>${kickBtn}</td>
@@ -2531,30 +2553,31 @@ function renderAccountsTable(accounts) {
 
     setHtml('accounts-tbody', filtered.map(a => {
         const reg = resolveAccountRegionView(a);
+        const safeId = escapeHtml(a.account_id);
         return `<tr>
-        <td class="mono"><strong>${a.account_id}</strong></td>
-        <td><strong>${localizeName(a.label)}</strong> <span class="tag tag-cyan">${a.exchange.toUpperCase()}</span></td>
-        <td><span class="tag ${a.environment === 'mainnet' ? 'tag-warning' : 'tag-positive'}">${envNames[a.environment] || a.environment}</span></td>
+        <td class="mono"><strong>${safeId}</strong></td>
+        <td><strong>${escapeHtml(localizeName(a.label))}</strong> <span class="tag tag-cyan">${escapeHtml(String(a.exchange || '').toUpperCase())}</span></td>
+        <td><span class="tag ${a.environment === 'mainnet' ? 'tag-warning' : 'tag-positive'}">${escapeHtml(envNames[a.environment] || a.environment)}</span></td>
         <td>${renderAccountCredentialCell(a)}</td>
         <td>${a.margin_mode === 'unified_trading_account' ? `<span class="tag tag-cyan">${t('统一账户 UTA', 'Unified UTA')}</span>` : `<span class="tag">${t('普通分仓', 'Classic Split')}</span>`}</td>
-        <td>${a.vip_tier} · ${a.platform_token_fee_discount ? `<span class="pos">${t('平台币抵扣', 'Token Fee Discount')}</span>` : `<span class="warn-text">${t('扣币自动多买补齐', 'Auto Base Gross-Up')}</span>`}</td>
+        <td>${escapeHtml(a.vip_tier)} · ${a.platform_token_fee_discount ? `<span class="pos">${t('平台币抵扣', 'Token Fee Discount')}</span>` : `<span class="warn-text">${t('扣币自动多买补齐', 'Auto Base Gross-Up')}</span>`}</td>
         <td class="num">${a.spot_maker_bps} / ${a.spot_taker_bps} bps</td>
         <td class="num">${a.perp_taker_bps} bps</td>
         <td>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <strong>${reg.regionLabel}</strong>
-                <span class="mono muted" style="font-size:0.75rem;">${reg.regionCode}</span>
+                <strong>${escapeHtml(reg.regionLabel)}</strong>
+                <span class="mono muted" style="font-size:0.75rem;">${escapeHtml(reg.regionCode)}</span>
             </div>
             <div style="margin-top:3px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                <span class="tag tag-cyan">${reg.utcOffset} · ${reg.timezone}</span>
-                <span class="muted" style="font-size:0.75rem;">${reg.detectText}</span>
+                <span class="tag tag-cyan">${escapeHtml(reg.utcOffset)} · ${escapeHtml(reg.timezone)}</span>
+                <span class="muted" style="font-size:0.75rem;">${escapeHtml(reg.detectText)}</span>
             </div>
         </td>
-        <td class="mono muted">${a.last_health_status}</td>
+        <td class="mono muted">${escapeHtml(a.last_health_status)}</td>
         <td>
             <div style="display:flex;gap:6px;">
-                <button class="btn btn-xs" onclick="openAccountModal('${a.account_id}')">${t('编辑', 'Edit')}</button>
-                <button class="btn btn-xs" onclick="diagnoseAccount('${a.account_id}')">${t('测速校准', 'NTP Probe')}</button>
+                <button class="btn btn-xs" onclick="openAccountModal('${safeId}')">${t('编辑', 'Edit')}</button>
+                <button class="btn btn-xs" onclick="diagnoseAccount('${safeId}')">${t('测速校准', 'NTP Probe')}</button>
             </div>
         </td>
     </tr>`;
@@ -3414,22 +3437,22 @@ async function refreshAdminExtras(targetView) {
         tasks.push(
             apiFetch('/api/admin/config/versions').then(verRes => {
                 setHtml('versions-tbody', (verRes.versions || []).map(v => `<tr>
-                    <td class="mono cyan-text"><strong>v${v.version}</strong></td>
+                    <td class="mono cyan-text"><strong>v${Number(v.version) || 0}</strong></td>
                     <td class="mono muted">${fmtTime(v.timestamp_ms)}</td>
-                    <td class="mono">${v.actor}</td>
-                    <td>${v.note}</td>
-                    <td><button type="button" class="btn btn-xs btn-tinted" data-perm="super_admin" onclick="rollbackConfig(${v.version})">${t('恢复此版本', 'Rollback')}</button></td>
+                    <td class="mono">${escapeHtml(v.actor)}</td>
+                    <td>${escapeHtml(v.note)}</td>
+                    <td><button type="button" class="btn btn-xs btn-tinted" data-perm="super_admin" onclick="rollbackConfig(${Number(v.version) || 0})">${t('恢复此版本', 'Rollback')}</button></td>
                 </tr>`).join(''));
                 applyRbacUiLocks();
             }).catch(e => console.warn('Versions refresh:', e.message)),
             apiFetch('/api/admin/audit-logs').then(audRes => {
                 setHtml('audit-tbody', (audRes.entries || []).slice(0, 30).map(e => `<tr>
                     <td class="mono muted">${fmtTime(e.timestamp_ms)}</td>
-                    <td class="mono"><strong>${e.actor}</strong></td>
-                    <td class="mono cyan-text">v${e.config_version}</td>
-                    <td><span class="tag">${e.category}</span></td>
-                    <td class="mono">${e.action}</td>
-                    <td>${e.summary}</td>
+                    <td class="mono"><strong>${escapeHtml(e.actor)}</strong></td>
+                    <td class="mono cyan-text">v${Number(e.config_version) || 0}</td>
+                    <td><span class="tag">${escapeHtml(e.category)}</span></td>
+                    <td class="mono">${escapeHtml(e.action)}</td>
+                    <td>${escapeHtml(e.summary)}</td>
                 </tr>`).join(''));
             }).catch(e => console.warn('Audit refresh:', e.message))
         );
@@ -3464,12 +3487,7 @@ let autoDowngradedEnvForClear = false;
  * @returns {string}
  */
 function escapeAccountText(raw) {
-    return String(raw || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+    return escapeHtml(raw);
 }
 
 function pickNextUnconfiguredPair() {
@@ -4876,19 +4894,22 @@ function renderAdminClusterView(cl) {
     }
 
     setHtml('adm-sandboxes-tbody', (cl.sandboxes || []).map(sb => {
+        const safeSid = escapeHtml(sb.strategy_id);
+        const safeLabel = escapeHtml(sb.label);
+        const safeErr = escapeHtml(sb.last_error || '--');
         const isQuarantined = sb.status !== 'healthy';
         const actions = isQuarantined
-            ? `<button class="btn btn-xs btn-admin" onclick="resetSandbox('${sb.strategy_id}')">${t('解除隔离恢复运行', 'Reset & Restore')}</button>`
-            : `<button class="btn btn-xs btn-danger" onclick="triggerSandboxFaultDrill('${sb.strategy_id}')">${t('注入 Panic 测试隔离', 'Inject Panic Drill')}</button>`;
+            ? `<button class="btn btn-xs btn-admin" onclick="resetSandbox('${safeSid}')">${t('解除隔离恢复运行', 'Reset & Restore')}</button>`
+            : `<button class="btn btn-xs btn-danger" onclick="triggerSandboxFaultDrill('${safeSid}')">${t('注入 Panic 测试隔离', 'Inject Panic Drill')}</button>`;
         return `<tr>
-            <td class="mono cyan-text"><strong>${sb.strategy_id}</strong></td>
-            <td><strong>${sb.label}</strong></td>
+            <td class="mono cyan-text"><strong>${safeSid}</strong></td>
+            <td><strong>${safeLabel}</strong></td>
             <td>${sandboxStatusBadge(sb.status)}</td>
             <td class="num">${fmtNum(sb.evaluations_total, 0)}</td>
             <td class="num ${sb.panics_caught_total > 0 ? 'neg' : 'muted'}"><strong>${sb.panics_caught_total}</strong></td>
             <td class="num">${sb.sla_breaches_total}</td>
             <td class="num mono">${sb.last_eval_us} / ${sb.max_eval_us} / ${sb.sla_budget_us} µs</td>
-            <td class="mono ${sb.last_error ? 'neg' : 'muted'}" style="max-width:240px;overflow:hidden;text-overflow:ellipsis;">${sb.last_error || '--'}</td>
+            <td class="mono ${sb.last_error ? 'neg' : 'muted'}" style="max-width:240px;overflow:hidden;text-overflow:ellipsis;">${safeErr}</td>
             <td>${actions}</td>
         </tr>`;
     }).join(''));
@@ -5112,23 +5133,24 @@ function renderAdminFleetView(fl) {
     }
 
     setHtml('adm-fleet-nodes-tbody', (fl.nodes || []).map(n => {
+        const safeNid = escapeHtml(n.node_id);
         const pnl = Number(n.realized_pnl_usd || 0);
         let opsHtml = '';
         if (n.status === 'online') {
             opsHtml =
-                `<button class="btn btn-xs" onclick="toggleWorkerDrain('${n.node_id}', true)">${t('优雅排空维护', 'Graceful Drain')}</button> ` +
-                `<button class="btn btn-xs btn-danger" onclick="triggerNodeFailoverDrill('${n.node_id}')">${t('模拟宕机漂移', 'Crash Drill')}</button>`;
+                `<button class="btn btn-xs" onclick="toggleWorkerDrain('${safeNid}', true)">${t('优雅排空维护', 'Graceful Drain')}</button> ` +
+                `<button class="btn btn-xs btn-danger" onclick="triggerNodeFailoverDrill('${safeNid}')">${t('模拟宕机漂移', 'Crash Drill')}</button>`;
         } else {
             opsHtml =
-                `<button class="btn btn-xs btn-admin" onclick="toggleWorkerDrain('${n.node_id}', false)">${t('恢复上线接单', 'Resume Online')}</button>`;
+                `<button class="btn btn-xs btn-admin" onclick="toggleWorkerDrain('${safeNid}', false)">${t('恢复上线接单', 'Resume Online')}</button>`;
         }
 
         return `<tr>
             <td>
-                <strong class="mono cyan-text">${n.node_id}</strong>
-                <div class="muted" style="font-size:11px;">${n.region} (${n.zone}) · v${n.binary_version}</div>
+                <strong class="mono cyan-text">${safeNid}</strong>
+                <div class="muted" style="font-size:11px;">${escapeHtml(n.region)} (${escapeHtml(n.zone)}) · v${escapeHtml(n.binary_version)}</div>
             </td>
-            <td class="mono muted">${n.listen_addr}</td>
+            <td class="mono muted">${escapeHtml(n.listen_addr)}</td>
             <td>${workerStatusBadge(n.status)}</td>
             <td class="num mono">epoch #${n.lease_epoch}</td>
             <td>${formatVenueRttBadges(n.venue_latencies)}</td>
@@ -5266,13 +5288,27 @@ async function saveFleetFailoverPolicy() {
 }
 
 
-function connectWebSocket() {
+/**
+ * 先通过 Bearer 鉴权头换取 30 秒单次核销的临时票据再建立 WebSocket 连接，避免在 URL 查询串暴露长效会话令牌。
+ * @returns {Promise<void>}
+ */
+async function connectWebSocket() {
     if (wsReconnectTimer) {
         clearTimeout(wsReconnectTimer);
         wsReconnectTimer = null;
     }
     if (!sessionToken) return;
-    const wsUrl = `${adminApiOrigin.replace(/^http/i, 'ws')}/ws?token=${encodeURIComponent(sessionToken)}`;
+    let queryAuth = `token=${encodeURIComponent(sessionToken)}`;
+    try {
+        const tktRes = await apiFetch('/api/auth/ws-ticket', { method: 'POST' });
+        if (tktRes && tktRes.ticket) {
+            queryAuth = `ticket=${encodeURIComponent(tktRes.ticket)}`;
+        }
+    } catch (_) {
+        // 滚动升级期间若旧后端尚未提供 ws-ticket 接口则平滑回退
+    }
+    if (!sessionToken) return;
+    const wsUrl = `${adminApiOrigin.replace(/^http/i, 'ws')}/ws?${queryAuth}`;
     let ws;
     try {
         ws = new WebSocket(wsUrl);
