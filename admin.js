@@ -3347,7 +3347,7 @@ async function fetchAdminConfigNonBlocking(force = false) {
         .then(cfgRes => {
             _adminConfigFetchedAtMs = Date.now();
             const alertsPane = document.getElementById('view-adm-alerts');
-            const editingAlerts = alertsPane && alertsPane.contains(document.activeElement);
+            const editingAlerts = _alertsFormDirty || (alertsPane && alertsPane.contains(document.activeElement));
             if (cfgRes.config?.alerts && !editingAlerts) {
                 const al = cfgRes.config.alerts;
                 document.getElementById('al-feishu').value = al.feishu_webhook_url || '';
@@ -3357,6 +3357,7 @@ async function fetchAdminConfigNonBlocking(force = false) {
                 document.getElementById('al-on-rb').checked = al.notify_on_rollback;
                 document.getElementById('al-on-cb').checked = al.notify_on_circuit_breaker;
                 document.getElementById('al-on-sk').checked = al.notify_on_skew;
+                bindAlertsDirtyWatcherOnce();
             }
             if (cfgRes.database_status) {
                 renderDatabaseStatus(cfgRes.database_status);
@@ -4714,19 +4715,43 @@ async function saveOperationalRisk() {
     } catch (e) { showToast(e.message, true); }
 }
 
+let _alertsFormDirty = false;
+let _alertsDirtyBound = false;
+
+/**
+ * 监听通知设置表单输入变更，防止用户切换窗口复制 Token/Chat ID 时被后台定时刷新清空未保存内容。
+ */
+function bindAlertsDirtyWatcherOnce() {
+    if (_alertsDirtyBound) return;
+    const pane = document.getElementById('view-adm-alerts');
+    if (!pane) return;
+    _alertsDirtyBound = true;
+    pane.addEventListener('input', () => { _alertsFormDirty = true; });
+    pane.addEventListener('change', () => { _alertsFormDirty = true; });
+}
+
+/**
+ * 从通知设置面板收集当前告警机器人配置载荷。
+ * @returns {object} 告警配置对象
+ */
+function collectAlertsFormPayload() {
+    return {
+        enabled: true,
+        feishu_webhook_url: document.getElementById('al-feishu').value.trim(),
+        slack_webhook_url: document.getElementById('al-slack').value.trim(),
+        telegram_bot_token: document.getElementById('al-tg-tok').value.trim(),
+        telegram_chat_id: document.getElementById('al-tg-chat').value.trim(),
+        notify_on_rollback: document.getElementById('al-on-rb').checked,
+        notify_on_circuit_breaker: document.getElementById('al-on-cb').checked,
+        notify_on_skew: document.getElementById('al-on-sk').checked
+    };
+}
+
 async function saveAlertsConfig() {
     try {
-        const payload = {
-            enabled: true,
-            feishu_webhook_url: document.getElementById('al-feishu').value.trim(),
-            slack_webhook_url: document.getElementById('al-slack').value.trim(),
-            telegram_bot_token: document.getElementById('al-tg-tok').value.trim(),
-            telegram_chat_id: document.getElementById('al-tg-chat').value.trim(),
-            notify_on_rollback: document.getElementById('al-on-rb').checked,
-            notify_on_circuit_breaker: document.getElementById('al-on-cb').checked,
-            notify_on_skew: document.getElementById('al-on-sk').checked
-        };
+        const payload = collectAlertsFormPayload();
         await apiFetch('/api/admin/config/alerts', { method: 'PUT', body: JSON.stringify(payload) });
+        _alertsFormDirty = false;
         _adminConfigFetchedAtMs = Date.now();
         showToast('消息通知机器人设置已保存');
     } catch (e) { showToast(e.message, true); }
@@ -4734,8 +4759,14 @@ async function saveAlertsConfig() {
 
 async function sendTestWebhook() {
     try {
-        const r = await apiFetch('/api/admin/alerts/test', { method: 'POST' });
-        showToast(r.message);
+        const payload = collectAlertsFormPayload();
+        const r = await apiFetch('/api/admin/alerts/test', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+        _alertsFormDirty = false;
+        _adminConfigFetchedAtMs = Date.now();
+        showToast(r.message || '测试通知已成功送达');
     } catch (e) { showToast(e.message, true); }
 }
 
