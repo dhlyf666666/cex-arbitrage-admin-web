@@ -605,11 +605,16 @@ body {
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 6px;
 }
 
 .breadcrumb {
-    display: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-caption-1);
+    font-weight: 500;
+    color: var(--label-2);
 }
 
 .admin-page-title-row {
@@ -636,71 +641,142 @@ body {
     line-height: 1.45;
 }
 
-/* ---------- 页内二级 Apple Segmented Control 胶囊切换栏 (segmented-controls.md) ---------- */
-.hub-seg-wrap {
+/* ---------- 手风琴式两级侧边栏导航 (sidebars.md: 最多两级、按需折叠展开) ---------- */
+.nav-accordion {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: var(--space-2);
 }
 
-.hub-seg-bar {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 3px;
-    background-color: var(--segment-track);
-    border-radius: var(--radius-sm);
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
+.nav-group {
+    display: flex;
+    flex-direction: column;
 }
 
-.hub-seg-bar::-webkit-scrollbar {
-    display: none;
-}
-
-.hub-seg-btn {
-    position: relative;
-    flex: 1 1 0;
+.nav-group-btn {
     appearance: none;
-    border: none;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 var(--space-3);
     background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
     color: var(--label);
     font-family: var(--font);
     font-size: var(--text-subhead);
-    font-weight: 500;
-    min-height: 40px;
-    min-width: 88px;
-    padding: 0 var(--space-4);
-    border-radius: 8px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
     cursor: pointer;
-    white-space: nowrap;
-    text-align: center;
-    transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
-}
-
-.hub-seg-btn::before {
-    content: "";
-    position: absolute;
-    inset: -4px -2px;
+    text-align: left;
+    transition: background-color var(--dur-fast) ease;
 }
 
 @media (min-width: 900px) {
-    .hub-seg-btn {
-        min-height: 32px;
+    .nav-group-btn {
+        min-height: 36px;
         font-size: var(--text-footnote);
     }
 }
 
-.hub-seg-btn:hover {
+.nav-group-btn:hover {
+    background-color: var(--fill-2);
+}
+
+.nav-group-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.nav-group-label svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: var(--label-2);
+}
+
+.nav-group.open .nav-group-label svg,
+.nav-group.has-active .nav-group-label svg {
+    color: var(--accent-text);
+}
+
+.nav-group.has-active .nav-group-btn {
+    color: var(--accent-text);
+}
+
+.nav-group-chevron {
+    display: inline-block;
+    font-size: 11px;
+    color: var(--label-2);
+    transition: transform 0.18s var(--ease-sheet);
+}
+
+.nav-group.open .nav-group-chevron {
+    transform: rotate(90deg);
+}
+
+.nav-sublist {
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    margin: 3px 0 8px 20px;
+    padding-left: 10px;
+    border-left: 1.5px solid var(--separator);
+}
+
+.nav-group.open .nav-sublist {
+    display: flex;
+}
+
+.nav-sub-btn {
+    appearance: none;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    color: var(--label);
+    font-family: var(--font);
+    font-size: var(--text-subhead);
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    cursor: pointer;
+    text-align: left;
+    transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+@media (min-width: 900px) {
+    .nav-sub-btn {
+        min-height: 33px;
+        font-size: var(--text-footnote);
+    }
+}
+
+.nav-sub-btn:hover {
+    background-color: var(--fill-2);
     color: var(--label);
 }
 
-.hub-seg-btn.active,
-.hub-seg-btn[aria-selected="true"] {
-    background-color: var(--segment-selected);
-    color: var(--label);
+.nav-sub-btn.active,
+.nav-sub-btn[aria-current="page"] {
+    background-color: var(--accent-soft);
+    color: var(--accent-text);
     font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 3px 8px rgba(0, 0, 0, 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nav-group-chevron {
+        transition: none;
+    }
 }
 
 /* ---------- 顶栏收敛下拉菜单 (toolbars.md › Best practices: More / Account menu) ---------- */
@@ -1156,6 +1232,12 @@ button.tag::before {
     gap: var(--space-4);
 }
 
+.kpi-strip-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+
 .kpi-card {
     background-color: var(--bg-cell);
     border: 0.5px solid var(--separator);
@@ -1367,13 +1449,13 @@ th {
     color: var(--label-2);
     font-size: var(--text-caption-1);
     font-weight: 600;
-    padding: var(--space-3) var(--space-4);
+    padding: 13px var(--space-5);
     border-bottom: 0.5px solid var(--separator);
     white-space: nowrap;
 }
 
 td {
-    padding: var(--space-3) var(--space-4);
+    padding: 13px var(--space-5);
     border-bottom: 0.5px solid var(--separator);
     font-size: var(--text-footnote);
     color: var(--label);
@@ -2137,7 +2219,8 @@ tbody tr:hover {
 
 /* ---------- 响应式容器断点适配 (layout.md › Adaptability) ---------- */
 @media (max-width: 1180px) {
-    .kpi-strip {
+    .kpi-strip,
+    .kpi-strip-4 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .grid-chart,
@@ -2149,6 +2232,7 @@ tbody tr:hover {
 
 @media (max-width: 720px) {
     .kpi-strip,
+    .kpi-strip-4,
     .grid-chart,
     .grid-2,
     .grid-3,

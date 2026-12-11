@@ -135,15 +135,28 @@ assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'build-static.mjs')), 'Missin
 assert.ok(!js.includes("_searchParams.get('api')"), 'Must NOT auto-overwrite adminApiOrigin from ?api= query parameter');
 assert.ok(js.includes('function escapeHtml(') && js.includes('/api/auth/ws-ticket'), 'Missing escapeHtml helper or one-time ws-ticket handshake');
 
-// 10. Apple HIG 5-Destination Simplified Architecture & Segmented Sub-Navigation
-for (const hubKey of ['strategies', 'exchanges', 'capital', 'risk', 'system']) {
-    assert.ok(html.includes(`data-hub="${hubKey}"`), `Missing top-level Apple HIG sidebar hub '${hubKey}'`);
+// 10. Apple HIG 2-Level Accordion Sidebar & Single-Purpose Split Pages (Zero Horizontal Sub-Tab Bars)
+for (const groupKey of ['sgrp-strategies', 'sgrp-exchanges', 'sgrp-capital', 'sgrp-risk', 'sgrp-system']) {
+    assert.ok(html.includes(`id="${groupKey}"`), `Missing 2-level accordion sidebar group '${groupKey}'`);
+}
+for (const splitViewId of [
+    'view-adm-instances',
+    'view-adm-leaderboard',
+    'view-adm-quant-ml',
+    'view-adm-wallets',
+    'view-adm-precision',
+    'view-adm-ceiling',
+    'view-adm-placement'
+]) {
+    assert.ok(html.includes(`id="${splitViewId}"`), `Missing dedicated single-purpose view '${splitViewId}'`);
 }
 assert.ok(
-    html.includes('id="adm-hub-subnav"')
-        && js.includes('function switchAdminHub(')
-        && js.includes('function renderAdminHubSubnav('),
-    'Missing in-page Apple Segmented Control sub-navigation'
+    !html.includes('id="adm-hub-subnav"')
+        && !html.includes('id="modal-seg-strategy-guide"')
+        && html.includes('id="modal-guide-select"')
+        && js.includes('function toggleSidebarGroup(')
+        && js.includes('ADMIN_MENU_GROUPS'),
+    'Must use 2-level accordion sidebar and select dropdown instead of horizontal sub-tab bars'
 );
 
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');

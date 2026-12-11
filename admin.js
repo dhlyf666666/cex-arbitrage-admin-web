@@ -155,245 +155,313 @@ function configureApiGatewayPrompt() {
     }
 }
 
-const ADMIN_HUBS = {
-    strategies: {
-        defaultView: 'adm-instances',
-        segments: [
-            { view: 'adm-instances', zh: '策略与榜单', en: 'Strategies & Alpha' },
-            { view: 'adm-rules', zh: '币对白名单', en: 'Pair Rules' },
-            { view: 'adm-backtest', zh: '历史回测', en: 'Backtest' },
-            { view: 'adm-wizard', zh: '模板与演练', en: 'Templates & Drill' }
-        ]
-    },
-    exchanges: {
-        defaultView: 'adm-accounts',
-        segments: [
-            { view: 'adm-accounts', zh: '交易所账户', en: 'Accounts' },
-            { view: 'adm-catalog', zh: '币对与充提', en: 'Pairs & Wallets' }
-        ]
-    },
-    capital: {
-        defaultView: 'adm-treasury',
-        segments: [
-            { view: 'adm-treasury', zh: '跨所划转', en: 'Transfers' },
-            { view: 'adm-hedge', zh: '现货对冲', en: 'Spot Hedge' }
-        ]
-    },
-    risk: {
-        defaultView: 'adm-risk',
-        segments: [
-            { view: 'adm-risk', zh: '风控限额', en: 'Risk Limits' },
-            { view: 'adm-alerts', zh: '消息通知', en: 'Alerts' }
-        ]
-    },
-    system: {
-        defaultView: 'adm-fleet',
-        segments: [
-            { view: 'adm-fleet', zh: '执行节点', en: 'Workers' },
-            { view: 'adm-subscriptions', zh: '行情连接', en: 'Market Feeds' },
-            { view: 'adm-cluster', zh: '分片并发', en: 'Shards & Lab' },
-            { view: 'adm-users', zh: '账号权限', en: 'Access & RBAC' },
-            { view: 'adm-system', zh: '备份与审计', en: 'Backups & Audit' }
-        ]
-    }
+/**
+ * 管理后台两级手风琴侧边栏分组映射表：用于根据目标视图自动展开所属一级菜单并折叠其余分组。
+ */
+const ADMIN_MENU_GROUPS = {
+    'sgrp-strategies': ['adm-instances', 'adm-leaderboard', 'adm-quant-ml', 'adm-rules', 'adm-backtest'],
+    'sgrp-exchanges': ['adm-accounts', 'adm-catalog', 'adm-wallets', 'adm-precision'],
+    'sgrp-capital': ['adm-treasury', 'adm-hedge'],
+    'sgrp-risk': ['adm-risk', 'adm-ceiling', 'adm-alerts'],
+    'sgrp-system': ['adm-fleet', 'adm-placement', 'adm-subscriptions', 'adm-cluster', 'adm-users', 'adm-system', 'adm-wizard']
 };
 
-const _lastAdminViewByHub = {};
-
 /**
- * 根据子视图 ID 反查其归属的顶级导航分区键名。
+ * 根据子视图标识反查其所属的一级侧边栏分组 DOM ID。
  * @param {string} viewId 子视图标识
- * @returns {string}
+ * @returns {string} 一级分组 DOM ID
  */
-function resolveAdminHubForView(viewId) {
-    for (const [hubKey, cfg] of Object.entries(ADMIN_HUBS)) {
-        if (cfg.segments.some(seg => seg.view === viewId)) {
-            return hubKey;
+function resolveAdminGroupForView(viewId) {
+    for (const [groupId, views] of Object.entries(ADMIN_MENU_GROUPS)) {
+        if (views.includes(viewId)) {
+            return groupId;
         }
     }
-    return 'strategies';
+    return 'sgrp-strategies';
 }
 
 const ADMIN_PAGE_META = {
     'adm-instances': {
-        path: '管理后台 / 策略与榜单',
-        title: '策略与对比榜',
-        desc: '管理套利与规则量化策略实例，同台对比 12 套算法真实扣费净收益。'
+        path: '策略与量化 / 策略列表',
+        title: '策略列表',
+        desc: '管理运行中的套利与量化策略实例，支持主从交易所三维绑定与试跑升级。'
+    },
+    'adm-leaderboard': {
+        path: '策略与量化 / 算法对比榜',
+        title: '算法对比榜',
+        desc: '按真实盘口扣除双边手续费后的净赚钱信号次数，同台对比全部 13 套套利与量化算法。'
+    },
+    'adm-quant-ml': {
+        path: '策略与量化 / AI 模型与验真',
+        title: 'AI 模型与到期验真',
+        desc: '查看纯 Rust 服务端 GBDT 自动训练门禁、列式 Parquet 特征样本库与 15 分钟真实扣费到期收益。'
     },
     'adm-rules': {
-        path: '管理后台 / 策略与榜单 / 币对白名单',
+        path: '策略与量化 / 币对白名单',
         title: '币对白名单',
-        desc: '控制允许参与交易与行情订阅的币对、绑定账户、行情深度及单笔限额。'
+        desc: '管控允许参与交易与行情订阅的币对、授权账户、行情深度与单笔金额上限。'
     },
     'adm-backtest': {
-        path: '管理后台 / 策略与榜单 / 历史回测',
-        title: '策略历史回测',
-        desc: '按服务器实测延迟与手续费率测算策略扣费后的真实净收益。'
-    },
-    'adm-wizard': {
-        path: '管理后台 / 策略与榜单 / 模板与演练',
-        title: '快捷模板与演练',
-        desc: '一键套用预设策略模板，或在模拟盘下演练跨所成交与异常回滚。'
+        path: '策略与量化 / 历史回测',
+        title: '历史回测',
+        desc: '输入服务器到交易所实测延迟与手续费率，测算策略扣费后的真实净收益。'
     },
     'adm-accounts': {
-        path: '管理后台 / 交易所与币池 / 交易所账户',
+        path: '交易所与币池 / 交易所账户',
         title: '交易所账户',
-        desc: '管理 5 大交易所账号、手续费率、AES-256 加密密钥与热连接延迟校准。'
+        desc: '配置 5 大交易所账号、VIP 费率、AES-256 加密密钥与热连接延迟校准。'
     },
     'adm-catalog': {
-        path: '管理后台 / 交易所与币池 / 币对与充提',
-        title: '币对同步与充提',
-        desc: '同步全市场现货与永续上架矩阵，按单币种独立管控充币与提币开关。'
+        path: '交易所与币池 / 币对同步矩阵',
+        title: '币对同步矩阵',
+        desc: '一键同步 5 大交易所现货与永续合约上架目录，快速检索可跨所套利币对。'
+    },
+    'adm-wallets': {
+        path: '交易所与币池 / 单币充提开关',
+        title: '单币充提开关',
+        desc: '按交易所与单一币种独立管控充币和提币状态，自动拦截停提假差价陷阱。'
+    },
+    'adm-precision': {
+        path: '交易所与币池 / 交易精度查询',
+        title: '交易精度查询',
+        desc: '检索各交易所现货与永续币对的最小价格步长、最小下单量与合约面值。'
     },
     'adm-treasury': {
-        path: '管理后台 / 资金与保值 / 跨所划转',
+        path: '资金与对冲 / 跨所资金划转',
         title: '跨所资金划转',
-        desc: '自动匹配低费率开放公链平衡跨所资金，在途资金计入受保护总净值。'
+        desc: '自动匹配低费率开放公链调拨跨所资金，提币在途资产全程纳入净值保护。'
     },
     'adm-hedge': {
-        path: '管理后台 / 资金与保值 / 现货对冲',
+        path: '资金与对冲 / 现货底仓对冲',
         title: '现货底仓对冲',
-        desc: '用等量 1 倍永续空单锁定现货底仓美元价值，规避单边行情波动。'
+        desc: '以等量 1 倍永续空单锁定跨所现货底仓美元价值，剥离单边币价波动。'
     },
     'adm-risk': {
-        path: '管理后台 / 风控与通知 / 风控限额',
-        title: '风控安全限额',
-        desc: '配置单笔限额、单日最大回撤停机线与异常假差价保护红线。'
+        path: '风控与通知 / 日常风控限额',
+        title: '日常风控限额',
+        desc: '配置单笔最大金额、合约总敞口、单日亏损自动停机线与发单冷却间隔。'
+    },
+    'adm-ceiling': {
+        path: '风控与通知 / 最高安全红线',
+        title: '最高安全红线',
+        desc: '由风控总监设定不可突破的资金红线、假差价拦截阈值与单交易所紧急隔离。'
     },
     'adm-alerts': {
-        path: '管理后台 / 风控与通知 / 消息通知',
+        path: '风控与通知 / 消息告警通知',
         title: '消息告警通知',
-        desc: '配置飞书、Telegram 与 Slack 机器人，异常回滚或熔断时即时推送。'
+        desc: '配置飞书、Telegram 与 Slack 机器人，发生回滚或风控停机时即时推送。'
     },
     'adm-fleet': {
-        path: '管理后台 / 系统与集群 / 执行节点',
-        title: '执行节点调度',
-        desc: '监控在线 arb-worker 节点心跳与交易所延迟，支持策略亲和分配与故障漂移。'
+        path: '系统与运维 / 执行节点状态',
+        title: '执行节点状态',
+        desc: '监控在线 arb-worker 节点心跳、租约代次、各交易所热连接 RTT 与资源负载。'
+    },
+    'adm-placement': {
+        path: '系统与运维 / 策略节点分配',
+        title: '策略节点分配',
+        desc: '将策略分配至延迟最低或指定执行节点，支持零停机热迁移与宕机自动接管。'
     },
     'adm-subscriptions': {
-        path: '管理后台 / 系统与集群 / 行情连接',
-        title: '行情连接与深度',
-        desc: '配置默认盘口深度档位与单连接频道上限，未启用币对自动退订省流。'
+        path: '系统与运维 / 行情订阅设置',
+        title: '行情订阅设置',
+        desc: '配置全局默认盘口深度与单连接订阅上限，未启用币对自动退订节省带宽。'
     },
     'adm-cluster': {
-        path: '管理后台 / 系统与集群 / 分片并发',
+        path: '系统与运维 / 分片与压测',
         title: '分片并发与压测',
-        desc: '调整单节点多核一致性哈希分片数，查看策略沙箱耗时与洪峰压测表现。'
+        desc: '在线调整多核一致性哈希分片数，实测高频行情洪峰吞吐与沙箱隔离耗时。'
     },
     'adm-users': {
-        path: '管理后台 / 系统与集群 / 账号权限',
+        path: '系统与运维 / 账号与权限',
         title: '账号与角色权限',
-        desc: '基于四级岗位角色隔离后台管理、风控红线与只读观测权限。'
+        desc: '管理后台与观测台登录账号，按四级岗位角色隔离操作与密钥访问权限。'
     },
     'adm-system': {
-        path: '管理后台 / 系统与集群 / 备份与审计',
+        path: '系统与运维 / 备份与审计',
         title: '配置备份与审计',
-        desc: '支持配置历史版本一键回滚与后台全量操作审计追溯。'
+        desc: '随时一键回滚历史配置快照，全量追溯每一次后台参数修改记录。'
+    },
+    'adm-wizard': {
+        path: '系统与运维 / 模拟演练台',
+        title: '模拟演练与模板',
+        desc: '在模拟盘环境演练跨所套利、插针狙击与单边异常回滚，或一键套用预设模板。'
     }
 };
 
 const ADMIN_PAGE_META_EN = {
     'adm-instances': {
-        path: 'Admin / Strategies & Alpha',
-        title: 'Strategies & Alpha',
-        desc: 'Manage arbitrage and quant instances alongside the 12-algorithm net-edge leaderboard.'
+        path: 'Strategies & Quant / Strategy List',
+        title: 'Strategy List',
+        desc: 'Manage active arbitrage and quant instances with primary-target venue binding.'
+    },
+    'adm-leaderboard': {
+        path: 'Strategies & Quant / Leaderboard',
+        title: 'Algorithm Leaderboard',
+        desc: 'Compare all 13 arbitrage and quant algorithms ranked by post-fee profitable signals.'
+    },
+    'adm-quant-ml': {
+        path: 'Strategies & Quant / AI Model & Markout',
+        title: 'AI Model & Markout',
+        desc: 'Monitor pure-Rust GBDT walk-forward OOS gates, Parquet feature files, and 15m post-fee markout.'
     },
     'adm-rules': {
-        path: 'Admin / Strategies & Alpha / Pair Rules',
-        title: 'Trading Pair Rules',
-        desc: 'Control enabled trading pairs, permitted accounts, orderbook depth, and per-order caps.'
+        path: 'Strategies & Quant / Pair Whitelist',
+        title: 'Pair Whitelist',
+        desc: 'Control permitted trading pairs, authorized accounts, book depth, and per-order caps.'
     },
     'adm-backtest': {
-        path: 'Admin / Strategies & Alpha / Backtest',
-        title: 'Latency Backtest',
-        desc: 'Simulate server-to-exchange RTT and fee schedules to verify post-decay profitability.'
-    },
-    'adm-wizard': {
-        path: 'Admin / Strategies & Alpha / Templates & Drill',
-        title: 'Templates & Drills',
-        desc: 'Deploy preset strategy templates or drill paper-mode fills and single-leg rollbacks.'
+        path: 'Strategies & Quant / Backtest',
+        title: 'Historical Backtest',
+        desc: 'Simulate exchange RTT latency and fee schedules to estimate post-decay net returns.'
     },
     'adm-accounts': {
-        path: 'Admin / Exchanges / Accounts',
+        path: 'Exchanges & Pairs / Exchange Accounts',
         title: 'Exchange Accounts',
-        desc: 'Manage exchange accounts, fee tiers, AES-256 API keys, and warm Keep-Alive RTT probes.'
+        desc: 'Configure exchange accounts, VIP fee tiers, AES-256 API keys, and warm RTT probes.'
     },
     'adm-catalog': {
-        path: 'Admin / Exchanges / Pairs & Wallets',
-        title: 'Pair Matrix & Wallets',
-        desc: 'Sync live Spot & Perp listings across 5 venues and manage per-coin deposit/withdrawal toggles.'
+        path: 'Exchanges & Pairs / Pair Sync Matrix',
+        title: 'Pair Sync Matrix',
+        desc: 'Sync Spot and Perpetual listings across 5 venues and discover cross-venue pairs.'
+    },
+    'adm-wallets': {
+        path: 'Exchanges & Pairs / Wallet Switches',
+        title: 'Coin Deposit & Withdraw',
+        desc: 'Toggle per-coin deposit and withdrawal status by venue to block frozen-wallet traps.'
+    },
+    'adm-precision': {
+        path: 'Exchanges & Pairs / Pair Precision',
+        title: 'Tick & Lot Precision',
+        desc: 'Inspect tick size, lot step, contract multiplier, and minimum notional across venues.'
     },
     'adm-treasury': {
-        path: 'Admin / Capital / Transfers',
+        path: 'Capital & Hedge / Cross-Venue Transfers',
         title: 'Cross-Venue Transfers',
-        desc: 'Rebalance funds across open low-fee chains with in-flight NAV drawdown protection.'
+        desc: 'Rebalance funds over low-fee chains with in-flight NAV drawdown protection.'
     },
     'adm-hedge': {
-        path: 'Admin / Capital / Spot Hedge',
-        title: 'Spot Beta Hedge',
-        desc: 'Lock in the USD value of spot working inventory using matching 1x Perpetual shorts.'
+        path: 'Capital & Hedge / Spot Beta Hedge',
+        title: 'Spot Inventory Hedge',
+        desc: 'Neutralize spot working inventory price swings using matching 1x Perpetual shorts.'
     },
     'adm-risk': {
-        path: 'Admin / Risk & Alerts / Risk Limits',
-        title: 'Risk Limits',
-        desc: 'Configure order caps, daily drawdown circuit breakers, and fake-spread ceilings.'
+        path: 'Risk & Alerts / Daily Risk Limits',
+        title: 'Operational Risk Limits',
+        desc: 'Set per-order limits, total exposure caps, daily drawdown stops, and route cooldowns.'
+    },
+    'adm-ceiling': {
+        path: 'Risk & Alerts / Master Ceilings',
+        title: 'Master Safety Ceilings',
+        desc: 'Enforce RiskOfficer hard ceilings, fake-spread filters, and emergency venue isolation.'
     },
     'adm-alerts': {
-        path: 'Admin / Risk & Alerts / Alerts',
+        path: 'Risk & Alerts / Webhook Alerts',
         title: 'Webhook Alerts',
-        desc: 'Push real-time Feishu, Telegram, and Slack alerts on unwinds or circuit-breaker trips.'
+        desc: 'Send instant Feishu, Telegram, and Slack notifications on rollbacks or circuit trips.'
     },
     'adm-fleet': {
-        path: 'Admin / System / Workers',
-        title: 'Execution Workers',
-        desc: 'Monitor arb-worker heartbeats, venue RTT probes, lease epochs, and live placement.'
+        path: 'System & Ops / Worker Nodes',
+        title: 'Execution Worker Nodes',
+        desc: 'Monitor arb-worker heartbeats, fencing lease epochs, warm venue RTT, and CPU/RAM load.'
+    },
+    'adm-placement': {
+        path: 'System & Ops / Strategy Placement',
+        title: 'Strategy Placement',
+        desc: 'Pin strategies to specific workers or auto-schedule by lowest venue RTT affinity.'
     },
     'adm-subscriptions': {
-        path: 'Admin / System / Market Feeds',
-        title: 'Market Feeds & Depth',
-        desc: 'Configure default orderbook depth and WS shard limits with automatic idle-topic pruning.'
+        path: 'System & Ops / Market Subscriptions',
+        title: 'Market Subscriptions',
+        desc: 'Configure default orderbook depth and shard topic limits with automatic idle pruning.'
     },
     'adm-cluster': {
-        path: 'Admin / System / Shards & Lab',
+        path: 'System & Ops / Shards & Benchmark',
         title: 'Shards & Stress Lab',
-        desc: 'Resize consistent-hash worker shards, inspect strategy sandboxes, and run burst benchmarks.'
+        desc: 'Resize consistent-hash worker shards online and run burst throughput benchmarks.'
     },
     'adm-users': {
-        path: 'Admin / System / Access & RBAC',
-        title: 'Access & RBAC',
-        desc: 'Manage SuperAdmin, RiskOfficer, QuantOperator, and read-only Viewer accounts.'
+        path: 'System & Ops / Accounts & RBAC',
+        title: 'Accounts & RBAC',
+        desc: 'Manage operator and auditor accounts across four physically enforced role tiers.'
     },
     'adm-system': {
-        path: 'Admin / System / Backups & Audit',
-        title: 'Backups & Audit',
-        desc: 'Roll back configuration snapshots in one click and review the operator audit trail.'
+        path: 'System & Ops / Backups & Audit',
+        title: 'Backups & Audit Trail',
+        desc: 'Restore historical configuration snapshots and inspect immutable operator logs.'
+    },
+    'adm-wizard': {
+        path: 'System & Ops / Paper Drill Lab',
+        title: 'Paper Drill & Templates',
+        desc: 'Inject paper-mode arbitrage and rollback drills or deploy preset strategy templates.'
     }
 };
 
 const I18N = {
     zh: {
-        hub_strategies: '策略与榜单',
-        hub_exchanges: '交易所与币池',
-        hub_capital: '资金与保值',
-        hub_risk: '风控与通知',
-        hub_system: '系统与集群',
+        grp_strategies: '策略与量化',
+        grp_exchanges: '交易所与币池',
+        grp_capital: '资金与对冲',
+        grp_risk: '风控与通知',
+        grp_system: '系统与运维',
+        nav_instances: '策略列表',
+        nav_leaderboard: '算法对比榜',
+        nav_quant_ml: 'AI 模型与验真',
+        nav_rules: '币对白名单',
+        nav_backtest: '历史回测',
+        nav_accounts: '交易所账户',
+        nav_catalog: '币对同步矩阵',
+        nav_wallets: '单币充提开关',
+        nav_precision: '交易精度查询',
+        nav_treasury: '跨所资金划转',
+        nav_hedge: '现货底仓对冲',
+        nav_risk: '日常风控限额',
+        nav_ceiling: '最高安全红线',
+        nav_alerts: '消息告警通知',
+        nav_fleet: '执行节点状态',
+        nav_placement: '策略节点分配',
+        nav_subscriptions: '行情订阅设置',
+        nav_cluster: '分片与压测',
+        nav_users: '账号与权限',
+        nav_system: '备份与审计',
+        nav_wizard: '模拟演练台',
         mhub_strategies: '策略',
-        mhub_exchanges: '交易所',
-        mhub_capital: '资金',
+        mhub_exchanges: '账户',
         mhub_risk: '风控',
-        mhub_system: '系统'
+        mhub_system: '节点',
+        mhub_menu: '全部菜单'
     },
     en: {
-        hub_strategies: 'Strategies',
-        hub_exchanges: 'Exchanges',
-        hub_capital: 'Capital',
-        hub_risk: 'Risk & Alerts',
-        hub_system: 'System',
+        grp_strategies: 'Strategies & Quant',
+        grp_exchanges: 'Exchanges & Pairs',
+        grp_capital: 'Capital & Hedge',
+        grp_risk: 'Risk & Alerts',
+        grp_system: 'System & Ops',
+        nav_instances: 'Strategy List',
+        nav_leaderboard: 'Leaderboard',
+        nav_quant_ml: 'AI Model & Markout',
+        nav_rules: 'Pair Whitelist',
+        nav_backtest: 'Backtest',
+        nav_accounts: 'Exchange Accounts',
+        nav_catalog: 'Pair Sync Matrix',
+        nav_wallets: 'Wallet Switches',
+        nav_precision: 'Pair Precision',
+        nav_treasury: 'Transfers',
+        nav_hedge: 'Spot Hedge',
+        nav_risk: 'Daily Risk Limits',
+        nav_ceiling: 'Master Ceilings',
+        nav_alerts: 'Webhook Alerts',
+        nav_fleet: 'Worker Nodes',
+        nav_placement: 'Strategy Placement',
+        nav_subscriptions: 'Subscriptions',
+        nav_cluster: 'Shards & Lab',
+        nav_users: 'Accounts & RBAC',
+        nav_system: 'Backups & Audit',
+        nav_wizard: 'Paper Drill Lab',
         mhub_strategies: 'Strategies',
-        mhub_exchanges: 'Exchanges',
-        mhub_capital: 'Capital',
+        mhub_exchanges: 'Accounts',
         mhub_risk: 'Risk',
-        mhub_system: 'System'
+        mhub_system: 'Workers',
+        mhub_menu: 'Menu'
     }
 };
 
@@ -1075,24 +1143,30 @@ function buildStrategyGuideHtml(archKey) {
     `;
 }
 
+/**
+ * 渲染策略原理弹窗内容并同步下拉选择器状态。
+ * @param {string} archKey 策略模型键名
+ */
 function renderModalStrategyGuide(archKey) {
     activeGuideArch = archKey;
-    document.querySelectorAll('#modal-seg-strategy-guide .inline-seg-btn').forEach(b => {
-        const isCurrent = b.getAttribute('data-arch') === archKey;
-        b.classList.toggle('active', isCurrent);
-        b.setAttribute('aria-pressed', String(isCurrent));
-    });
+    const sel = document.getElementById('modal-guide-select');
+    if (sel && sel.value !== archKey) {
+        sel.value = archKey;
+    }
     const el = document.getElementById('modal-strategy-guide-content');
     if (el) el.innerHTML = buildStrategyGuideHtml(archKey);
 }
 
+/**
+ * 更新策略原理弹窗标题栏文案。
+ */
 function updateGuideModalHeaderTitle() {
     const titleEl = document.getElementById('modal-guide-title');
     if (!titleEl) return;
     if (activeGuideCustomTitle) {
         titleEl.textContent = t(`策略详解：${activeGuideCustomTitle}`, `Strategy Guide: ${activeGuideCustomTitle}`);
     } else {
-        titleEl.textContent = t('策略详解：这 6 种策略到底是怎么赚钱的？', 'Strategy Guide: How Each of the 6 Arbitrage Strategies Works');
+        titleEl.textContent = t('策略原理与实盘部署门槛详解', 'Strategy Principles & Production Deployment Guide');
     }
 }
 
@@ -2394,68 +2468,65 @@ function closeTopbarMenus() {
 }
 
 /**
- * 渲染当前顶级导航分区下的页内 Apple Segmented Control 二级胶囊切换条。
- * @param {string} viewId 当前激活的子视图标识
+ * 切换侧边栏一级菜单分组的展开与折叠（手风琴模式：展开目标分组时自动收起其他分组，保持侧边栏清爽）。
+ * @param {string} groupId 一级菜单分组 DOM ID
  */
-function renderAdminHubSubnav(viewId) {
-    const bar = document.getElementById('adm-hub-subnav');
-    if (!bar) return;
-    const hubKey = resolveAdminHubForView(viewId);
-    const hubCfg = ADMIN_HUBS[hubKey] || ADMIN_HUBS.strategies;
-    if (!hubCfg || hubCfg.segments.length <= 1) {
-        bar.classList.add('hidden');
-        bar.innerHTML = '';
-        return;
-    }
-    bar.classList.remove('hidden');
-    setHtml(bar, hubCfg.segments.map(seg => {
-        const active = seg.view === viewId;
-        const label = escapeHtml(isEn() ? seg.en : seg.zh);
-        return `<button type="button" role="tab" class="hub-seg-btn${active ? ' active' : ''}" aria-selected="${active ? 'true' : 'false'}" onclick="switchView('${seg.view}')">${label}</button>`;
-    }).join(''));
+function toggleSidebarGroup(groupId) {
+    const target = document.getElementById(groupId);
+    if (!target) return;
+    const willOpen = !target.classList.contains('open');
+    document.querySelectorAll('#nav-admin-menu .nav-group').forEach(grp => {
+        const openNow = grp.id === groupId ? willOpen : false;
+        grp.classList.toggle('open', openNow);
+        const btn = grp.querySelector('.nav-group-btn');
+        if (btn) btn.setAttribute('aria-expanded', String(openNow));
+    });
 }
 
 /**
- * 切换管理后台的 5 大顶级导航分区（若已在当前分区则回到该分区主视图，否则恢复该分区上次停留子视图）。
- * @param {string} hubKey 顶级导航分区键名
+ * 更新当前单任务页面的面包屑路径、主标题与一句话职责说明。
+ * @param {string} viewId 当前激活的子视图标识
  */
-function switchAdminHub(hubKey) {
-    const hubCfg = ADMIN_HUBS[hubKey] || ADMIN_HUBS.strategies;
-    const activeHub = resolveAdminHubForView(currentView);
-    const nextView = (activeHub === hubKey)
-        ? hubCfg.defaultView
-        : (_lastAdminViewByHub[hubKey] || hubCfg.defaultView);
-    switchView(nextView);
-}
-
 function updateAdminHeader(viewId) {
     const meta = (isEn() ? ADMIN_PAGE_META_EN : ADMIN_PAGE_META)[viewId] || ADMIN_PAGE_META[viewId];
     if (!meta) return;
     setText('adm-breadcrumb-path', meta.path);
     setText('adm-page-title', meta.title);
     setText('adm-page-desc', meta.desc);
-    renderAdminHubSubnav(viewId);
 }
 
 const ADMIN_EXTRAS_VIEWS = new Set([
     'adm-wizard',
     'adm-catalog',
+    'adm-wallets',
+    'adm-precision',
     'adm-alerts',
     'adm-users',
     'adm-system'
 ]);
 
+/**
+ * 切换管理后台子页面视图，自动展开归属的一级菜单分组并按需渲染当前单任务视图。
+ * @param {string} viewId 目标子视图标识
+ */
 function switchView(viewId) {
     currentView = viewId;
-    const activeHub = resolveAdminHubForView(viewId);
-    _lastAdminViewByHub[activeHub] = viewId;
+    const activeGroup = resolveAdminGroupForView(viewId);
 
     document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
     const target = document.getElementById(`view-${viewId}`);
     if (target) target.classList.add('active');
 
-    document.querySelectorAll('.side-btn[data-hub]').forEach(b => {
-        const isCurrent = b.getAttribute('data-hub') === activeHub;
+    document.querySelectorAll('#nav-admin-menu .nav-group').forEach(grp => {
+        const ownsActive = grp.id === activeGroup;
+        grp.classList.toggle('open', ownsActive);
+        grp.classList.toggle('has-active', ownsActive);
+        const btn = grp.querySelector('.nav-group-btn');
+        if (btn) btn.setAttribute('aria-expanded', String(ownsActive));
+    });
+
+    document.querySelectorAll('#nav-admin-menu .nav-sub-btn[data-view]').forEach(b => {
+        const isCurrent = b.getAttribute('data-view') === viewId;
         b.classList.toggle('active', isCurrent);
         if (isCurrent) {
             b.setAttribute('aria-current', 'page');
@@ -2464,8 +2535,8 @@ function switchView(viewId) {
         }
     });
 
-    document.querySelectorAll('.mobile-tab[data-mobile-hub]').forEach(b => {
-        const isCurrent = b.getAttribute('data-mobile-hub') === activeHub;
+    document.querySelectorAll('.mobile-tab[data-mobile-view]').forEach(b => {
+        const isCurrent = b.getAttribute('data-mobile-view') === viewId;
         b.classList.toggle('active', isCurrent);
         if (isCurrent) {
             b.setAttribute('aria-current', 'page');
@@ -2703,11 +2774,24 @@ function renderActiveView(s, forceRbacSync = false) {
         case 'adm-instances':
             renderAdminInstances(s.instances || []);
             break;
+        case 'adm-leaderboard':
+            renderAdminAlgorithmLeaderboard(s.algorithm_stats || []);
+            break;
+        case 'adm-quant-ml':
+            renderAdminQuantFeatureStore(s.quant_feature_store || {});
+            break;
+        case 'adm-wallets':
+            renderAssetWalletsTable();
+            break;
+        case 'adm-precision':
+            renderCatalogTable();
+            break;
         case 'adm-treasury':
         case 'adm-hedge':
             if (s.treasury) renderTreasuryView(s.treasury);
             break;
         case 'adm-fleet':
+        case 'adm-placement':
             if (s.fleet) renderAdminFleetView(s.fleet);
             break;
         case 'adm-cluster':
@@ -3369,8 +3453,6 @@ async function downloadQuantParquetFile(fileName) {
 }
 
 function renderAdminInstances(instances) {
-    renderAdminAlgorithmLeaderboard(latestState?.algorithm_stats || []);
-    renderAdminQuantFeatureStore(latestState?.quant_feature_store || {});
     const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a]));
     const rules = latestState?.rules || [];
     setHtml('adm-instances-tbody', instances.map(i => {
@@ -3988,7 +4070,7 @@ async function refreshAdminExtras(targetView) {
     const tasks = [];
     const loadAll = !targetView;
 
-    if (loadAll || targetView === 'adm-catalog') {
+    if (loadAll || targetView === 'adm-catalog' || targetView === 'adm-wallets' || targetView === 'adm-precision') {
         tasks.push(
             apiFetch('/api/admin/catalog?min_venues=2&quote=USDT&limit=400').then(catRes => {
                 ingestCatalogApiResponse(catRes);
