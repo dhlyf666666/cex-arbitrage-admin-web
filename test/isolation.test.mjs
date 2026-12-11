@@ -152,11 +152,12 @@ for (const splitViewId of [
 }
 assert.ok(
     !html.includes('id="adm-hub-subnav"')
-        && !html.includes('id="modal-seg-strategy-guide"')
-        && html.includes('id="modal-guide-select"')
+        && html.includes('id="modal-guide-cat-tabs"')
+        && html.includes('id="modal-seg-strategy-guide"')
         && js.includes('function toggleSidebarGroup(')
+        && js.includes('GUIDE_CATEGORY_GROUPS')
         && js.includes('ADMIN_MENU_GROUPS'),
-    'Must use 2-level accordion sidebar and select dropdown instead of horizontal sub-tab bars'
+    'Must use 2-level accordion sidebar and grouped 1-click strategy guide tabs'
 );
 
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');

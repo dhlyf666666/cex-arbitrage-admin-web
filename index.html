@@ -1466,24 +1466,9 @@
                 <button type="button" class="btn btn-xs" onclick="closeModal('modal-strategy-guide')" aria-label="关闭策略详解弹窗">取消</button>
             </div>
             <div class="modal-body">
-                <div class="toolbar-left" style="margin-bottom:4px;">
-                    <label for="modal-guide-select" class="muted">切换查看策略模型：</label>
-                    <select id="modal-guide-select" class="role-select" onchange="renderModalStrategyGuide(this.value)">
-                        <option value="spatial_taker_taker">1. 跨所现货极速搬砖 (Spot Taker-Taker)</option>
-                        <option value="spatial_maker_taker">2. 主从被动挂单对冲 (Maker-Taker)</option>
-                        <option value="perp_spatial_taker">3. 跨所双永续极速价差 (Dual-Perp Spatial)</option>
-                        <option value="perp_basis_mean_reversion">4. 跨所永续基差 Z-Score 均值回归</option>
-                        <option value="derivatives_funding_lifecycle">5. 同所期现吃资金费率 (Spot-Perp Carry)</option>
-                        <option value="cross_perp_funding_arb">6. 跨所双永续资金费率差套利</option>
-                        <option value="auto_graph_triangular">7. 单所三币种循环套利 (Triangular)</option>
-                        <option value="stablecoin_bridge_fx">8. 稳定币桥梁隐含汇率套利 (USDC/FDUSD)</option>
-                        <option value="vip_volume_rebalance_assist">9. 平衡跨所仓位与 VIP 辅助</option>
-                        <option value="dislocation_wick_sniper">10. 主从盘异常插针与脱钩狙击</option>
-                        <option value="quant_xs_momentum">11. [量化] 多空截面强弱对冲</option>
-                        <option value="quant_obi_reversal">12. [量化] 微观盘口失衡与超调反转</option>
-                        <option value="quant_vol_breakout">13. [量化] 波动率通道突破与跨所共振 CTA</option>
-                        <option value="quant_ml_gbdt">14. [量化] 机器学习自进化直方图 GBDT</option>
-                    </select>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:4px;">
+                    <div class="inline-seg" id="modal-guide-cat-tabs" role="tablist" aria-label="策略大类切换"></div>
+                    <div class="inline-seg" id="modal-seg-strategy-guide" role="tablist" aria-label="具体策略切换"></div>
                 </div>
                 <div id="modal-strategy-guide-content" style="display:flex;flex-direction:column;gap:14px;"></div>
                 <div class="form-actions">
@@ -1584,6 +1569,6 @@
 
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/admin.js?v=6.1"></script>
+    <script src="/admin.js?v=6.2"></script>
 </body>
 </html>

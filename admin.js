@@ -1144,14 +1144,97 @@ function buildStrategyGuideHtml(archKey) {
 }
 
 /**
- * 渲染策略原理弹窗内容并同步下拉选择器状态。
+ * 策略原理弹窗两级分组 Tab 配置（每组严格控制在 2~4 个胶囊，兼顾一键点选速度与不折行整洁度）。
+ */
+const GUIDE_CATEGORY_GROUPS = {
+    spread: {
+        zh: '跨所价差 (4)',
+        en: 'Cross-Venue Spread (4)',
+        items: [
+            { key: 'spatial_taker_taker', zh: '跨所现货双吃', en: 'Spot Taker-Taker' },
+            { key: 'spatial_maker_taker', zh: '主从挂单对冲', en: 'Maker-Taker' },
+            { key: 'perp_spatial_taker', zh: '双永续价差', en: 'Dual-Perp Spatial' },
+            { key: 'perp_basis_mean_reversion', zh: '永续基差回归', en: 'Perp Z-Score MR' }
+        ]
+    },
+    funding: {
+        zh: '资金费率 (2)',
+        en: 'Funding Carry (2)',
+        items: [
+            { key: 'derivatives_funding_lifecycle', zh: '同所期现吃息', en: 'Spot-Perp Carry' },
+            { key: 'cross_perp_funding_arb', zh: '双永续费率差', en: 'Cross-Perp Funding' }
+        ]
+    },
+    cycle: {
+        zh: '单所与插针 (4)',
+        en: 'Cycle & Sniper (4)',
+        items: [
+            { key: 'auto_graph_triangular', zh: '单所三角套利', en: 'Triangular' },
+            { key: 'stablecoin_bridge_fx', zh: '稳定币桥梁', en: 'Stablecoin FX' },
+            { key: 'dislocation_wick_sniper', zh: '插针脱钩狙击', en: 'Wick Sniper' },
+            { key: 'vip_volume_rebalance_assist', zh: '平衡仓位与VIP', en: 'VIP Rebalance' }
+        ]
+    },
+    quant: {
+        zh: '量化与 AI (4)',
+        en: 'Quant & AI (4)',
+        items: [
+            { key: 'quant_xs_momentum', zh: '量化截面多空', en: 'XS Momentum' },
+            { key: 'quant_obi_reversal', zh: '量化盘口反转', en: 'OBI Reversal' },
+            { key: 'quant_vol_breakout', zh: '量化突破 CTA', en: 'Vol Breakout' },
+            { key: 'quant_ml_gbdt', zh: '机器学习 GBDT', en: 'Auto-ML GBDT' }
+        ]
+    }
+};
+
+/**
+ * 反查指定策略模型归属的弹窗大类键名。
+ * @param {string} archKey 策略模型键名
+ * @returns {string}
+ */
+function resolveGuideCategoryKey(archKey) {
+    for (const [catKey, cfg] of Object.entries(GUIDE_CATEGORY_GROUPS)) {
+        if (cfg.items.some(item => item.key === archKey)) {
+            return catKey;
+        }
+    }
+    return 'spread';
+}
+
+/**
+ * 一键切换策略原理弹窗的大类分段 Tab，并默认展示该大类下的首个策略说明。
+ * @param {string} catKey 大类键名
+ */
+function selectGuideCategoryTab(catKey) {
+    const cfg = GUIDE_CATEGORY_GROUPS[catKey] || GUIDE_CATEGORY_GROUPS.spread;
+    if (cfg.items.length > 0) {
+        renderModalStrategyGuide(cfg.items[0].key);
+    }
+}
+
+/**
+ * 渲染策略原理弹窗内容及双层一键分段 Tab（4 大类 Tab + 类内 2~4 个策略 Tab）。
  * @param {string} archKey 策略模型键名
  */
 function renderModalStrategyGuide(archKey) {
     activeGuideArch = archKey;
-    const sel = document.getElementById('modal-guide-select');
-    if (sel && sel.value !== archKey) {
-        sel.value = archKey;
+    const activeCat = resolveGuideCategoryKey(archKey);
+    const catBar = document.getElementById('modal-guide-cat-tabs');
+    if (catBar) {
+        catBar.innerHTML = Object.entries(GUIDE_CATEGORY_GROUPS).map(([catKey, cfg]) => {
+            const active = catKey === activeCat;
+            const label = escapeHtml(isEn() ? cfg.en : cfg.zh);
+            return `<button type="button" role="tab" class="inline-seg-btn${active ? ' active' : ''}" aria-selected="${active}" onclick="selectGuideCategoryTab('${catKey}')">${label}</button>`;
+        }).join('');
+    }
+    const subBar = document.getElementById('modal-seg-strategy-guide');
+    const activeCfg = GUIDE_CATEGORY_GROUPS[activeCat] || GUIDE_CATEGORY_GROUPS.spread;
+    if (subBar) {
+        subBar.innerHTML = activeCfg.items.map(item => {
+            const active = item.key === archKey;
+            const label = escapeHtml(isEn() ? item.en : item.zh);
+            return `<button type="button" role="tab" class="inline-seg-btn${active ? ' active' : ''}" aria-selected="${active}" onclick="renderModalStrategyGuide('${item.key}')">${label}</button>`;
+        }).join('');
     }
     const el = document.getElementById('modal-strategy-guide-content');
     if (el) el.innerHTML = buildStrategyGuideHtml(archKey);
