@@ -180,4 +180,14 @@ assert.ok(
     'Must use 2-level accordion sidebar and grouped 1-click strategy guide tabs'
 );
 
+// 11. Exchange Account API Key live verification controls (both table row button & modal test button + result card)
+assert.ok(
+    html.includes('id="btn-test-acc-creds"')
+        && html.includes('id="acc-test-result-box"')
+        && js.includes('async function testModalAccountCredentials(')
+        && js.includes('async function testSavedAccountCredentials(')
+        && js.includes('/api/admin/accounts/test-credentials'),
+    'Missing Exchange Account API key test buttons or /api/admin/accounts/test-credentials wiring'
+);
+
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');

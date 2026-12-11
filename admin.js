@@ -3075,12 +3075,33 @@ function renderAccountCredentialCell(a) {
     const warnBadge = isComplete
         ? ''
         : ` <span class="tag tag-warning">${t('待补全私钥/口令', 'Incomplete')}</span>`;
+    const withdrawWarnBadge = a.withdraw_permission_warning
+        ? ` <span class="tag tag-warning">${t('⚠ 已开提币权限', '⚠ Withdraw On')}</span>`
+        : '';
     const subNote = a.exchange === 'astralx'
         ? `<div class="muted" style="font-size:0.75rem;margin-top:2px;">${t('单 Key 已就绪', 'Single-Key Ready')}</div>`
         : (a.exchange === 'hyperliquid' && isComplete
             ? `<div class="muted" style="font-size:0.75rem;margin-top:2px;">${t('EIP-712 离线签名就绪', 'EIP-712 Signer Ready')}</div>`
             : '');
-    return `<span class="tag tag-positive mono">${t('已配', 'Saved')} · ${safeMask}</span>${warnBadge}${subNote}`;
+    return `<span class="tag tag-positive mono">${t('已配', 'Saved')} · ${safeMask}</span>${warnBadge}${withdrawWarnBadge}${subNote}`;
+}
+
+/**
+ * 渲染交易所账户行的连通性与密钥鉴权状态列（区分公开测速状态与私钥签名校验结果）。
+ * @param {object} a 交易所账户对象
+ * @returns {string}
+ */
+function renderAccountHealthCell(a) {
+    const raw = String(a?.last_health_status || '').trim();
+    if (raw.startsWith('AUTH_OK')) {
+        const detail = raw.replace(/^AUTH_OK\s*/, '');
+        return `<span class="tag tag-positive">${t('✓ 密钥正常', '✓ Auth OK')}</span><div class="mono muted" style="font-size:0.75rem;margin-top:3px;">${escapeHtml(detail)}</div>`;
+    }
+    if (raw.startsWith('AUTH_ERR')) {
+        const detail = raw.replace(/^AUTH_ERR\s*/, '');
+        return `<span class="tag tag-negative">${t('✕ 鉴权异常', '✕ Auth Failed')}</span><div class="mono muted" style="font-size:0.75rem;margin-top:3px;">${escapeHtml(detail)}</div>`;
+    }
+    return `<span class="mono muted">${escapeHtml(raw)}</span>`;
 }
 
 function renderAccountsTable(accounts) {
@@ -3113,10 +3134,11 @@ function renderAccountsTable(accounts) {
                 <span class="muted" style="font-size:0.75rem;">${escapeHtml(reg.detectText)}</span>
             </div>
         </td>
-        <td class="mono muted">${escapeHtml(a.last_health_status)}</td>
+        <td>${renderAccountHealthCell(a)}</td>
         <td>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button class="btn btn-xs" onclick="openAccountModal('${safeId}')">${t('编辑', 'Edit')}</button>
+                <button class="btn btn-xs" data-perm="super_admin" onclick="testSavedAccountCredentials('${safeId}', this)">${t('测试密钥', 'Test Keys')}</button>
                 <button class="btn btn-xs" onclick="diagnoseAccount('${safeId}')">${t('测速校准', 'NTP Probe')}</button>
             </div>
         </td>
@@ -4930,6 +4952,55 @@ function syncAccountCredentialFormUi() {
         box.classList.toggle('is-clearing', pendingClearAccountCredentials);
         box.innerHTML = buildCredentialStatusBannerHtml(ctx);
     }
+    resetModalCredentialTestResult();
+    const testBtn = document.getElementById('btn-test-acc-creds');
+    if (testBtn) {
+        testBtn.textContent = t('测试密钥连通性', 'Test API Keys');
+    }
+}
+
+/**
+ * 清空并隐藏账户编辑弹窗内的上次密钥连通性测试结果卡片。
+ */
+function resetModalCredentialTestResult() {
+    const resBox = document.getElementById('acc-test-result-box');
+    if (!resBox) return;
+    resBox.hidden = true;
+    resBox.className = 'cred-test-result-card';
+    resBox.innerHTML = '';
+}
+
+/**
+ * 在账户编辑弹窗内渲染 API 密钥签名校验、现货/永续权限与实时余额的检测结果卡片。
+ * @param {object|null} report 后端返回的 `CredentialVerifyReport`
+ * @param {boolean} [isLoading=false] 是否处于请求加载态
+ */
+function renderModalCredentialTestResult(report, isLoading = false) {
+    const resBox = document.getElementById('acc-test-result-box');
+    if (!resBox) return;
+    resBox.hidden = false;
+    if (isLoading) {
+        resBox.className = 'cred-test-result-card';
+        resBox.innerHTML = `<div class="cred-test-title">${t('正在向交易所发起只读签名鉴权与权限检测...', 'Verifying API signature, permissions, and live balance...')}</div>`;
+        return;
+    }
+    if (!report) return;
+    const isPartialWarn = report.authenticated && (!report.perp_ready || report.withdraw_enabled_warning);
+    const toneClass = !report.authenticated ? 'is-fail' : (isPartialWarn ? 'is-warn' : 'is-ok');
+    const icon = !report.authenticated ? '✕' : (isPartialWarn ? '⚠' : '✓');
+    const spotPill = `<span class="tag ${report.spot_ready ? 'tag-positive' : ''}">${t('现货', 'Spot')}: ${report.spot_ready ? t('已就绪', 'Ready') : t('未开启', 'Off')}</span>`;
+    const perpPill = `<span class="tag ${report.perp_ready ? 'tag-positive' : 'tag-warning'}">${t('永续合约', 'Perp')}: ${report.perp_ready ? t('已就绪', 'Ready') : t('未开启', 'Off')}</span>`;
+    const latPill = report.latency_ms > 0 ? `<span class="tag mono">${Number(report.latency_ms)} ms</span>` : '';
+    const wdPill = report.withdraw_enabled_warning
+        ? `<span class="tag tag-warning">${t('⚠ 检测到已开启提币权限，建议关闭', '⚠ Withdrawal enabled — disable recommended')}</span>`
+        : '';
+    resBox.className = `cred-test-result-card ${toneClass}`;
+    resBox.innerHTML = `
+        <div class="cred-status-head">
+            <span class="cred-test-title">${icon} ${escapeHtml(report.summary || '')}</span>
+            <div class="cred-status-badges">${spotPill}${perpPill}${latPill}${wdPill}</div>
+        </div>
+        <div class="cred-test-detail">${escapeHtml(report.detail || '')}</div>`;
 }
 
 function openAccountModal(accountIdOrNull) {
@@ -5457,6 +5528,91 @@ async function diagnoseAccount(accountId) {
             `${accountId} probed: ${reg.regionLabel} (${reg.utcOffset} · ${reg.timezone}) · RTT ${r.report.rtt_ms}ms · drift ${r.report.server_clock_offset_ms}ms`
         ));
     } catch (e) { showToast(e.message, true); }
+}
+
+/**
+ * 在编辑/新增账户弹窗中测试当前填写（或已保存）的 API 密钥签名连通性、现货/合约权限与实时余额。
+ */
+async function testModalAccountCredentials() {
+    const btn = document.getElementById('btn-test-acc-creds');
+    const origLabel = btn ? btn.textContent : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = t('测试中...', 'Testing...');
+    }
+    renderModalCredentialTestResult(null, true);
+    try {
+        const payload = {
+            account_id: editingAccountOriginalId || document.getElementById('acc-id')?.value.trim() || null,
+            exchange: document.getElementById('acc-ex')?.value || 'binance',
+            environment: document.getElementById('acc-env')?.value || 'mainnet',
+            raw_api_key: document.getElementById('acc-key')?.value.trim() || null,
+            raw_api_secret: document.getElementById('acc-sec')?.value.trim() || null,
+            raw_passphrase: document.getElementById('acc-pass')?.value.trim() || null
+        };
+        const r = await apiFetch('/api/admin/accounts/test-credentials', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+        if (Array.isArray(r?.accounts) && latestState) {
+            latestState.accounts = r.accounts;
+            renderAccountsTable(latestState.accounts);
+            applyRbacUiLocks();
+        }
+        renderModalCredentialTestResult(r?.report, false);
+        showToast(r?.report?.summary || t('密钥测试完成', 'Credential test finished'), !r?.report?.authenticated);
+    } catch (e) {
+        renderModalCredentialTestResult({
+            authenticated: false,
+            spot_ready: false,
+            perp_ready: false,
+            latency_ms: 0,
+            summary: t('请求密钥验证接口失败', 'Credential verification request failed'),
+            detail: e.message
+        }, false);
+        showToast(e.message, true);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = origLabel || t('测试密钥连通性', 'Test API Keys');
+        }
+    }
+}
+
+/**
+ * 在交易所账户列表行直接一键测试该账户已加密保存的 API 密钥连通性、权限与实时余额。
+ * @param {string} accountId 账户唯一标识
+ * @param {HTMLButtonElement} [btnEl] 触发按钮元素
+ */
+async function testSavedAccountCredentials(accountId, btnEl) {
+    const origText = btnEl ? btnEl.textContent : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = t('测试中...', 'Testing...');
+    }
+    try {
+        const r = await apiFetch('/api/admin/accounts/test-credentials', {
+            method: 'POST',
+            body: JSON.stringify({ account_id: accountId })
+        });
+        if (Array.isArray(r?.accounts) && latestState) {
+            latestState.accounts = r.accounts;
+            renderAccountsTable(latestState.accounts);
+            applyRbacUiLocks();
+        }
+        const rep = r?.report || {};
+        const msg = rep.authenticated
+            ? `${accountId}: ${rep.summary}（${rep.balance_summary || '0.00'} · ${rep.latency_ms}ms）`
+            : `${accountId}: ${rep.summary} — ${rep.detail}`;
+        showToast(msg, !rep.authenticated);
+    } catch (e) {
+        showToast(e.message, true);
+    } finally {
+        if (btnEl && btnEl.isConnected) {
+            btnEl.disabled = false;
+            btnEl.textContent = origText || t('测试密钥', 'Test Keys');
+        }
+    }
 }
 
 /**

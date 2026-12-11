@@ -1703,6 +1703,62 @@ tbody tr:hover {
     color: var(--label-2);
 }
 
+/* 账户密钥实时鉴权与余额检测结果反馈卡片（内容层纯色语义表面，对比度 >= 4.5:1） */
+.cred-test-result-card {
+    grid-column: 1 / -1;
+    background-color: var(--bg-elevated);
+    border: 0.5px solid var(--separator);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.cred-test-result-card[hidden] {
+    display: none;
+}
+
+.cred-test-result-card.is-ok {
+    background-color: var(--signal-pos-bg);
+    border-color: rgba(52, 199, 89, 0.45);
+}
+
+.cred-test-result-card.is-warn {
+    background-color: var(--signal-warn-bg);
+    border-color: rgba(255, 149, 0, 0.48);
+}
+
+.cred-test-result-card.is-fail {
+    background-color: var(--signal-neg-bg);
+    border-color: rgba(255, 59, 48, 0.48);
+}
+
+.cred-test-title {
+    font-size: var(--text-footnote);
+    font-weight: 600;
+    color: var(--label);
+}
+
+.cred-test-result-card.is-ok .cred-test-title {
+    color: var(--signal-pos-text);
+}
+
+.cred-test-result-card.is-warn .cred-test-title {
+    color: var(--signal-warn-text);
+}
+
+.cred-test-result-card.is-fail .cred-test-title {
+    color: var(--signal-neg-text);
+}
+
+.cred-test-detail {
+    font-size: var(--text-caption-1);
+    color: var(--label);
+    line-height: 1.5;
+    word-break: break-word;
+}
+
 /* 5 大交易所币对与币种同步中心卡片网格与选币候选胶囊（内容承载层标准表面，零毛玻璃） */
 .venue-sync-grid {
     display: grid;

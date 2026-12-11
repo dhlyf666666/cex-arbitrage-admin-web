@@ -1425,6 +1425,7 @@
                         <input id="acc-pass" type="password" autocomplete="new-password" placeholder="仅欧易 OKX 需填写" oninput="onAccountCredentialInput()" />
                         <span id="hint-acc-pass" class="field-hint"></span>
                     </div>
+                    <div id="acc-test-result-box" class="cred-test-result-card" role="status" aria-live="polite" hidden></div>
                 </div>
 
                 <div class="checkbox-group">
@@ -1433,8 +1434,9 @@
                 </div>
 
                 <div class="form-actions">
-                    <button class="btn" onclick="closeModal('modal-account')">取消</button>
-                    <button class="btn btn-admin" onclick="saveAccount()">保存账户设置</button>
+                    <button id="btn-test-acc-creds" type="button" class="btn" onclick="testModalAccountCredentials()">测试密钥连通性</button>
+                    <button type="button" class="btn" onclick="closeModal('modal-account')">取消</button>
+                    <button type="button" class="btn btn-admin" onclick="saveAccount()">保存账户设置</button>
                 </div>
             </div>
         </div>
