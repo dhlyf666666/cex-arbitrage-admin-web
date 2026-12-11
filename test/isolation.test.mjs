@@ -209,4 +209,17 @@ assert.ok(
     'TOTP QR generator must be 100% local SVG without leaking secrets to external QR image services'
 );
 
+// 13. View-scoped on-demand WebSocket subscription & dedicated Live Strategy Monitor + runtime drill-down modal
+assert.ok(
+    html.includes('id="view-adm-live-monitor"')
+        && html.includes('id="adm-live-cards-grid"')
+        && html.includes('id="modal-instance-detail"')
+        && js.includes('function renderAdminLiveMonitor(')
+        && js.includes('async function openInstanceRuntimeModal(')
+        && js.includes('function sendWsViewSubscription(')
+        && js.includes("op: 'subscribe'")
+        && js.includes('incoming._partial'),
+    'Missing Admin Live Strategy Monitor view, runtime detail modal, or view-scoped WebSocket subscription'
+);
+
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');

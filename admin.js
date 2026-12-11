@@ -70,7 +70,7 @@ let currentPermissions = {
     can_mutate_anything: false
 };
 
-let currentView = 'adm-instances';
+let currentView = 'adm-live-monitor';
 const _urlLang = _searchParams.get('lang');
 if (_urlLang === 'en' || _urlLang === 'zh') {
     localStorage.setItem('arb_lang', _urlLang);
@@ -159,7 +159,7 @@ function configureApiGatewayPrompt() {
  * 管理后台两级手风琴侧边栏分组映射表：用于根据目标视图自动展开所属一级菜单并折叠其余分组。
  */
 const ADMIN_MENU_GROUPS = {
-    'sgrp-strategies': ['adm-instances', 'adm-leaderboard', 'adm-quant-ml', 'adm-rules', 'adm-backtest'],
+    'sgrp-strategies': ['adm-live-monitor', 'adm-instances', 'adm-leaderboard', 'adm-quant-ml', 'adm-rules', 'adm-backtest'],
     'sgrp-exchanges': ['adm-accounts', 'adm-catalog', 'adm-wallets', 'adm-precision'],
     'sgrp-capital': ['adm-treasury', 'adm-hedge'],
     'sgrp-risk': ['adm-risk', 'adm-ceiling', 'adm-alerts'],
@@ -181,6 +181,11 @@ function resolveAdminGroupForView(viewId) {
 }
 
 const ADMIN_PAGE_META = {
+    'adm-live-monitor': {
+        path: '策略与量化 / 实盘运行看板',
+        title: '实盘运行看板',
+        desc: '实时查看运行中的正式实盘与小额试跑策略：节点与双所延迟、实盘资金余额、盘口差价距开单门槛进度及真实成交流水。'
+    },
     'adm-instances': {
         path: '策略与量化 / 策略列表',
         title: '策略列表',
@@ -289,6 +294,11 @@ const ADMIN_PAGE_META = {
 };
 
 const ADMIN_PAGE_META_EN = {
+    'adm-live-monitor': {
+        path: 'Strategies & Quant / Live Monitor',
+        title: 'Live Strategy Monitor',
+        desc: 'Real-time diagnostics for active ProductionLive and CanaryLive strategies: worker RTT, wallet balances, spread proximity to trigger threshold, and live fills.'
+    },
     'adm-instances': {
         path: 'Strategies & Quant / Strategy List',
         title: 'Strategy List',
@@ -403,6 +413,7 @@ const I18N = {
         grp_capital: '资金与对冲',
         grp_risk: '风控与通知',
         grp_system: '系统与运维',
+        nav_live_monitor: '实盘运行看板',
         nav_instances: '策略列表',
         nav_leaderboard: '算法对比榜',
         nav_quant_ml: 'AI 模型与验真',
@@ -424,7 +435,7 @@ const I18N = {
         nav_users: '账号与权限',
         nav_system: '备份与审计',
         nav_wizard: '模拟演练台',
-        mhub_strategies: '策略',
+        mhub_strategies: '实盘',
         mhub_exchanges: '账户',
         mhub_risk: '风控',
         mhub_system: '节点',
@@ -436,6 +447,7 @@ const I18N = {
         grp_capital: 'Capital & Hedge',
         grp_risk: 'Risk & Alerts',
         grp_system: 'System & Ops',
+        nav_live_monitor: 'Live Monitor',
         nav_instances: 'Strategy List',
         nav_leaderboard: 'Leaderboard',
         nav_quant_ml: 'AI Model & Markout',
@@ -457,7 +469,7 @@ const I18N = {
         nav_users: 'Accounts & RBAC',
         nav_system: 'Backups & Audit',
         nav_wizard: 'Paper Drill Lab',
-        mhub_strategies: 'Strategies',
+        mhub_strategies: 'Live',
         mhub_exchanges: 'Accounts',
         mhub_risk: 'Risk',
         mhub_system: 'Workers',
@@ -3094,6 +3106,7 @@ function switchView(viewId) {
     closeMobileSidebar();
     window.scrollTo(0, 0);
     updateAdminHeader(viewId);
+    sendWsViewSubscription(viewId);
     ensureLatestStateParsed();
     if (latestState) {
         renderActiveView(latestState, true);
@@ -3254,11 +3267,14 @@ function renderAdlLights(count) {
 }
 
 function renderGlobalChrome(s) {
+    if (!s || !s.stats) return;
     const st = s.stats;
-    const rk = s.risk;
+    const rk = s.risk || {};
 
     setText('side-cfg-ver', `v${st.config_version}`);
-    setText('side-ws-saved', `${s.subscriptions.bandwidth_saved_pct}% (${s.subscriptions.active_topics_count}${t('流', ' streams')})`);
+    if (s.subscriptions) {
+        setText('side-ws-saved', `${s.subscriptions.bandwidth_saved_pct}% (${s.subscriptions.active_topics_count}${t('流', ' streams')})`);
+    }
     setText('side-uptime', `${st.uptime_secs}s`);
 
     setText('badge-exec-mode', st.execution_mode === 'live'
@@ -3271,30 +3287,46 @@ function renderGlobalChrome(s) {
         ? t('恢复集群下单', 'Resume Cluster Exec')
         : t('暂停自动下单', 'Pause Auto-Exec'));
 
-    setText('badge-accounts', (s.accounts || []).length);
-    setText('badge-instances', (s.instances || []).length);
+    if (Array.isArray(s.accounts)) {
+        setText('badge-accounts', s.accounts.length);
+    }
+    if (Array.isArray(s.instances)) {
+        setText('badge-instances', s.instances.length);
+    }
+    if (Array.isArray(s.live_strategies)) {
+        setText('badge-live-instances', s.live_strategies.length);
+    } else if (Array.isArray(s.instances)) {
+        const liveCnt = s.instances.filter(i => i.stage === 'production_live' || i.stage === 'canary_live').length;
+        setText('badge-live-instances', liveCnt);
+    }
     if (s.fleet) {
         setText('badge-adm-workers', s.fleet.online_workers_count);
     }
 
     // Executive overview KPIs on view-adm-wizard
-    const onlineWorkers = s.fleet?.online_workers_count ?? 0;
-    const navVal = s.treasury?.protected_total_nav_usd ?? 0;
-    const pnlNum = Number(st.net_realized_pnl_usd || 0);
-    setText('adm-ov-workers', t(`${onlineWorkers} 台在线`, `${onlineWorkers} Online`));
-    setText('adm-ov-nav', `$${fmtNum(navVal, 2)}`);
+    if (s.fleet) {
+        const onlineWorkers = s.fleet.online_workers_count ?? 0;
+        setText('adm-ov-workers', t(`${onlineWorkers} 台在线`, `${onlineWorkers} Online`));
+    }
+    if (s.treasury) {
+        const navVal = s.treasury.protected_total_nav_usd ?? s.treasury.total_protected_nav_usd ?? 0;
+        setText('adm-ov-nav', `$${fmtNum(navVal, 2)}`);
+    }
+    const pnlNum = Number(st.net_realized_pnl_usd ?? st.cumulative_pnl_usd ?? 0);
     setText('adm-ov-pnl', `${pnlNum >= 0 ? '+' : ''}$${fmtNum(pnlNum, 4)}`);
     setClass('adm-ov-pnl', `mono ${pnlNum >= 0 ? 'pos' : 'neg'}`);
     setText('adm-ov-pos', `${st.trades_filled} / ${st.open_positions_count} / ${st.unacknowledged_alerts_count}`);
 
-    setHtml('gateway-pills', (s.venue_health || []).map(v => {
-        const isolated = (rk.isolated_venues || []).includes(v.exchange);
-        const cls = isolated ? 'tag-negative' : (v.status === 'LIVE_WS' ? 'tag-positive' : 'tag-warning');
-        const label = isolated
-            ? t('已临时隔离', 'Isolated')
-            : (v.status === 'LIVE_WS' ? t('实盘行情正常', 'Live WS') : t('模拟行情运行', 'Sim Feed'));
-        return `<span class="tag ${cls}">${v.exchange.toUpperCase()}: ${label}</span>`;
-    }).join(''));
+    if (Array.isArray(s.venue_health)) {
+        setHtml('gateway-pills', s.venue_health.map(v => {
+            const isolated = (rk.isolated_venues || []).includes(v.exchange);
+            const cls = isolated ? 'tag-negative' : (v.status === 'LIVE_WS' ? 'tag-positive' : 'tag-warning');
+            const label = isolated
+                ? t('已临时隔离', 'Isolated')
+                : (v.status === 'LIVE_WS' ? t('实盘行情正常', 'Live WS') : t('模拟行情运行', 'Sim Feed'));
+            return `<span class="tag ${cls}">${v.exchange.toUpperCase()}: ${label}</span>`;
+        }).join(''));
+    }
 
     const cb = document.getElementById('cb-banner');
     if (cb) {
@@ -3310,6 +3342,9 @@ function renderGlobalChrome(s) {
 function renderActiveView(s, forceRbacSync = false) {
     _domMutatedInPass = false;
     switch (currentView) {
+        case 'adm-live-monitor':
+            renderAdminLiveMonitor(s);
+            break;
         case 'adm-accounts':
             renderAccountsTable(s.accounts || []);
             break;
@@ -4051,10 +4086,418 @@ async function downloadQuantParquetFile(fileName) {
     }
 }
 
+/**
+ * 计算策略运行阶段的排序优先级，确保正式实盘与小额试跑策略在策略列表中始终置顶展示。
+ * @param {string} stage 阶段标识
+ * @returns {number}
+ */
+function stageSortRank(stage) {
+    if (stage === 'production_live') return 0;
+    if (stage === 'canary_live') return 1;
+    if (stage === 'shadow_paper') return 2;
+    return 3;
+}
+
+/**
+ * 在「策略列表」顶部渲染实盘运行提示横幅，方便一键跳转到「实盘运行看板」。
+ * @param {Array<object>} liveList 实盘策略视图列表
+ */
+function renderAdminLiveJumpBanner(liveList) {
+    const banner = document.getElementById('adm-live-jump-banner');
+    if (!banner) return;
+    if (!liveList || liveList.length === 0) {
+        banner.style.display = 'none';
+        return;
+    }
+    banner.style.display = 'flex';
+    const names = liveList.map(x => localizeName(x.name)).slice(0, 3).join(' · ');
+    setHtml(banner,
+        `<div>` +
+            `<strong>${t(`当前有 ${liveList.length} 套实盘策略正在运行`, `${liveList.length} Live Strategies Active`)}</strong>` +
+            `<div class="muted" style="font-size:0.8125rem;margin-top:2px;">${escapeHtml(names)}</div>` +
+        `</div>` +
+        `<button type="button" class="btn btn-xs btn-tinted" onclick="switchView('adm-live-monitor')">${t('打开实盘运行看板 →', 'Open Live Monitor →')}</button>`
+    );
+}
+
+/**
+ * 格式化单套策略绑定交易所的实时网络延迟胶囊标签。
+ * @param {Array} rtts `[exchange, rtt_ms]` 二元组列表
+ * @returns {string}
+ */
+function formatMonitorRttPills(rtts) {
+    if (!Array.isArray(rtts) || rtts.length === 0) {
+        return `<span class="tag mono">${t('延迟待上报', 'RTT Pending')}</span>`;
+    }
+    return rtts.map(pair => {
+        const ex = Array.isArray(pair) ? pair[0] : pair.exchange;
+        const ms = Number(Array.isArray(pair) ? pair[1] : pair.rtt_ms);
+        const cls = ms <= 5 ? 'tag-positive' : (ms <= 25 ? 'tag-cyan' : 'tag-warning');
+        return `<span class="tag ${cls} mono">${escapeHtml(String(ex).toUpperCase())} ${ms}ms</span>`;
+    }).join('');
+}
+
+/**
+ * 计算单套策略最近盘口差价距离开单净利门槛的进度百分比与可读状态诊断说明。
+ * @param {object} lv 单策略运行实况视图
+ * @returns {{pct: number, ready: boolean, topLabel: string, hintText: string}}
+ */
+function describeLiveTriggerProximity(lv) {
+    const minBps = Math.max(0.1, Number(lv.min_net_spread_bps || 8));
+    const bestBps = lv.best_candidate_edge_bps != null ? Number(lv.best_candidate_edge_bps) : null;
+    const lastBps = lv.last_candidate_edge_bps != null ? Number(lv.last_candidate_edge_bps) : null;
+    const refBps = bestBps != null ? bestBps : (lastBps != null ? lastBps : 0);
+    const pct = Math.max(0, Math.min(100, (Math.max(0, refBps) / minBps) * 100));
+    const ready = bestBps != null && bestBps >= minBps;
+
+    const topLabel = bestBps != null
+        ? t(
+            `峰值净差价 ${bestBps >= 0 ? '+' : ''}${fmtNum(bestBps, 2)} bps (${lv.best_candidate_symbol || '--'}) / 开单门槛 +${fmtNum(minBps, 2)} bps`,
+            `Peak ${bestBps >= 0 ? '+' : ''}${fmtNum(bestBps, 2)} bps (${lv.best_candidate_symbol || '--'}) / Trigger +${fmtNum(minBps, 2)} bps`
+        )
+        : t(
+            `暂无同路由候选差价 / 开单门槛 +${fmtNum(minBps, 2)} bps`,
+            `Scanning Orderbooks / Trigger +${fmtNum(minBps, 2)} bps`
+        );
+
+    let hintText;
+    if (Number(lv.filled_trades_count || 0) > 0) {
+        hintText = t(
+            `已达标触发 ${lv.qualified_triggers_count} 次，实盘成交 ${lv.filled_trades_count} 笔（最近成交: ${fmtTime(lv.last_execution_at_ms)}）。`,
+            `Triggered ${lv.qualified_triggers_count} times with ${lv.filled_trades_count} live fills (last fill ${fmtTime(lv.last_execution_at_ms)}).`
+        );
+    } else if (lastBps != null) {
+        const gap = Math.max(0, minBps - lastBps);
+        hintText = gap > 0
+            ? t(
+                `毫秒级盯盘中：已捕获 ${lv.candidates_scanned_count} 次双所正差价（最近 ${fmtTime(lv.last_candidate_at_ms)} ${lv.last_candidate_symbol || ''} +${fmtNum(lastBps, 2)} bps，距开单线还差 ${fmtNum(gap, 2)} bps，未达标不盲目下单）。`,
+                `Scanning live books: ${lv.candidates_scanned_count} positive spreads observed (latest ${lv.last_candidate_symbol || ''} +${fmtNum(lastBps, 2)} bps, ${fmtNum(gap, 2)} bps below trigger — standing by to avoid fee drag).`
+            )
+            : t(
+                `最近候选 ${lv.last_candidate_symbol || ''} 达 +${fmtNum(lastBps, 2)} bps 已跨过开单线，正在校验盘口深度与双所余额准备执行。`,
+                `Latest signal ${lv.last_candidate_symbol || ''} (+${fmtNum(lastBps, 2)} bps) cleared trigger threshold; checking depth & margin gates.`
+            );
+    } else {
+        hintText = t(
+            `节点已就绪并持续比对 ${lv.symbols_count} 个监控币对实时盘口；当双所扣费净差价出现脉冲时将在此实时展示进度。`,
+            `Worker online and scanning ${lv.symbols_count} pairs; spread proximity updates automatically as cross-venue edges appear.`
+        );
+    }
+    return { pct, ready, topLabel, hintText };
+}
+
+/**
+ * 渲染单策略卡片底部最近捕获的 4 条双所候选价差流水。
+ * @param {Array<object>} cands 候选机会数组
+ * @param {number} minBps 开单门槛 bps
+ * @returns {string}
+ */
+function renderLiveCandidateMiniRows(cands, minBps) {
+    if (!Array.isArray(cands) || cands.length === 0) {
+        return `<div class="muted" style="font-size:0.75rem;">${t('等待下一笔双所正净利候选脉冲（支持点击下方按钮查看完整诊断）...', 'Waiting for next positive post-fee spread pulse...')}</div>`;
+    }
+    return cands.slice(0, 4).map(c => {
+        const sym = c.legs?.[0]?.symbol || c.route_key || '--';
+        const edge = Number(c.net_edge_bps || 0);
+        const hit = edge >= minBps;
+        const routeDesc = (c.legs || []).map(l => `${String(l.side).toUpperCase()} ${String(l.exchange).toUpperCase()}`).join(' → ');
+        return `<div class="live-cand-row">` +
+            `<span class="mono">${fmtTime(c.detected_at_ms)} · <strong>${escapeHtml(sym)}</strong> (${escapeHtml(routeDesc)})</span>` +
+            `<span class="mono ${hit ? 'pos' : 'cyan-text'}"><strong>+${fmtNum(edge, 2)} bps</strong> ${hit ? t('达标', 'HIT') : ''}</span>` +
+        `</div>`;
+    }).join('');
+}
+
+/**
+ * 渲染单套实盘策略的 Apple HIG 标准实色诊断卡片。
+ * @param {object} lv 单策略运行实况视图
+ * @returns {string}
+ */
+function renderSingleLiveStrategyCard(lv, inModal = false) {
+    const stCls = lv.stage === 'production_live' ? 'tag-positive' : 'tag-warning';
+    const nodeTxt = lv.assigned_node_id
+        ? `${lv.assigned_node_id}${lv.assigned_region ? ` (${lv.assigned_region})` : ''}`
+        : t('待分配节点', 'Pending Worker');
+    const nodeCls = lv.node_online ? 'tag-positive' : 'tag-warning';
+    const prox = describeLiveTriggerProximity(lv);
+    const pnl = Number(lv.realized_pnl_usd || 0);
+    const safeId = escapeHtml(lv.instance_id);
+
+    return `<article class="live-strat-card">
+        <div class="live-strat-head">
+            <div>
+                <div class="live-strat-title">${escapeHtml(localizeName(lv.name))}</div>
+                <div class="live-strat-sub mono">${safeId} · ${escapeHtml(archLabel(lv.archetype))}</div>
+            </div>
+            <div class="live-node-strip">
+                <span class="tag ${stCls}">${escapeHtml(stageLabel(lv.stage))}</span>
+                <span class="tag ${nodeCls} mono">${escapeHtml(nodeTxt)}</span>
+                ${formatMonitorRttPills(lv.venue_rtts_ms)}
+            </div>
+        </div>
+        <div class="live-proximity-box">
+            <div class="live-proximity-top">
+                <span>${t('距开单门槛实时进度', 'Trigger Threshold Proximity')}</span>
+                <span class="mono ${prox.ready ? 'pos' : 'cyan-text'}">${escapeHtml(prox.topLabel)}</span>
+            </div>
+            <div class="live-prog-track"><div class="live-prog-fill ${prox.ready ? 'ready' : ''}" style="width:${prox.pct.toFixed(1)}%;"></div></div>
+            <div class="live-proximity-hint">${escapeHtml(prox.hintText)}</div>
+        </div>
+        <div class="live-metrics-grid">
+            <div class="live-metric-cell">
+                <div class="live-metric-lbl">${t('单笔 / 总配额', 'Order / Cap')}</div>
+                <div class="live-metric-val mono">$${fmtNum(lv.order_notional_usd, 0)} / $${fmtNum(lv.allocated_capital_usd, 0)}</div>
+            </div>
+            <div class="live-metric-cell">
+                <div class="live-metric-lbl">${t('候选扫描 / 达标', 'Scanned / Hit')}</div>
+                <div class="live-metric-val mono">${lv.candidates_scanned_count} / <span class="pos">${lv.qualified_triggers_count}</span></div>
+            </div>
+            <div class="live-metric-cell">
+                <div class="live-metric-lbl">${t('实盘成交 / 回滚', 'Filled / Rollback')}</div>
+                <div class="live-metric-val mono">${lv.filled_trades_count} / ${lv.rolled_back_trades_count}</div>
+            </div>
+            <div class="live-metric-cell">
+                <div class="live-metric-lbl">${t('净盈亏 (扣手续费)', 'Realized Net PnL')}</div>
+                <div class="live-metric-val mono ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}</div>
+            </div>
+        </div>
+        <div class="live-cand-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong style="font-size:0.8125rem;">${t(`最近双所候选差价流水（监控 ${lv.symbols_count} 个币对）`, `Recent Candidate Spreads (${lv.symbols_count} Pairs)`)}</strong>
+                <div style="display:flex;gap:6px;">
+                    <button type="button" class="btn btn-xs" onclick="openInstanceModal('${safeId}')">${t('调整参数', 'Edit')}</button>
+                    ${inModal ? '' : `<button type="button" class="btn btn-xs btn-tinted" onclick="openInstanceRuntimeModal('${safeId}')">${t('查看完整实况与流水', 'Full Runtime Sheet')}</button>`}
+                </div>
+            </div>
+            ${renderLiveCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
+        </div>
+    </article>`;
+}
+
+/**
+ * 渲染实盘对冲持仓表格（同时合并策略级 HedgedPosition 与交易所账户同步的实时永续合约仓位）。
+ * @param {Array<object>} positions 对冲持仓列表
+ * @param {Array<object>} wallets 交易所钱包快照列表
+ * @returns {number} 活跃持仓总数
+ */
+function renderAdminLivePositionsTable(positions, wallets) {
+    const openPos = (positions || []).filter(p => p.status === 'open');
+    const rows = openPos.map(p => {
+        const net = Number(p.net_pnl_usd || 0);
+        return `<tr>
+            <td><strong>${escapeHtml(p.symbol)}</strong><div class="muted" style="font-size:0.75rem;">${escapeHtml(String(p.exchange).toUpperCase())}</div></td>
+            <td class="mono">$${fmtNum(p.entry_spot_price, 4)} → $${fmtNum(p.current_spot_price, 4)}</td>
+            <td class="mono">$${fmtNum(p.entry_perp_price, 4)} → $${fmtNum(p.current_perp_price, 4)}</td>
+            <td class="num mono">$${fmtNum(p.notional_usd, 2)}</td>
+            <td class="num mono pos">+$${fmtNum(p.accrued_funding_usd, 4)}</td>
+            <td class="num mono ${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : ''}$${fmtNum(net, 4)}</td>
+            <td><span class="tag tag-positive">${t('对冲持仓中', 'OPEN HEDGED')}</span></td>
+        </tr>`;
+    });
+
+    for (const w of (wallets || [])) {
+        for (const [sym, qtyRaw] of Object.entries(w.perp_positions || {})) {
+            const qty = Number(qtyRaw || 0);
+            if (Math.abs(qty) <= 1e-7) continue;
+            rows.push(`<tr>
+                <td><strong>${escapeHtml(sym)}</strong><div class="muted" style="font-size:0.75rem;">${t('交易所实时永续仓位', 'Exchange Live Perp')}</div></td>
+                <td class="mono">${qty > 0 ? `${escapeHtml(String(w.exchange).toUpperCase())} LONG ${qty}` : '--'}</td>
+                <td class="mono">${qty < 0 ? `${escapeHtml(String(w.exchange).toUpperCase())} SHORT ${Math.abs(qty)}` : '--'}</td>
+                <td class="num mono">--</td>
+                <td class="num mono">--</td>
+                <td class="num mono">--</td>
+                <td><span class="tag tag-cyan">${t('账户实时同步', 'SYNCED')}</span></td>
+            </tr>`);
+        }
+    }
+
+    setText('adm-live-pos-meta', t(`${rows.length} 个在途仓位`, `${rows.length} Active Position(s)`));
+    setHtml('adm-live-positions-tbody', rows.join('') ||
+        `<tr><td colspan="7" class="muted">${t('当前空仓待命：实盘策略仅在双所扣费净差价 ≥ 开单门槛时才会瞬时双腿建仓。', 'Flat & standing by: orders fire only when dual-venue post-fee spread clears the trigger threshold.')}</td></tr>`
+    );
+    return rows.length;
+}
+
+/**
+ * 格式化成交回报的双腿或多腿成交明细摘要。
+ * @param {Array<object>} legs 成交腿数组
+ * @returns {string}
+ */
+function formatExecutionLegsHtml(legs) {
+    if (!Array.isArray(legs) || legs.length === 0) return '<span class="muted">--</span>';
+    return legs.map(l => {
+        const sideCls = l.side === 'buy' ? 'pos' : 'cyan-text';
+        return `<span class="mono" style="margin-right:10px;"><strong class="${sideCls}">${escapeHtml(String(l.side).toUpperCase())}</strong> ${escapeHtml(String(l.exchange).toUpperCase())} ${escapeHtml(l.symbol)} @ $${fmtNum(l.avg_fill_price, 4)} × ${l.filled_qty}</span>`;
+    }).join('<br/>');
+}
+
+/**
+ * 渲染实盘策略专属的双边成交与回滚流水表。
+ * @param {Array<object>} liveList 实盘策略视图列表
+ */
+function renderAdminLiveExecutionsTable(liveList) {
+    const merged = [];
+    for (const lv of (liveList || [])) {
+        for (const ex of (lv.recent_executions || [])) {
+            merged.push({ stratName: lv.name, stratId: lv.instance_id, exec: ex });
+        }
+    }
+    merged.sort((a, b) => Number(b.exec.timestamp_ms || 0) - Number(a.exec.timestamp_ms || 0));
+
+    setHtml('adm-live-execs-tbody', merged.slice(0, 25).map(row => {
+        const ex = row.exec;
+        const pnl = Number(ex.realized_pnl_usd || 0);
+        const stCls = ex.status === 'filled' ? 'tag-positive' : 'tag-warning';
+        return `<tr>
+            <td class="mono muted">${fmtTime(ex.timestamp_ms)}</td>
+            <td><strong>${escapeHtml(localizeName(row.stratName))}</strong><div class="mono muted" style="font-size:0.75rem;">${escapeHtml(row.stratId)}</div></td>
+            <td>${formatExecutionLegsHtml(ex.leg_results)}</td>
+            <td class="num mono">${fmtNum((Number(ex.total_latency_us || 0) / 1000), 1)} ms</td>
+            <td class="num mono">$${fmtNum(ex.total_fees_usd, 4)}</td>
+            <td class="num mono ${pnl >= 0 ? 'pos' : 'neg'}"><strong>${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}</strong></td>
+            <td><span class="tag ${stCls}">${escapeHtml(String(ex.status).toUpperCase())}</span></td>
+        </tr>`;
+    }).join('') || `<tr><td colspan="7" class="muted">${t('暂无实盘下单成交记录 — 上方策略卡片可实时观察盘口最高差价距 +8.00 bps 触发线的距离。', 'No live executions yet — watch live spread proximity to the trigger bar in the cards above.')}</td></tr>`);
+}
+
+/**
+ * 渲染「实盘运行看板」主页面：汇总实盘策略数、绑定交易所真实余额、成交/回滚/持仓计数与每套实盘策略实时卡片。
+ * @param {object} s 全局状态快照
+ */
+function renderAdminLiveMonitor(s) {
+    const liveList = s.live_strategies || [];
+    const wallets = s.wallets || [];
+    const execModeLive = s.stats?.execution_mode === 'live';
+
+    setText('adm-lm-mode-tag', execModeLive ? t('集群实盘已激活', 'Cluster LIVE') : t('全局模拟保护中', 'Paper Guard'));
+    setClass('adm-lm-mode-tag', `tag ${execModeLive ? 'tag-positive' : 'tag-warning'}`);
+    setText('adm-lm-count', t(`${liveList.length} 套运行中`, `${liveList.length} Active`));
+
+    const nodeSet = [...new Set(liveList.map(l => l.assigned_node_id).filter(Boolean))];
+    setText('adm-lm-node-sub', nodeSet.length
+        ? t(`承载节点: ${nodeSet.join(', ')}`, `Workers: ${nodeSet.join(', ')}`)
+        : t('当前未开启实盘阶段策略', 'No ProductionLive / CanaryLive strategies'));
+
+    const boundExSet = new Set();
+    liveList.forEach(l => (l.bound_exchanges || []).forEach(ex => boundExSet.add(ex)));
+    const relevantWallets = boundExSet.size > 0
+        ? wallets.filter(w => boundExSet.has(w.exchange))
+        : wallets;
+    const totalEq = relevantWallets.reduce((acc, w) => acc + Number(w.estimated_equity_usd || 0), 0);
+    setText('adm-lm-equity', `$${fmtNum(totalEq, 2)}`);
+    setText('adm-lm-wallets-sub', relevantWallets.length
+        ? relevantWallets.map(w => `${String(w.exchange).toUpperCase()} $${fmtNum(w.estimated_equity_usd, 2)}`).join(' · ')
+        : t('等待节点同步实盘交易所余额...', 'Waiting for live wallet balance sync...'));
+
+    const totalFilled = liveList.reduce((a, l) => a + Number(l.filled_trades_count || 0), 0);
+    const totalRb = liveList.reduce((a, l) => a + Number(l.rolled_back_trades_count || 0), 0);
+    const totalScanned = liveList.reduce((a, l) => a + Number(l.candidates_scanned_count || 0), 0);
+    const totalPnl = liveList.reduce((a, l) => a + Number(l.realized_pnl_usd || 0), 0);
+    const totalFees = liveList.reduce((a, l) => a + Number(l.cumulative_fees_usd || 0), 0);
+    const posCnt = renderAdminLivePositionsTable(s.positions || [], relevantWallets);
+
+    setText('adm-lm-trades', `${totalFilled} / ${totalRb} / ${posCnt}`);
+    setText('adm-lm-cand-sub', t(`累计扫描双所候选差价 ${totalScanned} 次`, `${totalScanned} candidate spreads scanned`));
+    setText('adm-lm-pnl', `${totalPnl >= 0 ? '+' : ''}$${fmtNum(totalPnl, 4)}`);
+    setClass('adm-lm-pnl', `kpi-value ${totalPnl >= 0 ? 'pos' : 'neg'}`);
+    setText('adm-lm-fees-sub', t(`累计交易所手续费: $${fmtNum(totalFees, 4)}`, `Cumulative Exchange Fees: $${fmtNum(totalFees, 4)}`));
+
+    if (liveList.length === 0) {
+        setHtml('adm-live-cards-grid', `<div class="panel" style="grid-column:1 / -1;"><div class="panel-body">` +
+            `<strong>${t('当前暂无处于「正式实盘」或「小额试跑」阶段的策略', 'No ProductionLive or CanaryLive strategies active')}</strong>` +
+            `<div class="muted" style="margin-top:6px;">${t('您可前往【策略列表】将已验证的影子策略升级为小额实盘或正式实盘。', 'Go to [Strategy List] to promote a verified ShadowPaper strategy to CanaryLive or ProductionLive.')}</div>` +
+            `<div style="margin-top:12px;"><button type="button" class="btn btn-tinted" onclick="switchView('adm-instances')">${t('前往策略列表', 'Go to Strategy List')}</button></div>` +
+        `</div></div>`);
+    } else {
+        setHtml('adm-live-cards-grid', liveList.map(renderSingleLiveStrategyCard).join(''));
+    }
+    renderAdminLiveExecutionsTable(liveList);
+}
+
+/**
+ * 打开任意单套策略（实盘或影子观测）的完整运行实况 Sheet 弹窗，拉取最新候选差价流水与专属成交回报。
+ * @param {string} instanceId 策略实例 ID
+ */
+async function openInstanceRuntimeModal(instanceId) {
+    setText('modal-inst-detail-title', `${t('策略运行实况详情', 'Strategy Live Runtime')} · ${instanceId}`);
+    setHtml('modal-inst-detail-body', `<div class="muted">${t('正在加载策略实时诊断与候选差价流水...', 'Loading real-time strategy diagnostics...')}</div>`);
+    openModal('modal-instance-detail');
+    try {
+        const res = await apiFetch(`/api/admin/instances/${encodeURIComponent(instanceId)}/runtime`);
+        if (!res || !res.detail) {
+            throw new Error(t('未找到该策略实例运行数据', 'Strategy runtime detail not found'));
+        }
+        const d = res.detail;
+        setText('modal-inst-detail-title', `${localizeName(d.name)} (${d.instance_id})`);
+        setHtml('modal-inst-detail-body', buildInstanceRuntimeModalHtml(d));
+    } catch (e) {
+        setHtml('modal-inst-detail-body', `<div class="neg">${escapeHtml(String(e?.message || e))}</div>`);
+    }
+}
+
+/**
+ * 组装单套策略实况弹窗的完整 HTML（复用实盘卡片指标并展开最近 12 条候选差价与 15 条成交记录）。
+ * @param {object} d 单策略运行实况视图
+ * @returns {string}
+ */
+function buildInstanceRuntimeModalHtml(d) {
+    const minBps = Number(d.min_net_spread_bps || 0);
+    const candRows = (d.recent_candidates || []).map(c => {
+        const sym = c.legs?.[0]?.symbol || '--';
+        const edge = Number(c.net_edge_bps || 0);
+        const hit = edge >= minBps;
+        const route = (c.legs || []).map(l => `${String(l.side).toUpperCase()} ${String(l.exchange).toUpperCase()} @ $${fmtNum(l.expected_price, 4)}`).join(' → ');
+        return `<tr>
+            <td class="mono muted">${fmtTime(c.detected_at_ms)}</td>
+            <td class="mono"><strong>${escapeHtml(sym)}</strong></td>
+            <td class="mono">${escapeHtml(route)}</td>
+            <td class="num mono">$${fmtNum(c.notional_usd, 2)}</td>
+            <td class="num mono ${hit ? 'pos' : 'cyan-text'}"><strong>+${fmtNum(edge, 2)} bps</strong></td>
+            <td><span class="tag ${hit ? 'tag-positive' : 'tag'}">${hit ? t('达标可触发', 'QUALIFIED') : t('低于门槛', 'SUB-THRESHOLD')}</span></td>
+        </tr>`;
+    }).join('') || `<tr><td colspan="6" class="muted">${t('暂无近期同路由候选差价记录', 'No recent candidate spreads recorded')}</td></tr>`;
+
+    const execRows = (d.recent_executions || []).map(ex => {
+        const pnl = Number(ex.realized_pnl_usd || 0);
+        return `<tr>
+            <td class="mono muted">${fmtTime(ex.timestamp_ms)}</td>
+            <td>${formatExecutionLegsHtml(ex.leg_results)}</td>
+            <td class="num mono">${fmtNum(Number(ex.total_latency_us || 0) / 1000, 1)} ms</td>
+            <td class="num mono">$${fmtNum(ex.total_fees_usd, 4)}</td>
+            <td class="num mono ${pnl >= 0 ? 'pos' : 'neg'}"><strong>${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}</strong></td>
+            <td><span class="tag ${ex.status === 'filled' ? 'tag-positive' : 'tag-warning'}">${escapeHtml(String(ex.status).toUpperCase())}</span></td>
+        </tr>`;
+    }).join('') || `<tr><td colspan="6" class="muted">${t('暂无成交记录', 'No executions yet')}</td></tr>`;
+
+    return `${renderSingleLiveStrategyCard(d, true)}
+        <div class="panel">
+            <div class="panel-header"><span class="panel-title">${t('最近捕获双所候选差价明细 (Top 12)', 'Recent Candidate Spreads (Top 12)')}</span></div>
+            <div class="panel-body flush table-scroll">
+                <table>
+                    <thead><tr><th>${t('时间', 'Time')}</th><th>${t('币对', 'Pair')}</th><th>${t('双腿方向与盘口价', 'Legs & Book Prices')}</th><th class="num">${t('测算名义额', 'Notional')}</th><th class="num">${t('扣费净差价', 'Net Edge')}</th><th>${t('状态', 'Gate')}</th></tr></thead>
+                    <tbody>${candRows}</tbody>
+                </table>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-header"><span class="panel-title">${t('本策略专属成交与回滚明细 (Top 15)', 'Strategy Execution Blotter (Top 15)')}</span></div>
+            <div class="panel-body flush table-scroll">
+                <table>
+                    <thead><tr><th>${t('时间', 'Time')}</th><th>${t('双腿成交均价与数量', 'Leg Fills')}</th><th class="num">${t('耗时', 'Latency')}</th><th class="num">${t('手续费', 'Fees')}</th><th class="num">${t('净盈亏', 'Net PnL')}</th><th>${t('状态', 'Status')}</th></tr></thead>
+                    <tbody>${execRows}</tbody>
+                </table>
+            </div>
+        </div>`;
+}
+
 function renderAdminInstances(instances) {
+    renderAdminLiveJumpBanner(latestState?.live_strategies || []);
     const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a]));
     const rules = latestState?.rules || [];
-    setHtml('adm-instances-tbody', instances.map(i => {
+    const sortedInstances = [...instances].sort((a, b) =>
+        stageSortRank(a.stage) - stageSortRank(b.stage) || String(a.instance_id).localeCompare(String(b.instance_id))
+    );
+    setHtml('adm-instances-tbody', sortedInstances.map(i => {
         const nextStage = i.stage === 'shadow_paper' ? 'canary_live' : (i.stage === 'canary_live' ? 'production_live' : 'shadow_paper');
         const btnTxt = i.stage === 'shadow_paper'
             ? t('升级为小额实盘', 'Promote to Canary')
@@ -4126,8 +4569,9 @@ function renderAdminInstances(instances) {
             <td class="num">$${fmtNum(i.realized_pnl_usd, 4)}</td>
             <td>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-xs btn-tinted" onclick="openInstanceRuntimeModal('${i.instance_id}')">${t('查看实况', 'Live View')}</button>
                     <button type="button" class="btn btn-xs" onclick="openInstanceModal('${i.instance_id}')">${t('编辑参数', 'Edit')}</button>
-                    <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="promoteInstance('${i.instance_id}', '${nextStage}')">${btnTxt}</button>
+                    <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="promoteInstance('${i.instance_id}', '${nextStage}')">${btnTxt}</button>
                     <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="deleteInstance('${i.instance_id}')">${t('删除', 'Delete')}</button>
                 </div>
             </td>
@@ -6619,11 +7063,27 @@ let lastWsRenderMs = 0;
 function ensureLatestStateParsed() {
     if (pendingWsRaw) {
         try {
-            latestState = JSON.parse(pendingWsRaw);
+            const incoming = JSON.parse(pendingWsRaw);
+            if (incoming && incoming._partial && latestState) {
+                latestState = Object.assign({}, latestState, incoming);
+            } else {
+                latestState = incoming;
+            }
         } catch (_) {}
         pendingWsRaw = null;
     }
     return latestState;
+}
+
+/**
+ * 在已建立的 WebSocket 连接上发送当前展示页面订阅指令，使后端仅按需推送当前页关注的数据切片。
+ * @param {string} viewId 当前激活视图 ID
+ */
+function sendWsViewSubscription(viewId) {
+    if (!viewId || !activeWs || activeWs.readyState !== WebSocket.OPEN) return;
+    try {
+        activeWs.send(JSON.stringify({ op: 'subscribe', view: viewId }));
+    } catch (_) {}
 }
 
 function isEditingWorkspaceControl() {
@@ -6960,7 +7420,8 @@ async function connectWebSocket() {
         // 滚动升级期间若旧后端尚未提供 ws-ticket 接口则平滑回退
     }
     if (!sessionToken) return;
-    const wsUrl = `${adminApiOrigin.replace(/^http/i, 'ws')}/ws?${queryAuth}`;
+    const viewParam = `view=${encodeURIComponent(currentView)}`;
+    const wsUrl = `${adminApiOrigin.replace(/^http/i, 'ws')}/ws?${queryAuth}&${viewParam}`;
     let ws;
     try {
         ws = new WebSocket(wsUrl);
@@ -6973,6 +7434,7 @@ async function connectWebSocket() {
     ws.onopen = () => {
         wsConnected = true;
         updateWsBadgeText();
+        sendWsViewSubscription(currentView);
     };
     ws.onmessage = ev => {
         scheduleWsRawUpdate(ev.data);
