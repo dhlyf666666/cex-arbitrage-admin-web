@@ -585,7 +585,7 @@
                             </div>
                             <div class="topbar-controls">
                                 <button type="button" class="btn" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 策略原理</button>
-                                <button type="button" class="btn btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">开启 13 算法影子观测</button>
+                                <button type="button" class="btn btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">一键部署 14 算法影子观测</button>
                                 <button type="button" class="btn btn-primary btn-admin" data-perm="strategy_edit" onclick="openInstanceModal(null)">+ 新建策略</button>
                             </div>
                         </div>
@@ -607,7 +607,10 @@
                             <div class="toolbar-left">
                                 <span id="adm-algo-leaderboard-meta" class="panel-meta">按真实盘口扣费后净赚钱信号次数降序排名</span>
                             </div>
-                            <button type="button" class="btn btn-xs" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 查看算法说明</button>
+                            <div class="topbar-controls">
+                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">一键部署 14 算法影子观测</button>
+                                <button type="button" class="btn btn-xs" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 查看算法说明</button>
+                            </div>
                         </div>
                         <div class="panel-body flush table-scroll">
                             <table>
@@ -641,7 +644,7 @@
                             <div class="kpi-card">
                                 <div class="kpi-top"><span class="kpi-label">已落盘训练样本</span></div>
                                 <div id="adm-qfs-rows" class="kpi-value">0</div>
-                                <div id="adm-qfs-cols" class="kpi-sub">26 列 (18 维特征 + 5 维扣费标签)</div>
+                                <div id="adm-qfs-cols" class="kpi-sub">30 列 (22 维特征 + 5 维扣费标签)</div>
                             </div>
                             <div class="kpi-card">
                                 <div class="kpi-top"><span class="kpi-label">列式磁盘总占用</span></div>

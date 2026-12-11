@@ -189,7 +189,7 @@ const ADMIN_PAGE_META = {
     'adm-leaderboard': {
         path: '策略与量化 / 算法对比榜',
         title: '算法对比榜',
-        desc: '按真实盘口扣除双边手续费后的净赚钱信号次数，同台对比全部 13 套套利与量化算法。'
+        desc: '按真实盘口扣除双边手续费后的净赚钱信号次数，同台对比全部 14 套套利与量化算法。'
     },
     'adm-quant-ml': {
         path: '策略与量化 / AI 模型与验真',
@@ -209,12 +209,12 @@ const ADMIN_PAGE_META = {
     'adm-accounts': {
         path: '交易所与币池 / 交易所账户',
         title: '交易所账户',
-        desc: '配置 5 大交易所账号、VIP 费率、AES-256 加密密钥与热连接延迟校准。'
+        desc: '配置 6 大交易所账号、VIP 费率、AES-256 加密密钥与热连接延迟校准。'
     },
     'adm-catalog': {
         path: '交易所与币池 / 币对同步矩阵',
         title: '币对同步矩阵',
-        desc: '一键同步 5 大交易所现货与永续合约上架目录，快速检索可跨所套利币对。'
+        desc: '一键同步 6 大交易所现货与永续合约上架目录，快速检索可跨所套利币对。'
     },
     'adm-wallets': {
         path: '交易所与币池 / 单币充提开关',
@@ -297,7 +297,7 @@ const ADMIN_PAGE_META_EN = {
     'adm-leaderboard': {
         path: 'Strategies & Quant / Leaderboard',
         title: 'Algorithm Leaderboard',
-        desc: 'Compare all 13 arbitrage and quant algorithms ranked by post-fee profitable signals.'
+        desc: 'Compare all 14 arbitrage and quant algorithms ranked by post-fee profitable signals.'
     },
     'adm-quant-ml': {
         path: 'Strategies & Quant / AI Model & Markout',
@@ -3396,8 +3396,8 @@ function renderAdminAlgorithmLeaderboard(algoStats) {
     const activeCnt = rows.filter(r => Number(r.opportunities_count || 0) > 0).length;
     const totalHits = rows.reduce((s, r) => s + Number(r.opportunities_count || 0), 0);
     setText('adm-algo-leaderboard-meta', t(
-        `已纳入 13 大算法（9 套套利 + 3 套规则量化 + 1 套自进化 GBDT）对比 · ${activeCnt} 类算法累计捕获 ${totalHits} 次机会`,
-        `13 Algorithms (9 Arbitrage + 3 Rule Quant + 1 Auto-GBDT) · ${activeCnt} active captured ${totalHits} signals`
+        `已纳入 14 大算法（9 套套利 + 4 套规则量化 + 1 套自进化 GBDT）对比 · ${activeCnt} 类算法累计捕获 ${totalHits} 次机会`,
+        `14 Algorithms (9 Arbitrage + 4 Rule Quant + 1 Auto-GBDT) · ${activeCnt} active captured ${totalHits} signals`
     ));
 
     setHtml(tb, rows.map((r, idx) => {
@@ -3427,27 +3427,35 @@ function renderAdminAlgorithmLeaderboard(algoStats) {
     }).join(''));
 }
 
+/**
+ * 一键部署全部 14 套套利与量化算法的零下单 ShadowPaper 观测矩阵（含 Hyperliquid 链上强平瀑布与跨资产币对）。
+ */
 async function deployObservationMatrix() {
     try {
-        const res = await apiJson('POST', '/api/admin/strategies/deploy-observation-matrix', {
-            max_usdt_pairs: 24
+        const res = await apiFetch('/api/admin/strategies/deploy-observation-matrix', {
+            method: 'POST',
+            body: JSON.stringify({ max_usdt_pairs: 24 })
         });
         const rep = res?.report || {};
         const usdtCnt = (rep.usdt_symbols_activated || []).length;
         const crossCnt = (rep.cross_and_stable_symbols_activated || []).length;
         const instCnt = (rep.observation_instances_deployed || []).length;
-        toast(t(
+        showToast(t(
             `已部署 ${instCnt} 套算法影子观测实例（0 下单），覆盖 ${usdtCnt} 个活跃 USDT 币对 + ${crossCnt} 个交叉/稳定币桥梁对`,
             `Deployed ${instCnt} ShadowPaper observation algorithms across ${usdtCnt} USDT pairs + ${crossCnt} cross/stable pairs`
         ));
         if (latestState) {
             if (Array.isArray(res.rules)) latestState.rules = res.rules;
             if (Array.isArray(res.instances)) latestState.instances = res.instances;
+            if (Array.isArray(res.algorithm_stats)) latestState.algorithm_stats = res.algorithm_stats;
             if (res.subscriptions) latestState.subscriptions = res.subscriptions;
+            setText('badge-instances', (latestState.instances || []).length);
             renderAdminInstances(latestState.instances || []);
+            renderAdminAlgorithmLeaderboard(latestState.algorithm_stats || []);
+            applyRbacUiLocks();
         }
     } catch (e) {
-        toast(String(e?.message || e), true);
+        showToast(String(e?.message || e), true);
     }
 }
 
@@ -3463,12 +3471,12 @@ function renderAdminQuantFeatureStore(fsSnap) {
     const files = Array.isArray(fs.files) ? fs.files : [];
     const pending = Number(fs.pending_alignment_rows || 0);
     const tracked = Number(fs.active_symbols_tracked || 0);
-    const cols = Number(fs.feature_columns_count || 26);
+    const cols = Number(fs.feature_columns_count || 30);
 
     setText('adm-qfs-rows', rowsTotal.toLocaleString());
     setText('adm-qfs-cols', t(
-        `${cols} 列 (18 维特征 + 5 维真实扣费标签) · 追踪 ${tracked} 个 USDT 合约`,
-        `${cols} Cols (18 Features + 5 Post-Fee Labels) · ${tracked} Perp Pairs`
+        `${cols} 列 (22 维特征 + 5 维真实扣费标签) · 追踪 ${tracked} 个 USDT 合约`,
+        `${cols} Cols (22 Features + 5 Post-Fee Labels) · ${tracked} Perp Pairs`
     ));
     setText('adm-qfs-disk', `${fmtNum(diskMb, 2)} MB`);
     setText('adm-qfs-files-cnt', t(
@@ -3543,9 +3551,15 @@ function renderAdminQuantFeatureStore(fsSnap) {
     }
 }
 
+/**
+ * 手动触发服务端纯 Rust 直方图 GBDT 自动训练与样本外盲测门禁校验。
+ */
 async function triggerQuantAutoTrain() {
     try {
-        const res = await apiJson('POST', '/api/admin/quant/auto-train', {});
+        const res = await apiFetch('/api/admin/quant/auto-train', {
+            method: 'POST',
+            body: JSON.stringify({})
+        });
         if (res?.feature_store && latestState) {
             latestState.quant_feature_store = res.feature_store;
             renderAdminQuantFeatureStore(res.feature_store);
@@ -3553,9 +3567,9 @@ async function triggerQuantAutoTrain() {
         const msg = res?.ml_auto_train?.gate_summary
             || res?.message
             || t('已触发 GBDT 训练与样本外门禁校验', 'Triggered GBDT training & OOS gate validation');
-        toast(msg);
+        showToast(msg);
     } catch (e) {
-        toast(String(e?.message || e), true);
+        showToast(String(e?.message || e), true);
     }
 }
 
@@ -3578,9 +3592,9 @@ async function downloadQuantParquetFile(fileName) {
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
-        toast(t(`已下载列式特征文件 ${fileName}`, `Downloaded Parquet file ${fileName}`));
+        showToast(t(`已下载列式特征文件 ${fileName}`, `Downloaded Parquet file ${fileName}`));
     } catch (e) {
-        toast(String(e?.message || e), true);
+        showToast(String(e?.message || e), true);
     }
 }
 
@@ -5455,7 +5469,7 @@ async function syncLiveCatalog(exchangeOrAll = 'all') {
     const allBtn = document.getElementById('btn-sync-all-venues');
     if (allBtn && target === 'all') {
         allBtn.disabled = true;
-        allBtn.textContent = t('正在同步 5 大交易所...', 'Syncing 5 Exchanges...');
+        allBtn.textContent = t('正在同步 6 大交易所...', 'Syncing 6 Exchanges...');
     }
     renderVenueSyncCards();
     try {
@@ -5470,7 +5484,7 @@ async function syncLiveCatalog(exchangeOrAll = 'all') {
         _syncingVenues.delete(target);
         if (allBtn && target === 'all') {
             allBtn.disabled = false;
-            allBtn.textContent = t('一键同步全部 5 大交易所', 'Sync All 5 Exchanges');
+            allBtn.textContent = t('一键同步全部 6 大交易所', 'Sync All 6 Exchanges');
         }
         renderVenueSyncCards();
     }

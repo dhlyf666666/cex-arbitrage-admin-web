@@ -130,8 +130,12 @@ assert.ok(
 assert.ok(
     js.includes("hyperliquid: 'ap-northeast-1'")
         && js.includes('/api/admin/treasury/hlp-vault/transfer')
-        && js.includes('function renderHlpVaultCard('),
-    'Missing Hyperliquid region mapping or HLP Vault transfer handlers in admin.js'
+        && js.includes('function renderHlpVaultCard(')
+        && js.includes('14 大算法')
+        && html.includes('一键部署 14 算法影子观测')
+        && !js.includes('apiJson(')
+        && !/\btoast\(/.test(js),
+    'Missing Hyperliquid/14-algo copy, deploy button, or found undefined apiJson/toast helper call in admin.js'
 );
 
 // 7. Must contain ZERO observation-desk views, ZERO portal switchers, ZERO simulated role dropdowns
