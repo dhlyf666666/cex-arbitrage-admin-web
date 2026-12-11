@@ -341,6 +341,7 @@
                                     <option value="bybit">仅看 Bybit</option>
                                     <option value="astralx">仅看 AstralX</option>
                                     <option value="hotcoin">仅看 Hotcoin (热币)</option>
+                                    <option value="hyperliquid">仅看 Hyperliquid (链上 L1)</option>
                                 </select>
                                 <div id="gateway-pills" class="gateway-strip"></div>
                             </div>
@@ -433,10 +434,10 @@
                     <div id="panel-venue-sync-center" class="panel">
                         <div class="panel-header">
                             <div>
-                                <span class="panel-title">5 大交易所上架目录同步状态</span>
+                                <span class="panel-title">6 大交易所上架目录同步状态</span>
                                 <span id="catalog-global-totals" class="panel-meta" style="margin-left:8px;"></span>
                             </div>
-                            <button id="btn-sync-all-venues" type="button" class="btn btn-admin" onclick="syncLiveCatalog('all')">一键同步全部 5 大交易所</button>
+                            <button id="btn-sync-all-venues" type="button" class="btn btn-admin" onclick="syncLiveCatalog('all')">一键同步全部 6 大交易所</button>
                         </div>
                         <div class="panel-body">
                             <div id="venue-sync-cards-grid" class="venue-sync-grid"></div>
@@ -465,7 +466,7 @@
                         <div class="panel-body flush table-scroll">
                             <table>
                                 <thead>
-                                    <tr><th>交易币对</th><th>Binance</th><th>OKX</th><th>Bybit</th><th>AstralX</th><th>Hotcoin</th><th>可运行策略</th><th>操作</th></tr>
+                                    <tr><th>交易币对</th><th>Binance</th><th>OKX</th><th>Bybit</th><th>AstralX</th><th>Hotcoin</th><th>Hyperliquid</th><th>可运行策略</th><th>操作</th></tr>
                                 </thead>
                                 <tbody id="pair-matrix-tbody"></tbody>
                             </table>
@@ -486,6 +487,7 @@
                                     <option value="bybit">Bybit</option>
                                     <option value="astralx">AstralX</option>
                                     <option value="hotcoin">Hotcoin</option>
+                                    <option value="hyperliquid">Hyperliquid</option>
                                 </select>
                                 <select id="filter-wallet-status" class="role-select" onchange="onWalletFilterInput()">
                                     <option value="all">全部充提状态</option>
@@ -521,6 +523,7 @@
                                     <option value="bybit">Bybit</option>
                                     <option value="astralx">AstralX</option>
                                     <option value="hotcoin">Hotcoin</option>
+                                    <option value="hyperliquid">Hyperliquid</option>
                                 </select>
                                 <select id="filter-catalog-quote" class="role-select" onchange="onCatalogSpecFilterInput()">
                                     <option value="ALL">全部计价币</option>
@@ -738,14 +741,92 @@
                         <div class="panel-header"><span class="panel-title">发起跨交易所资金调拨</span></div>
                         <div class="panel-body">
                             <div class="form-grid">
-                                <div class="field"><label>从哪个交易所转出</label><select id="tx-from"><option value="okx">OKX (欧易)</option><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="astralx">AstralX</option><option value="hotcoin">Hotcoin (热币)</option></select></div>
-                                <div class="field"><label>转入到哪个交易所</label><select id="tx-to"><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="okx">OKX (欧易)</option><option value="astralx">AstralX</option><option value="hotcoin">Hotcoin (热币)</option></select></div>
-                                <div class="field"><label>划转币种</label><select id="tx-asset"><option value="USDT">USDT</option><option value="ETH">ETH</option><option value="SOL">SOL</option><option value="BTC">BTC</option></select></div>
-                                <div class="field"><label>划转数量</label><input id="tx-amt" type="number" value="15000" /><span class="field-hint">系统将自动匹配双端开放且手续费最低的转账网络。</span></div>
+                                <div class="field"><label>从哪个交易所转出</label><select id="tx-from"><option value="okx">OKX (欧易)</option><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="astralx">AstralX</option><option value="hotcoin">Hotcoin (热币)</option><option value="hyperliquid">Hyperliquid (Arbitrum L1)</option></select></div>
+                                <div class="field"><label>转入到哪个交易所</label><select id="tx-to"><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="okx">OKX (欧易)</option><option value="astralx">AstralX</option><option value="hotcoin">Hotcoin (热币)</option><option value="hyperliquid">Hyperliquid (Arbitrum L1)</option></select></div>
+                                <div class="field"><label>划转币种</label><select id="tx-asset"><option value="USDT">USDT</option><option value="USDC">USDC</option><option value="ETH">ETH</option><option value="SOL">SOL</option><option value="BTC">BTC</option></select></div>
+                                <div class="field"><label>划转数量</label><input id="tx-amt" type="number" value="15000" /><span class="field-hint">系统将自动匹配双端开放且手续费最低的转账网络（Hyperliquid 原生支持 Arbitrum USDC）。</span></div>
                             </div>
                             <div class="form-actions">
                                 <button class="btn btn-admin" onclick="initiateProtectedTransfer()">提交跨所资金划转</button>
                             </div>
+                        </div>
+                    </div>
+
+                    <div class="panel" id="panel-hlp-vault">
+                        <div class="panel-header">
+                            <div>
+                                <span class="panel-title">Hyperliquid 官方做市金库 (HLP Vault · 被动做市清算分红)</span>
+                                <span id="hlp-mode-badge" class="tag tag-cyan" style="margin-left:8px;">本地模拟盘</span>
+                            </div>
+                            <button type="button" class="btn btn-xs btn-tinted" onclick="refreshHlpVaultTelemetry()">同步金库状态</button>
+                        </div>
+                        <div class="panel-body">
+                            <div class="kpi-strip-4" style="margin-bottom:16px;">
+                                <div class="kpi-card">
+                                    <div class="kpi-top"><span class="kpi-label">实时年化收益率 (APR)</span></div>
+                                    <div id="hlp-apr" class="kpi-value pos">0.00%</div>
+                                    <div id="hlp-vault-addr" class="kpi-sub mono">0xdfc2...e10df303</div>
+                                </div>
+                                <div class="kpi-card">
+                                    <div class="kpi-top"><span class="kpi-label">金库总锁仓规模 (TVL)</span></div>
+                                    <div id="hlp-tvl" class="kpi-value">$0</div>
+                                    <div id="hlp-sync-meta" class="kpi-sub">等待同步 L1 官方金库指标</div>
+                                </div>
+                                <div class="kpi-card">
+                                    <div class="kpi-top"><span class="kpi-label">已存入金库权益 (USDC)</span></div>
+                                    <div id="hlp-equity" class="kpi-value">$0.00</div>
+                                    <div id="hlp-wallet-sub" class="kpi-sub">已纳入受保护总净值（防误触日亏损停机）</div>
+                                </div>
+                                <div class="kpi-card">
+                                    <div class="kpi-top">
+                                        <span class="kpi-label">4 天 (96h) 赎回锁定期</span>
+                                        <span id="hlp-lockup-badge" class="tag">无锁仓</span>
+                                    </div>
+                                    <div id="hlp-lockup-val" class="kpi-value">可随时存入</div>
+                                    <div id="hlp-lockup-sub" class="kpi-sub">每次存入后重置 96 小时赎回解锁倒计时</div>
+                                </div>
+                            </div>
+
+                            <div class="form-grid" style="align-items:end;">
+                                <div class="field">
+                                    <label>划转方向</label>
+                                    <div class="inline-seg" id="seg-hlp-dir" role="group" aria-label="HLP 金库划转方向">
+                                        <button type="button" class="inline-seg-btn active" aria-pressed="true" data-dir="deposit" onclick="setHlpTransferDirection(true)">存入 USDC (Deposit)</button>
+                                        <button type="button" class="inline-seg-btn" aria-pressed="false" data-dir="withdraw" onclick="setHlpTransferDirection(false)">赎回 USDC (Withdraw)</button>
+                                    </div>
+                                </div>
+                                <div class="field">
+                                    <label for="hlp-amt">划转金额 (USDC，最低 5 USDC)</label>
+                                    <input id="hlp-amt" type="number" min="5" step="10" value="1000" />
+                                    <span class="field-hint">实盘 L1 签名划转需主钱包私钥（Agent 交易子钥仅限订单/撤单）；模拟盘自动模拟 96h 锁仓账本。</span>
+                                </div>
+                            </div>
+                            <div id="wrap-hlp-lockup-confirm" class="checkbox-group" style="margin-top:12px;">
+                                <label class="check-pill">
+                                    <input id="hlp-confirm-lockup" type="checkbox" />
+                                    <span>我已知晓 Hyperliquid 官方 HLP 金库每次存入后需锁定满 4 天（96 小时）方可赎回</span>
+                                </label>
+                            </div>
+                            <div class="form-actions">
+                                <button id="btn-hlp-submit" type="button" class="btn btn-admin" data-perm="super_admin" onclick="submitHlpVaultTransfer()">执行 HLP 存入</button>
+                            </div>
+
+                            <details class="apple-disclosure" style="margin-top:14px;">
+                                <summary class="apple-disclosure-summary">
+                                    <span class="apple-disclosure-title-wrap">
+                                        <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
+                                        <span>查看最近 HLP 金库划转审计记录</span>
+                                    </span>
+                                </summary>
+                                <div class="apple-disclosure-inner">
+                                    <div class="panel-body flush table-scroll">
+                                        <table>
+                                            <thead><tr><th>时间</th><th>方向</th><th class="num">金额 (USDC)</th><th>执行通道</th><th>状态</th><th>解锁时间 / 备注</th></tr></thead>
+                                            <tbody id="hlp-transfers-tbody"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </details>
                         </div>
                     </div>
 
@@ -834,6 +915,7 @@
                                 <button class="btn btn-xs btn-danger" data-perm="risk_ceiling" onclick="toggleVenueIsolation('bybit')">临时隔离/恢复 Bybit</button>
                                 <button class="btn btn-xs btn-danger" data-perm="risk_ceiling" onclick="toggleVenueIsolation('astralx')">临时隔离/恢复 AstralX</button>
                                 <button class="btn btn-xs btn-danger" data-perm="risk_ceiling" onclick="toggleVenueIsolation('hotcoin')">临时隔离/恢复 Hotcoin</button>
+                                <button class="btn btn-xs btn-danger" data-perm="risk_ceiling" onclick="toggleVenueIsolation('hyperliquid')">临时隔离/恢复 Hyperliquid</button>
                             </div>
                         </div>
                         <div class="panel-body">
@@ -1246,6 +1328,12 @@
                         <label class="check-pill"><input type="checkbox" value="hotcoin->okx" /> 禁止 Hotcoin买 → OKX卖</label>
                         <label class="check-pill"><input type="checkbox" value="bybit->hotcoin" /> 禁止 Bybit买 → Hotcoin卖</label>
                         <label class="check-pill"><input type="checkbox" value="hotcoin->bybit" /> 禁止 Hotcoin买 → Bybit卖</label>
+                        <label class="check-pill"><input type="checkbox" value="binance->hyperliquid" /> 禁止 Binance买 → Hyperliquid卖</label>
+                        <label class="check-pill"><input type="checkbox" value="hyperliquid->binance" /> 禁止 Hyperliquid买 → Binance卖</label>
+                        <label class="check-pill"><input type="checkbox" value="okx->hyperliquid" /> 禁止 OKX买 → Hyperliquid卖</label>
+                        <label class="check-pill"><input type="checkbox" value="hyperliquid->okx" /> 禁止 Hyperliquid买 → OKX卖</label>
+                        <label class="check-pill"><input type="checkbox" value="bybit->hyperliquid" /> 禁止 Bybit买 → Hyperliquid卖</label>
+                        <label class="check-pill"><input type="checkbox" value="hyperliquid->bybit" /> 禁止 Hyperliquid买 → Bybit卖</label>
                     </div>
                 </div>
 
@@ -1282,6 +1370,7 @@
                             <option value="bybit">Bybit</option>
                             <option value="astralx">AstralX (OpenAPI V10)</option>
                             <option value="hotcoin">Hotcoin (热币 Global)</option>
+                            <option value="hyperliquid">Hyperliquid (链上 L1 订单簿)</option>
                         </select>
                     </div>
                     <div class="field">
@@ -1366,7 +1455,7 @@
                         <input id="inst-name" type="text" placeholder="例如：Binance BTC 三角套利 / OKX BTC 期现吃息" />
                     </div>
                     <div class="field">
-                        <label>策略模型类型 (13 大套利与规则量化模型)</label>
+                        <label>策略模型类型 (15 大套利与规则量化模型)</label>
                         <select id="inst-archetype" onchange="onInstArchetypeChange()">
                             <option value="spatial_taker_taker">1. 跨所现货极速搬砖 (双边现货吃单 IOC)</option>
                             <option value="spatial_maker_taker">2. 主从被动挂单对冲 (Maker-Taker 省手续费)</option>
@@ -1382,6 +1471,7 @@
                             <option value="quant_obi_reversal">12. [量化] 微观盘口失衡与超调反转 (OBI+ZScore)</option>
                             <option value="quant_vol_breakout">13. [量化] 波动率通道突破与跨所共振 CTA</option>
                             <option value="quant_ml_gbdt">14. [量化] 机器学习自进化 GBDT (自动训练+样本外门禁)</option>
+                            <option value="quant_hl_cascade">15. [量化] Hyperliquid 链上强平瀑布与拥挤反转 (OI+预言机溢价)</option>
                         </select>
                     </div>
                     <div class="field">

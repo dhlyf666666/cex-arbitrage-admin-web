@@ -29,7 +29,8 @@ for (const stratKey of [
     'quant_xs_momentum',
     'quant_obi_reversal',
     'quant_vol_breakout',
-    'quant_ml_gbdt'
+    'quant_ml_gbdt',
+    'quant_hl_cascade'
 ]) {
     assert.ok(js.includes(stratKey), `Missing strategy guide definition for ${stratKey}`);
 }
@@ -116,6 +117,21 @@ assert.ok(
         && js.includes("'Hotcoin Global Master'")
         && js.includes("'HOTCOIN'"),
     'Missing Hotcoin Global region mapping or localization in admin.js'
+);
+
+// 6d. Must include full Hyperliquid L1 & HLP Vault integration (EIP-712 credential labels, 4-day lockup guard, quant_hl_cascade)
+assert.ok(
+    html.includes('<option value="hyperliquid">Hyperliquid (链上 L1 订单簿)</option>')
+        && html.includes('id="panel-hlp-vault"')
+        && html.includes('id="hlp-confirm-lockup"')
+        && html.includes('value="quant_hl_cascade"'),
+    'Missing Hyperliquid L1 account option, HLP Vault panel, 4-day lockup checkbox, or quant_hl_cascade archetype in admin-web index.html'
+);
+assert.ok(
+    js.includes("hyperliquid: 'ap-northeast-1'")
+        && js.includes('/api/admin/treasury/hlp-vault/transfer')
+        && js.includes('function renderHlpVaultCard('),
+    'Missing Hyperliquid region mapping or HLP Vault transfer handlers in admin.js'
 );
 
 // 7. Must contain ZERO observation-desk views, ZERO portal switchers, ZERO simulated role dropdowns

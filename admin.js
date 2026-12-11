@@ -515,7 +515,8 @@ const ARCH_LABELS = {
     quant_xs_momentum: '量化多空截面强弱对冲',
     quant_obi_reversal: '量化微观盘口失衡反转',
     quant_vol_breakout: '量化波动率突破共振 CTA',
-    quant_ml_gbdt: '量化机器学习自进化 GBDT'
+    quant_ml_gbdt: '量化机器学习自进化 GBDT',
+    quant_hl_cascade: '量化链上强平瀑布与拥挤反转'
 };
 
 const ARCH_LABELS_EN = {
@@ -532,7 +533,8 @@ const ARCH_LABELS_EN = {
     quant_xs_momentum: 'Quant Cross-Sectional L/S Momentum',
     quant_obi_reversal: 'Quant Micro OBI & Z-Score Reversal',
     quant_vol_breakout: 'Quant Volatility Breakout CTA',
-    quant_ml_gbdt: 'Quant Self-Evolving GBDT ML'
+    quant_ml_gbdt: 'Quant Self-Evolving GBDT ML',
+    quant_hl_cascade: 'Quant On-Chain OI Liquidation Cascade'
 };
 
 function archLabel(k) {
@@ -714,6 +716,16 @@ const STRATEGY_GUIDES = {
         example: `系统积累达标样本后自动按时间轴切分前 70% 训练、中间 15 分钟隔离防穿越、后 30% 盲测；只有盲测扣完双边手续费与点差仍净赚 ≥ +0.50 bps 且胜率 ≥ 50.5% 时才自动上线推理。`,
         prepAndParams: `• <strong>全自动闭环</strong>：无需下载或部署 Python，峰值训练内存 &lt; 15 MB，每 6 小时自动滚动重训适应最新行情。`,
         pitfalls: `• 样本尚未攒够或市场处于无序噪音期时，样本外门禁会自动拦截新模型上线，杜绝过拟合模型盲目交易。`
+    },
+    quant_hl_cascade: {
+        title: 'Hyperliquid 链上强平瀑布与多空拥挤反转（链上透明 OI + 预言机溢价）',
+        oneLiner: '直接读取 Hyperliquid L1 链上公开透明的未平仓合约量（Open Interest）、预言机溢价（Oracle Premium）与 1 小时高频资金费率，精准捕捉连环爆仓出清后的均值回归及极端杠杆拥挤衰竭。',
+        example: `中心化交易所（CEX）的爆仓与真实持仓变化有延迟黑盒，而 <strong>Hyperliquid 所有仓位与强平都在 L1 链上实时透明广播</strong>：<br/>
+• <strong>形态 1（连环强平出清反弹）</strong>：<code>SOL</code> 1 分钟急砸 -30 bps，同时系统监测到 Hyperliquid 链上 <strong>OI 1 分钟骤降 -1.8%</strong>（高倍多头已被彻底强平出清），且 L2 买盘前 5 档重新垫厚吸收余压，立即反向做多吃强平超调回归！<br/>
+• <strong>形态 2（极端杠杆拥挤衰竭）</strong>：1 小时资金费率飙至 <strong>+2.5 bps/h（年化 &gt;210%）</strong>、预言机正溢价高企且 5m OI 急速膨胀后开始拐头跌破，顺势捕捉多头踩踏回落。<br/>
+• <strong>跨资产扩展</strong>：同步支持 <code>PAXG/USDT</code>（7×24h 链上黄金）与 <code>HYPE/USDT</code> 跨 CEX 价差、1 小时资金费套利及【资金与划转】页官方 HLP 金库被动做市分红。`,
+        prepAndParams: `• <strong>资金准备</strong>：Hyperliquid 账户充值 <strong>Arbitrum USDC</strong>（系统自动按实时 <code>USDC/USDT</code> 盘口汇率折算跨所价差，防稳定币汇差误报），建议绑定 <strong>API Agent 交易子私钥</strong>。<br/>• <strong>建议参数</strong>：最低扣费净利 <strong>6.0 ~ 10.0 bps</strong>，深度选 <strong>20 档 (L2Top20)</strong>。`,
+        pitfalls: `• 必须等链上 OI 实质骤降（强平已完成）且 L2 盘口逆向挂单吸收确认后才入场，绝不在 OI 尚未出清的下跌中继盲目接刀。`
     }
 };
 
@@ -887,6 +899,13 @@ Using <strong>Dual-Anchor Consensus</strong>, the sniper verifies global fair va
         example: `Enforces chronological 70% Train -> 15m Embargo -> 30% Blind OOS validation; automatically rejects models that fail post-fee profitability on unseen future ticks.`,
         prepAndParams: `• Zero Python dependencies (&lt;15 MB peak RAM); pure <strong>USDT Perp margin</strong>; automatic 6-hour rolling retrain.`,
         pitfalls: `• Stays silent during initial sample accumulation or noisy regimes where OOS net edge is below +0.50 bps.`
+    },
+    quant_hl_cascade: {
+        title: 'Hyperliquid On-Chain OI Liquidation Cascade & Funding Crowding Reversal',
+        oneLiner: 'Ingests Hyperliquid L1 transparent Open Interest (OI), Oracle Premium, and 1-hour funding rates to capture post-liquidation exhaustion bounces and crowded-leverage unwinds.',
+        example: `Detects >=0.60% 1-minute OI flushes paired with >=16 bps price dislocations and L2 Top-5 passive orderbook absorption, plus 24/7 PAXG/USDT & HYPE/USDT cross-venue pricing normalized by live USDC/USDT FX.`,
+        prepAndParams: `• Deposit <strong>USDC on Hyperliquid L1</strong> (configure 0x Master Wallet + 0x EIP-712 Agent Sub-Key); Min Net Edge <strong>6.0 ~ 10.0 bps</strong>; Depth <strong>L2 Top-20</strong>.`,
+        pitfalls: `• Requires verified OI flush + L2 OBI absorption before entry so unexhausted waterfalls are never caught prematurely.`
     }
 };
 
@@ -988,6 +1007,13 @@ const STRATEGY_DEPLOY_SPECS = {
         latency: '• <strong>推荐延迟</strong>：<strong>≤ 30~60 ms</strong>（微秒级扁平树内存推理）。',
         minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $800 纯 USDT</strong>。',
         defaultCfg: '• <strong>默认门禁</strong>：最低 1,200 条对齐样本首训 ｜ 15m 隔离带 ｜ 样本外扣费净利 <strong>≥ +0.50 bps</strong> 自动热替换。'
+    },
+    quant_hl_cascade: {
+        badge: '链上透明 OI · 强平瀑布捕手',
+        prereq: '• <strong>账户与签名</strong>：Hyperliquid 账户配置 <code>0x</code> 主钱包地址与 <strong>EIP-712 Agent 交易子私钥</strong>（零提币风险，Maker 仅 1.5 bps / Taker 4.5 bps）。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 15~35 ms</strong>（推荐东京 ap-northeast-1 节点直连 Hyperliquid API 边缘）。',
+        minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $800 USDC</strong>（可与 CEX USDT 永续联动套利，系统自动按实时 USDC/USDT 汇率折算）。',
+        defaultCfg: '• <strong>推荐参数</strong>：1m 链上 OI 骤降 <strong>≥ 0.60%</strong> + L2 吸收确认 ｜ 最低扣费净利 <strong>6.0 bps</strong> ｜ 深度 <strong>20 档</strong>。'
     }
 };
 
@@ -1089,6 +1115,13 @@ const STRATEGY_DEPLOY_SPECS_EN = {
         latency: '• <strong>Target RTT</strong>: <strong>≤ 30~60 ms</strong>.',
         minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDT</strong>.',
         defaultCfg: '• <strong>Defaults</strong>: Auto-trains at ≥1,200 rows &amp; every 6h ｜ 15m Embargo ｜ OOS Net Edge <strong>≥ +0.50 bps</strong>.'
+    },
+    quant_hl_cascade: {
+        badge: 'Transparent L1 OI · Cascade Reversal',
+        prereq: '• Hyperliquid <code>0x</code> wallet + <strong>EIP-712 Agent Sub-Key</strong> (1.5 bps Maker / 4.5 bps Taker; live USDC/USDT FX normalized).',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 15~35 ms</strong> (Tokyo ap-northeast-1 recommended).',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDC</strong>.',
+        defaultCfg: '• <strong>Defaults</strong>: 1m OI Flush <strong>≥ 0.60%</strong> + OBI5 Absorption ｜ Min Net Edge <strong>6.0 bps</strong> ｜ Depth <strong>L2 Top-20</strong>.'
     }
 };
 
@@ -1176,13 +1209,14 @@ const GUIDE_CATEGORY_GROUPS = {
         ]
     },
     quant: {
-        zh: '量化与 AI (4)',
-        en: 'Quant & AI (4)',
+        zh: '量化与 AI (5)',
+        en: 'Quant & AI (5)',
         items: [
             { key: 'quant_xs_momentum', zh: '量化截面多空', en: 'XS Momentum' },
             { key: 'quant_obi_reversal', zh: '量化盘口反转', en: 'OBI Reversal' },
             { key: 'quant_vol_breakout', zh: '量化突破 CTA', en: 'Vol Breakout' },
-            { key: 'quant_ml_gbdt', zh: '机器学习 GBDT', en: 'Auto-ML GBDT' }
+            { key: 'quant_ml_gbdt', zh: '机器学习 GBDT', en: 'Auto-ML GBDT' },
+            { key: 'quant_hl_cascade', zh: '链上强平瀑布', en: 'On-Chain Cascade' }
         ]
     }
 };
@@ -1784,7 +1818,9 @@ const BUILTIN_ZH_NAMES = {
     'OKX Institutional UTA': '欧易统一保证金账户 (UTA)',
     'Bybit Prop Sub-01 (UTA)': 'Bybit 做市子账户 (UTA)',
     'AstralX Prop Master (Cross)': 'AstralX 机构主账户 (全仓)',
-    'Hotcoin Global Master': 'Hotcoin 全球主账户'
+    'Hotcoin Global Master': 'Hotcoin 全球主账户',
+    'Hyperliquid L1 Perp DEX': 'Hyperliquid L1 链上永续主账户',
+    'Quant Hyperliquid On-Chain Liquidation Cascade': '观测-链上强平瀑布与拥挤反转 (Hyperliquid)'
 };
 
 function localizeName(raw) {
@@ -1836,6 +1872,7 @@ function localizeTradeSummary(raw) {
         .replace(/\bon Bybit\b/gi, '于Bybit')
         .replace(/\bon AstralX\b/gi, '于AstralX')
         .replace(/\bon Hotcoin\b/gi, '于Hotcoin')
+        .replace(/\bon Hyperliquid\b/gi, '于Hyperliquid')
         .replace(/\bAPR\b/g, '年化')
         .replace(/\bCycle\b/gi, '三角闭环');
 }
@@ -2279,6 +2316,13 @@ const STATIC_TEXT_EN = {
     '禁止 Hotcoin买 → OKX卖': 'Block Buy Hotcoin → Sell OKX',
     '禁止 Bybit买 → Hotcoin卖': 'Block Buy Bybit → Sell Hotcoin',
     '禁止 Hotcoin买 → Bybit卖': 'Block Buy Hotcoin → Sell Bybit',
+    '禁止 Binance买 → Hyperliquid卖': 'Block Buy Binance → Sell Hyperliquid',
+    '禁止 Hyperliquid买 → Binance卖': 'Block Buy Hyperliquid → Sell Binance',
+    '禁止 OKX买 → Hyperliquid卖': 'Block Buy OKX → Sell Hyperliquid',
+    '禁止 Hyperliquid买 → OKX卖': 'Block Buy Hyperliquid → Sell OKX',
+    '禁止 Bybit买 → Hyperliquid卖': 'Block Buy Bybit → Sell Hyperliquid',
+    '禁止 Hyperliquid买 → Bybit卖': 'Block Buy Hyperliquid → Sell Bybit',
+    '临时隔离/恢复 Hyperliquid': 'Toggle Hyperliquid Fault Isolation',
     '账户英文标识 ID (如 bn-main, hotcoin-main)': 'Account Identifier (e.g., bn-main, hotcoin-main)',
     '账户英文标识 ID (如 bn-main, astralx-main)': 'Account Identifier (e.g., bn-main, astralx-main)',
     '单笔金额绝对上限红线 ($)': 'Hard Order Notional Ceiling ($)',
@@ -2914,7 +2958,8 @@ const DEFAULT_EXCHANGE_REGION_CODE = {
     okx: 'ap-east-1',
     bybit: 'ap-southeast-1',
     astralx: 'ap-east-1',
-    hotcoin: 'ap-southeast-1'
+    hotcoin: 'ap-southeast-1',
+    hyperliquid: 'ap-northeast-1'
 };
 
 let _autoProbedAccountIds = new Set();
@@ -3032,7 +3077,9 @@ function renderAccountCredentialCell(a) {
         : ` <span class="tag tag-warning">${t('待补全私钥/口令', 'Incomplete')}</span>`;
     const subNote = a.exchange === 'astralx'
         ? `<div class="muted" style="font-size:0.75rem;margin-top:2px;">${t('单 Key 已就绪', 'Single-Key Ready')}</div>`
-        : '';
+        : (a.exchange === 'hyperliquid' && isComplete
+            ? `<div class="muted" style="font-size:0.75rem;margin-top:2px;">${t('EIP-712 离线签名就绪', 'EIP-712 Signer Ready')}</div>`
+            : '');
     return `<span class="tag tag-positive mono">${t('已配', 'Saved')} · ${safeMask}</span>${warnBadge}${subNote}`;
 }
 
@@ -3234,7 +3281,7 @@ function diagnoseInstanceAgainstRules(inst, rules, accMap) {
             } else {
                 activeSymbols.push(rawSym);
             }
-        } else if (arch === 'quant_xs_momentum' || arch === 'quant_obi_reversal' || arch === 'quant_vol_breakout' || arch === 'quant_ml_gbdt') {
+        } else if (arch === 'quant_xs_momentum' || arch === 'quant_obi_reversal' || arch === 'quant_vol_breakout' || arch === 'quant_ml_gbdt' || arch === 'quant_hl_cascade') {
             if (perpEx.size === 0) {
                 blockedSymbols.push({ sym: rawSym, reasonZh: '币对已关永续合约', reasonEn: 'Perp Off' });
             } else {
@@ -3252,6 +3299,7 @@ const EXCHANGE_ANCHOR_TIER_RANK = {
     binance: 0,
     okx: 1,
     bybit: 2,
+    hyperliquid: 2,
     astralx: 3,
     hotcoin: 3
 };
@@ -3324,7 +3372,8 @@ const ADMIN_ALGO_META = {
     quant_xs: { zh: '量化-多空截面强弱对冲', en: 'Quant Cross-Sectional L/S', tag: 'tag-positive' },
     quant_obi: { zh: '量化-微观盘口失衡反转', en: 'Quant Micro OBI Reversal', tag: 'tag-cyan' },
     quant_breakout: { zh: '量化-波动率突破共振 CTA', en: 'Quant Volatility Breakout', tag: 'tag-warning' },
-    quant_ml: { zh: '量化-机器学习自进化 GBDT', en: 'Quant Self-Evolving GBDT', tag: 'tag-positive' }
+    quant_ml: { zh: '量化-机器学习自进化 GBDT', en: 'Quant Self-Evolving GBDT', tag: 'tag-positive' },
+    quant_hl_cascade: { zh: '量化-链上强平瀑布反转', en: 'Quant On-Chain OI Cascade', tag: 'tag-warning' }
 };
 
 function renderAdminAlgorithmLeaderboard(algoStats) {
@@ -3619,6 +3668,96 @@ function renderAdminInstances(instances) {
     }).join(''));
 }
 
+let hlpTransferIsDeposit = true;
+const HLP_MIN_TRANSFER_USDC = 5;
+
+/**
+ * 将剩余锁定秒数格式化为可读的“X天 Y小时 Z分”倒计时文案。
+ * @param {number} remainingSecs 剩余锁定秒数
+ * @returns {string}
+ */
+function formatHlpLockupCountdown(remainingSecs) {
+    const secs = Math.max(0, Math.floor(Number(remainingSecs || 0)));
+    if (secs <= 0) return t('已解锁', 'Unlocked');
+    const days = Math.floor(secs / 86400);
+    const hours = Math.floor((secs % 86400) / 3600);
+    const mins = Math.max(1, Math.floor((secs % 3600) / 60));
+    if (days > 0) {
+        return isEn() ? `${days}d ${hours}h left` : `剩余 ${days}天 ${hours}小时`;
+    }
+    if (hours > 0) {
+        return isEn() ? `${hours}h ${mins}m left` : `剩余 ${hours}小时 ${mins}分`;
+    }
+    return isEn() ? `${mins}m left` : `剩余 ${mins}分钟`;
+}
+
+/**
+ * 渲染资金管理页内的 Hyperliquid 官方做市金库（HLP Vault）实时指标、96h 锁仓状态与划转审计表。
+ * @param {object} hv HLP 金库快照对象
+ */
+function renderHlpVaultCard(hv) {
+    if (!hv || !document.getElementById('panel-hlp-vault')) return;
+    const aprNum = Number(hv.apr_pct || 0);
+    const eqNum = Number(hv.deposited_equity_usdc || 0);
+    const remSecs = Number(hv.remaining_lockup_secs || 0);
+    const isLive = String(hv.execution_mode_label || '').includes('LIVE');
+
+    setText('hlp-apr', `${aprNum >= 0 ? '+' : ''}${fmtNum(aprNum, 2)}%`);
+    setClass('hlp-apr', `kpi-value ${aprNum >= 0 ? 'pos' : 'neg'}`);
+    const addr = String(hv.vault_address || '');
+    setText('hlp-vault-addr', addr.length > 14 ? `${addr.slice(0, 8)}...${addr.slice(-6)}` : addr);
+    setText('hlp-tvl', `$${fmtNum(hv.tvl_usd || 0, 0)}`);
+    setText('hlp-equity', `$${fmtNum(eqNum, 2)} USDC`);
+
+    const modeBadge = document.getElementById('hlp-mode-badge');
+    if (modeBadge) {
+        modeBadge.className = `tag ${isLive ? 'tag-warning' : 'tag-cyan'}`;
+        modeBadge.textContent = isLive
+            ? t('L1 实盘签名通道', 'L1 Mainnet Live')
+            : t('本地模拟账本', 'Paper Simulation');
+    }
+    const syncTxt = hv.last_error
+        ? `${t('提示: ', 'Note: ')}${hv.last_error}`
+        : (hv.last_synced_at_ms
+            ? `${t('已同步 L1 指标 · ', 'Synced L1 · ')}${formatSyncTimeShort(hv.last_synced_at_ms)}`
+            : t('点击右上角「同步金库状态」拉取实时链上 APR', 'Click "Sync Vault" for live L1 APR'));
+    setText('hlp-sync-meta', syncTxt);
+
+    const lockBadge = document.getElementById('hlp-lockup-badge');
+    if (eqNum <= 0) {
+        if (lockBadge) {
+            lockBadge.className = 'tag';
+            lockBadge.textContent = t('无持仓', 'No Position');
+        }
+        setText('hlp-lockup-val', t('可随时存入', 'Ready to Deposit'));
+        setText('hlp-lockup-sub', t(`官方强制锁定期 ${hv.lockup_hours || 96} 小时（4 天）`, `Mandatory ${hv.lockup_hours || 96}h (4-day) lockup`));
+    } else if (remSecs > 0) {
+        if (lockBadge) {
+            lockBadge.className = 'tag tag-warning';
+            lockBadge.textContent = t('4天锁仓期内', '96h Locked');
+        }
+        setText('hlp-lockup-val', formatHlpLockupCountdown(remSecs));
+        setText('hlp-lockup-sub', `${t('解锁时间: ', 'Unlocks: ')}${fmtTime(hv.locked_until_ms)}`);
+    } else {
+        if (lockBadge) {
+            lockBadge.className = 'tag tag-positive';
+            lockBadge.textContent = t('锁定期已满 · 可赎回', 'Unlocked · Withdrawable');
+        }
+        setText('hlp-lockup-val', t('可全额赎回', 'Available Now'));
+        setText('hlp-lockup-sub', t('已满 96 小时锁定期，可随时赎回至永续账户', '96h lockup elapsed; withdrawable to Perp margin'));
+    }
+
+    const rows = Array.isArray(hv.recent_transfers) ? hv.recent_transfers : [];
+    setHtml('hlp-transfers-tbody', rows.map(r => `<tr>
+        <td class="mono muted">${fmtTime(r.timestamp_ms)}</td>
+        <td><span class="tag ${r.is_deposit ? 'tag-cyan' : 'tag-positive'}">${r.is_deposit ? t('存入 HLP', 'Deposit') : t('赎回 USDC', 'Withdraw')}</span></td>
+        <td class="num"><strong>$${fmtNum(r.amount_usdc, 2)}</strong></td>
+        <td class="mono">${escapeAccountText(r.execution_mode)}</td>
+        <td><span class="tag tag-positive">${escapeAccountText(r.status)}</span></td>
+        <td class="muted">${escapeAccountText(r.tx_note)}</td>
+    </tr>`).join('') || `<tr><td colspan="6" class="muted">${t('暂无人工 HLP 金库划转记录', 'No manual HLP vault transfer records')}</td></tr>`);
+}
+
 function renderTreasuryView(tr) {
     const mh = tr.macro_hedge;
     setHtml('macro-hedge-tbody', (mh.rows || []).map(r => `<tr>
@@ -3639,6 +3778,10 @@ function renderTreasuryView(tr) {
         <td><span class="tag ${tx.status === 'in_flight' ? 'tag-warning' : 'tag-positive'}">${tx.status === 'in_flight' ? t('区块链确认在途中(净值受保护)', 'In-Flight (NAV Protected)') : t('已确认到账', 'Settled')}</span></td>
         <td>${tx.status === 'in_flight' ? `<button class="btn btn-xs btn-success" onclick="settleTransfer('${tx.transfer_id}')">${t('确认已到账', 'Confirm Arrival')}</button>` : `<span class="muted">${t('已完成', 'Done')}</span>`}</td>
     </tr>`).join('') || `<tr><td colspan="8" class="muted">${t('暂无跨所提币划转记录', 'No cross-exchange transfer records')}</td></tr>`);
+
+    if (tr.hlp_vault) {
+        renderHlpVaultCard(tr.hlp_vault);
+    }
 }
 
 function synthesizeWalletsFromSpecs(specs) {
@@ -3758,7 +3901,7 @@ function renderVenueSyncCards() {
     if (!grid) return;
     const statuses = catalogVenueStatusesCache.length
         ? catalogVenueStatusesCache
-        : ['binance', 'okx', 'bybit', 'astralx', 'hotcoin'].map(ex => ({
+        : ['binance', 'okx', 'bybit', 'astralx', 'hotcoin', 'hyperliquid'].map(ex => ({
             exchange: ex, synced: false, last_sync_ms: 0,
             spot_pairs_count: 0, perp_pairs_count: 0, coins_count: 0,
             wallet_auth_synced: false, last_error: null
@@ -3865,12 +4008,13 @@ function renderPairMatrixTable() {
             <td>${formatVenueMatrixCell(item, 'bybit')}</td>
             <td>${formatVenueMatrixCell(item, 'astralx')}</td>
             <td>${formatVenueMatrixCell(item, 'hotcoin')}</td>
+            <td>${formatVenueMatrixCell(item, 'hyperliquid')}</td>
             <td>${modeHtml}</td>
             <td>${actBtn}</td>
         </tr>`;
     }).join('');
 
-    setHtml('pair-matrix-tbody', rowsHtml || `<tr><td colspan="8" class="muted">${t('没有符合筛选条件的交易对，可切换计价币或点击上方同步按钮', 'No matching trading pairs found')}</td></tr>`);
+    setHtml('pair-matrix-tbody', rowsHtml || `<tr><td colspan="9" class="muted">${t('没有符合筛选条件的交易对，可切换计价币或点击上方同步按钮', 'No matching trading pairs found')}</td></tr>`);
 }
 
 /**
@@ -3978,8 +4122,8 @@ function renderAssetWalletsTable() {
         if (!tokens.length) return true;
         const exUp = String(w.exchange).toUpperCase();
         const coinUp = String(w.asset).toUpperCase();
-        const exTokens = tokens.filter(tk => ['BINANCE', 'OKX', 'BYBIT', 'ASTRALX', 'HOTCOIN'].includes(tk));
-        const coinTokens = tokens.filter(tk => !['BINANCE', 'OKX', 'BYBIT', 'ASTRALX', 'HOTCOIN'].includes(tk));
+        const exTokens = tokens.filter(tk => ['BINANCE', 'OKX', 'BYBIT', 'ASTRALX', 'HOTCOIN', 'HYPERLIQUID'].includes(tk));
+        const coinTokens = tokens.filter(tk => !['BINANCE', 'OKX', 'BYBIT', 'ASTRALX', 'HOTCOIN', 'HYPERLIQUID'].includes(tk));
         const exMatch = !exTokens.length || exTokens.some(tk => exUp.includes(tk));
         const coinMatch = !coinTokens.length || coinTokens.some(tk => coinUp.includes(tk) || exUp.includes(tk));
         return exMatch && coinMatch;
@@ -4206,6 +4350,17 @@ async function refreshAdminExtras(targetView) {
         );
     }
 
+    if (loadAll || targetView === 'adm-treasury') {
+        tasks.push(
+            apiFetch('/api/admin/treasury/hlp-vault').then(hlpRes => {
+                if (hlpRes.hlp_vault) {
+                    if (latestState?.treasury) latestState.treasury.hlp_vault = hlpRes.hlp_vault;
+                    renderHlpVaultCard(hlpRes.hlp_vault);
+                }
+            }).catch(e => console.warn('HLP vault refresh:', e.message))
+        );
+    }
+
     if (loadAll || targetView === 'adm-alerts' || targetView === 'adm-system') {
         fetchAdminConfigNonBlocking(false);
     }
@@ -4300,10 +4455,10 @@ function applyRuleListingMatrixToForm(symbol, autoTickAccounts) {
     }
     const info = lookupSyncedPairVenues(sym);
     if (!info.found) {
-        bar.innerHTML = `<span class="muted">${t('提示：可在上方输入币名关键字点击候选胶囊，自动校验 5 家交易所现货/永续上架状态。', 'Tip: Type a coin keyword above to check 5-venue Spot/Perp listing availability.')}</span>`;
+        bar.innerHTML = `<span class="muted">${t('提示：可在上方输入币名关键字点击候选胶囊，自动校验 6 家交易所现货/永续上架状态。', 'Tip: Type a coin keyword above to check 6-venue Spot/Perp listing availability.')}</span>`;
         return;
     }
-    const pills = ['binance', 'okx', 'bybit', 'astralx', 'hotcoin'].map(ex => {
+    const pills = ['binance', 'okx', 'bybit', 'astralx', 'hotcoin', 'hyperliquid'].map(ex => {
         const s = info.spotSet.has(ex);
         const p = info.perpSet.has(ex);
         if (s && p) return `<span class="tag tag-positive">${ex.toUpperCase()}: ${t('现✓ 合✓', 'Spot✓ Perp✓')}</span>`;
@@ -4556,6 +4711,9 @@ function resolveApiKeyPlaceholder(ctx) {
     if (ctx.exchange === 'astralx') {
         return t('粘贴 AstralX 后台生成的单串 API key', 'Paste AstralX single API key');
     }
+    if (ctx.exchange === 'hyperliquid') {
+        return t('粘贴 0x 开头的 42 位以太坊主钱包地址', 'Paste 0x 42-char Master Wallet Address');
+    }
     if (ctx.env !== 'local_paper') {
         return t('必填：粘贴交易所 API Key', 'Required: Exchange API Key');
     }
@@ -4576,6 +4734,9 @@ function resolveApiSecretPlaceholder(ctx) {
     }
     if (ctx.hasSec) {
         return t('已加密保存 — 留空保持不变，输入新值则替换', 'Saved — leave blank to keep, type to replace');
+    }
+    if (ctx.exchange === 'hyperliquid') {
+        return t('粘贴 0x 开头的 64 位十六进制 API Agent 子私钥（HLP 金库划转需主钥）', 'Paste 0x 64-hex EIP-712 Agent Private Key');
     }
     if (ctx.env !== 'local_paper') {
         return t('必填：粘贴交易所 API Secret', 'Required: Exchange API Secret');
@@ -4622,6 +4783,12 @@ function resolveVenueEmptyCredentialTip(exchange) {
             'OKX Live/Testnet requires API Key, Secret, and Passphrase; Local Paper can stay blank.'
         );
     }
+    if (exchange === 'hyperliquid') {
+        return t(
+            'Hyperliquid 采用链上 EIP-712 离线签名：第一个框填 0x 主钱包地址（查询余额与 HLP 金库份额），第二个框填 Hyperliquid 网页端授权生成的 0x API Agent 交易子私钥（无提币权限，安全隔离）。',
+            'Hyperliquid uses EIP-712 signing: enter your 0x Master Wallet Address in Box 1 and your 0x API Agent Private Key in Box 2.'
+        );
+    }
     return t(
         '实盘/测试网需填写 API Key 与 API Secret 两项；本地模拟盘可全部留空。',
         'Live/Testnet requires API Key and Secret; Local Paper can stay blank.'
@@ -4634,27 +4801,36 @@ function resolveVenueEmptyCredentialTip(exchange) {
  */
 function applyAccountCredentialFieldRules(ctx) {
     const isAstralx = ctx.exchange === 'astralx';
+    const isHyperliquid = ctx.exchange === 'hyperliquid';
     const isOkx = ctx.exchange === 'okx';
     const keyInput = document.getElementById('acc-key');
     const secInput = document.getElementById('acc-sec');
     const passInput = document.getElementById('acc-pass');
     if (!keyInput || !secInput || !passInput) return;
 
-    document.getElementById('lbl-acc-key').textContent = isAstralx
-        ? t('API Key (AstralX 唯一必填密钥，AES-256 加密存储)', 'API Key (AstralX Single Required Key, Encrypted)')
-        : t('API Key (AES-256 加密存储)', 'API Key (AES-256 Encrypted)');
+    if (isAstralx) {
+        document.getElementById('lbl-acc-key').textContent = t('API Key (AstralX 唯一必填密钥，AES-256 加密存储)', 'API Key (AstralX Single Required Key, Encrypted)');
+        document.getElementById('hint-acc-key').textContent = t('AstralX 仅提供一个 API key（无 Secret），直接填在此框即可。', 'AstralX issues a single API key (no Secret); paste it here.');
+    } else if (isHyperliquid) {
+        document.getElementById('lbl-acc-key').textContent = t('主钱包地址 0x... (用于查询余额、金库份额与订单状态)', 'Master Wallet Address 0x... (42-char EVM Address)');
+        document.getElementById('hint-acc-key').textContent = t('粘贴 0x 开头的 42 位主钱包公开地址，用于同步 USDC 保证金与 HLP 金库权益。', '42-character 0x master wallet address for balance & HLP equity sync.');
+    } else {
+        document.getElementById('lbl-acc-key').textContent = t('API Key (AES-256 加密存储)', 'API Key (AES-256 Encrypted)');
+        document.getElementById('hint-acc-key').textContent = '';
+    }
     keyInput.placeholder = resolveApiKeyPlaceholder(ctx);
-    document.getElementById('hint-acc-key').textContent = isAstralx
-        ? t('AstralX 仅提供一个 API key（无 Secret），直接填在此框即可。', 'AstralX issues a single API key (no Secret); paste it here.')
-        : '';
 
     secInput.disabled = isAstralx;
     if (isAstralx) {
         secInput.value = '';
     }
-    document.getElementById('lbl-acc-sec').textContent = isAstralx
-        ? t('API Secret 私钥 (AstralX 无需填写)', 'API Secret (Not used by AstralX)')
-        : t('API Secret 私钥 (加密存储，绝不回传)', 'API Secret (Encrypted, never echoed)');
+    if (isAstralx) {
+        document.getElementById('lbl-acc-sec').textContent = t('API Secret 私钥 (AstralX 无需填写)', 'API Secret (Not used by AstralX)');
+    } else if (isHyperliquid) {
+        document.getElementById('lbl-acc-sec').textContent = t('API Agent 交易子私钥 0x... (EIP-712 离线签名，绝不回传)', 'API Agent Private Key 0x... (EIP-712 Offline Signing)');
+    } else {
+        document.getElementById('lbl-acc-sec').textContent = t('API Secret 私钥 (加密存储，绝不回传)', 'API Secret (Encrypted, never echoed)');
+    }
     secInput.placeholder = resolveApiSecretPlaceholder(ctx);
 
     passInput.disabled = !isOkx;
@@ -5426,6 +5602,77 @@ async function runLedgerReconcile() {
             `各交易所余额核对完成：${r.reconciliation.status === 'RECONCILED_OK' ? '账目完全一致 (零误差)' : '发现余额差异'}`,
             `Exchange ledger reconciliation complete: ${r.reconciliation.status === 'RECONCILED_OK' ? 'All balances matched (zero drift)' : 'Balance discrepancy detected'}`
         ));
+    } catch (e) { showToast(e.message, true); }
+}
+
+/**
+ * 切换 HLP 官方做市金库划转表单方向（存入 Deposit vs 赎回 Withdraw），并同步更新 4 天锁仓确认勾选框可见性与按钮文案。
+ * @param {boolean} isDeposit `true` 为存入 USDC，`false` 为赎回 USDC
+ */
+function setHlpTransferDirection(isDeposit) {
+    hlpTransferIsDeposit = Boolean(isDeposit);
+    document.querySelectorAll('#seg-hlp-dir .inline-seg-btn').forEach(btn => {
+        const active = (btn.getAttribute('data-dir') === 'deposit') === hlpTransferIsDeposit;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+    });
+    const confirmWrap = document.getElementById('wrap-hlp-lockup-confirm');
+    if (confirmWrap) {
+        confirmWrap.classList.toggle('hidden', !hlpTransferIsDeposit);
+    }
+    const submitBtn = document.getElementById('btn-hlp-submit');
+    if (submitBtn) {
+        submitBtn.textContent = hlpTransferIsDeposit
+            ? t('执行 HLP 存入', 'Deposit to HLP')
+            : t('执行 HLP 赎回', 'Withdraw from HLP');
+    }
+}
+
+/**
+ * 手动向后端请求刷新 Hyperliquid 官方 HLP 做市金库的实时链上 APR、TVL 与当前钱包锁仓倒计时。
+ */
+async function refreshHlpVaultTelemetry() {
+    try {
+        const res = await apiFetch('/api/admin/treasury/hlp-vault/refresh', { method: 'POST' });
+        if (res.hlp_vault) {
+            if (latestState?.treasury) {
+                latestState.treasury.hlp_vault = res.hlp_vault;
+            }
+            renderHlpVaultCard(res.hlp_vault);
+        }
+        showToast(t('HLP 官方金库链上 APR 与锁仓状态已同步', 'HLP Vault live APR & lockup status synced'));
+    } catch (e) { showToast(e.message, true); }
+}
+
+/**
+ * 校验 4 天锁定期确认勾选与最小金额门槛，向后端提交人工 HLP 金库 USDC 存入或赎回指令。
+ */
+async function submitHlpVaultTransfer() {
+    try {
+        const amtRaw = (document.getElementById('hlp-amt')?.value || '').trim();
+        const amtNum = Number(amtRaw);
+        if (!Number.isFinite(amtNum) || amtNum < HLP_MIN_TRANSFER_USDC) {
+            throw new Error(t(`HLP 金库单笔划转金额不能低于 ${HLP_MIN_TRANSFER_USDC} USDC`, `Minimum HLP transfer is ${HLP_MIN_TRANSFER_USDC} USDC`));
+        }
+        const confirmed = Boolean(document.getElementById('hlp-confirm-lockup')?.checked);
+        if (hlpTransferIsDeposit && !confirmed) {
+            throw new Error(t('存入前请先勾选确认知晓官方 4 天（96 小时）赎回锁定期限制', 'Please check the 4-day (96h) redemption lockup confirmation first'));
+        }
+        const res = await apiFetch('/api/admin/treasury/hlp-vault/transfer', {
+            method: 'POST',
+            body: JSON.stringify({
+                is_deposit: hlpTransferIsDeposit,
+                amount_usdc: amtRaw,
+                confirm_four_day_lockup: confirmed
+            })
+        });
+        if (res.hlp_vault) {
+            if (latestState?.treasury) {
+                latestState.treasury.hlp_vault = res.hlp_vault;
+            }
+            renderHlpVaultCard(res.hlp_vault);
+        }
+        showToast(res.message || t('HLP 金库划转指令已执行', 'HLP Vault transfer executed'));
     } catch (e) { showToast(e.message, true); }
 }
 
