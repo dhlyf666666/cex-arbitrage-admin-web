@@ -1379,6 +1379,108 @@ tbody tr:hover {
     color: var(--label-2);
 }
 
+/* 5 大交易所币对与币种同步中心卡片网格与选币候选胶囊（内容承载层标准表面，零毛玻璃） */
+.venue-sync-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: var(--space-3);
+}
+
+.venue-sync-card {
+    background-color: var(--bg-elevated);
+    border: 0.5px solid var(--separator);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.venue-sync-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.venue-sync-counts {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-footnote);
+    font-weight: 600;
+    color: var(--label);
+}
+
+.venue-sync-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-top: 2px;
+}
+
+.pair-suggest-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.pair-suggest-strip:empty {
+    display: none;
+}
+
+.pair-suggest-chip {
+    appearance: none;
+    border: 0.5px solid var(--separator);
+    background-color: var(--bg-elevated);
+    color: var(--label);
+    border-radius: var(--radius-pill);
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    font: 500 var(--text-caption-1) / 1.2 var(--font);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+@media (min-width: 900px) {
+    .pair-suggest-chip {
+        min-height: 32px;
+    }
+}
+
+.pair-suggest-chip:hover {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+}
+
+.pair-suggest-chip:focus-visible {
+    outline: 2px solid var(--accent);
+}
+
+.rule-matrix-bar {
+    grid-column: 1 / -1;
+    background-color: var(--bg-elevated);
+    border: 0.5px solid var(--separator);
+    border-radius: var(--radius-md);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-caption-1);
+    color: var(--label);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.rule-matrix-bar:empty {
+    display: none;
+}
+
 .checkbox-group {
     display: flex;
     flex-wrap: wrap;

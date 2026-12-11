@@ -61,9 +61,23 @@ assert.ok(
     'Missing primary/target account role persistence or deleteInstance handler'
 );
 
-// 5. Must separate Per-Coin Deposit/Withdrawal Matrix from Pair Precision Table (explicit Base + Quote coin wallet badges & Perp margin distinction)
-assert.ok(html.includes('id="asset-wallets-tbody"') && html.includes('id="filter-catalog-inst"'), 'Missing dedicated Per-Coin Wallet Matrix or catalog instrument filter');
-assert.ok(js.includes('setAssetWalletStatus(') && js.includes('renderAssetWalletsTable(') && js.includes('quote_deposit_enabled'), 'Missing independent per-coin deposit/withdrawal handlers or dual-coin Base+Quote rendering');
+// 5. Must separate Per-Coin Deposit/Withdrawal Matrix from Pair Precision Table & include 5-Exchange Catalog Sync Center + Pair Matrix
+assert.ok(
+    html.includes('id="asset-wallets-tbody"')
+        && html.includes('id="filter-catalog-inst"')
+        && html.includes('id="venue-sync-cards-grid"')
+        && html.includes('id="pair-matrix-tbody"')
+        && html.includes('id="rule-listing-matrix-bar"'),
+    'Missing Per-Coin Wallet Matrix, 5-Venue Sync Center, or Cross-Venue Pair Matrix'
+);
+assert.ok(
+    js.includes('setAssetWalletStatus(')
+        && js.includes('renderAssetWalletsTable(')
+        && js.includes('quote_deposit_enabled')
+        && js.includes('renderVenueSyncCards(')
+        && js.includes('/api/admin/catalog/pairs'),
+    'Missing independent per-coin deposit/withdrawal handlers, venue sync cards, or aggregated pair search'
+);
 
 // 6. Must prevent silent duplicate pair/account overwrite on Create and display Layer-1 rule restriction badges on Strategy rows
 assert.ok(html.includes('id="rule-dup-banner"') && js.includes('onRuleSymbolInput(') && js.includes('/api/admin/rules?mode=create'), 'Missing duplicate pair rule protection');

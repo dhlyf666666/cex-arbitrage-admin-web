@@ -77,6 +77,14 @@ let activeGuideArch = 'spatial_taker_taker';
 let activeGuideCustomTitle = null;
 let catalogSpecsCache = [];
 let catalogWalletsCache = [];
+let catalogVenueStatusesCache = [];
+let catalogAggPairsCache = [];
+let catalogTotalsMeta = { specs: 0, wallets: 0, pairs: 0 };
+let _catalogMatrixTimer = null;
+let _catalogWalletTimer = null;
+let _catalogSpecTimer = null;
+let _ruleSuggestTimer = null;
+const _syncingVenues = new Set();
 let presetsCache = [];
 let usersDirectoryCache = [];
 
@@ -2927,25 +2935,274 @@ function formatCoinFlagBadge(coin, depOpen, wdOpen, prefixLabel) {
     return `<span class="tag tag-negative">${label}: ${t('充✓ · 提币暂停', 'Dep✓ · Wd✕')}</span>`;
 }
 
+/**
+ * 格式化毫秒时间戳为简短本地时间文本。
+ * @param {number} tsMs 毫秒时间戳
+ * @returns {string}
+ */
+function formatSyncTimeShort(tsMs) {
+    if (!tsMs || tsMs <= 0) {
+        return t('尚未同步', 'Not synced yet');
+    }
+    const d = new Date(tsMs);
+    return d.toLocaleTimeString([], { hour12: false });
+}
+
+/**
+ * 统一接收 `/api/admin/catalog` 系列接口返回的数据并刷新同步中心、上架矩阵、单币钱包及精度表。
+ * @param {object} catRes 后端目录响应对象
+ */
+function ingestCatalogApiResponse(catRes) {
+    if (!catRes) return;
+    if (Array.isArray(catRes.venue_sync_statuses)) {
+        catalogVenueStatusesCache = catRes.venue_sync_statuses;
+    }
+    if (Array.isArray(catRes.specs)) {
+        catalogSpecsCache = catRes.specs;
+    }
+    if (Array.isArray(catRes.asset_wallets)) {
+        catalogWalletsCache = catRes.asset_wallets.length
+            ? catRes.asset_wallets
+            : synthesizeWalletsFromSpecs(catalogSpecsCache);
+    }
+    if (Array.isArray(catRes.aggregated_pairs)) {
+        catalogAggPairsCache = catRes.aggregated_pairs;
+    }
+    catalogTotalsMeta = {
+        specs: catRes.total_specs_count ?? catalogSpecsCache.length,
+        wallets: catRes.total_wallets_count ?? catalogWalletsCache.length,
+        pairs: catRes.total_pairs_count ?? catalogAggPairsCache.length
+    };
+    renderVenueSyncCards();
+    renderPairMatrixTable();
+    renderAssetWalletsTable();
+    renderCatalogTable();
+}
+
+/**
+ * 渲染顶部 5 大交易所币对与币种同步状态卡片网格。
+ */
+function renderVenueSyncCards() {
+    const grid = document.getElementById('venue-sync-cards-grid');
+    if (!grid) return;
+    const statuses = catalogVenueStatusesCache.length
+        ? catalogVenueStatusesCache
+        : ['binance', 'okx', 'bybit', 'astralx', 'hotcoin'].map(ex => ({
+            exchange: ex, synced: false, last_sync_ms: 0,
+            spot_pairs_count: 0, perp_pairs_count: 0, coins_count: 0,
+            wallet_auth_synced: false, last_error: null
+        }));
+
+    let spotTotal = 0;
+    let perpTotal = 0;
+    let coinTotal = 0;
+    statuses.forEach(s => {
+        spotTotal += Number(s.spot_pairs_count || 0);
+        perpTotal += Number(s.perp_pairs_count || 0);
+        coinTotal += Number(s.coins_count || 0);
+    });
+    const totEl = document.getElementById('catalog-global-totals');
+    if (totEl) {
+        totEl.textContent = t(
+            `全网累计：现货 ${spotTotal} 对 · 永续 ${perpTotal} 对 · 单币记录 ${coinTotal} 项`,
+            `Total: ${spotTotal} Spot · ${perpTotal} Perp · ${coinTotal} Coin Entries`
+        );
+    }
+
+    grid.innerHTML = statuses.map(st => {
+        const ex = String(st.exchange || '').toLowerCase();
+        const isSyncing = _syncingVenues.has(ex) || _syncingVenues.has('all');
+        let badgeCls = 'muted';
+        let badgeTxt = t('内置种子', 'Builtin Seed');
+        if (st.last_error) {
+            badgeCls = 'tag-warning';
+            badgeTxt = t('待处理', 'Action Needed');
+        } else if (st.synced) {
+            badgeCls = 'tag-positive';
+            badgeTxt = t('已同步', 'Synced');
+        }
+        const authTxt = st.wallet_auth_synced
+            ? t('实盘充提/公链已同步', 'Live Wallets Synced')
+            : t('公开交易对已同步', 'Public Catalog');
+        const subInfo = st.last_error
+            ? `<span class="warn-text">${escapeAccountText(st.last_error)}</span>`
+            : `<span class="muted">${authTxt} · ${formatSyncTimeShort(st.last_sync_ms)}</span>`;
+        const btnTxt = isSyncing ? t('同步中...', 'Syncing...') : t('单独同步', 'Sync Venue');
+        return `<div class="venue-sync-card">
+            <div class="venue-sync-top">
+                <strong>${ex.toUpperCase()}</strong>
+                <span class="tag ${badgeCls}">${badgeTxt}</span>
+            </div>
+            <div class="venue-sync-counts">${t('现货', 'Spot')} ${st.spot_pairs_count} · ${t('永续', 'Perp')} ${st.perp_pairs_count} · ${t('币种', 'Coins')} ${st.coins_count}</div>
+            <div style="font-size:0.75rem;line-height:1.4;">${subInfo}</div>
+            <div class="venue-sync-foot">
+                <span class="mono muted" style="font-size:0.7rem;">${escapeAccountText(st.sync_source || '')}</span>
+                <button type="button" class="btn btn-xs" ${isSyncing ? 'disabled' : ''} onclick="syncLiveCatalog('${ex}')">${btnTxt}</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+/**
+ * 生成单个交易所在跨所上架矩阵表格中的现货/永续标识单元格。
+ * @param {object} item 聚合交易对对象
+ * @param {string} exKey 交易所标识
+ * @returns {string}
+ */
+function formatVenueMatrixCell(item, exKey) {
+    const hasSpot = (item.spot_exchanges || []).includes(exKey);
+    const hasPerp = (item.perp_exchanges || []).includes(exKey);
+    if (!hasSpot && !hasPerp) {
+        return '<span class="muted">--</span>';
+    }
+    const badges = [];
+    if (hasSpot) badges.push(`<span class="tag tag-cyan">${t('现货', 'Spot')}</span>`);
+    if (hasPerp) badges.push(`<span class="tag">${t('永续', 'Perp')}</span>`);
+    return badges.join(' ');
+}
+
+/**
+ * 渲染跨交易所交易对上架矩阵表格，支持一键将任意全市场币对加入套利币对规则。
+ */
+function renderPairMatrixTable() {
+    const tbody = document.getElementById('pair-matrix-tbody');
+    if (!tbody) return;
+    const ruleSet = new Set((latestState?.rules || []).map(r => String(r.symbol).toUpperCase()));
+    const sumEl = document.getElementById('pair-matrix-summary');
+    if (sumEl) {
+        sumEl.textContent = t(
+            `匹配 ${catalogTotalsMeta.pairs} 个交易对（展示前 ${catalogAggPairsCache.length} 个）`,
+            `Matched ${catalogTotalsMeta.pairs} pairs (showing ${catalogAggPairsCache.length})`
+        );
+    }
+
+    const rowsHtml = catalogAggPairsCache.slice(0, 120).map(item => {
+        const spotCnt = (item.spot_exchanges || []).length;
+        const perpCnt = (item.perp_exchanges || []).length;
+        const modes = [];
+        if (spotCnt >= 2) modes.push(`<span class="tag tag-positive">${t(`跨所现货(${spotCnt}所)`, `Spatial(${spotCnt})`)}</span>`);
+        if (spotCnt >= 1 && perpCnt >= 1) modes.push(`<span class="tag tag-cyan">${t('期现套利', 'Funding')}</span>`);
+        const modeHtml = modes.length ? modes.join(' ') : `<span class="muted">${t('单所盘口', 'Single Venue')}</span>`;
+        const inRules = ruleSet.has(String(item.symbol).toUpperCase());
+        const actBtn = inRules
+            ? `<button type="button" class="btn btn-xs" onclick="openRuleModal('${item.symbol}')">${t('已入规则 · 编辑', 'In Rules · Edit')}</button>`
+            : `<button type="button" class="btn btn-xs btn-tinted" onclick="quickOpenRuleFromCatalog('${item.symbol}')">${t('+ 加入套利币对', '+ Add Pair Rule')}</button>`;
+        return `<tr>
+            <td class="mono"><strong>${item.symbol}</strong></td>
+            <td>${formatVenueMatrixCell(item, 'binance')}</td>
+            <td>${formatVenueMatrixCell(item, 'okx')}</td>
+            <td>${formatVenueMatrixCell(item, 'bybit')}</td>
+            <td>${formatVenueMatrixCell(item, 'astralx')}</td>
+            <td>${formatVenueMatrixCell(item, 'hotcoin')}</td>
+            <td>${modeHtml}</td>
+            <td>${actBtn}</td>
+        </tr>`;
+    }).join('');
+
+    setHtml('pair-matrix-tbody', rowsHtml || `<tr><td colspan="8" class="muted">${t('没有符合筛选条件的交易对，可切换计价币或点击上方同步按钮', 'No matching trading pairs found')}</td></tr>`);
+}
+
+/**
+ * 防抖检索跨所交易对上架矩阵接口（`/api/admin/catalog/pairs`），支撑数千个全市场币对毫秒级筛选。
+ */
+function scheduleCatalogRemoteQuery() {
+    if (_catalogMatrixTimer) clearTimeout(_catalogMatrixTimer);
+    _catalogMatrixTimer = setTimeout(async () => {
+        const q = (document.getElementById('search-pair-matrix')?.value || '').trim();
+        const quote = document.getElementById('filter-matrix-quote')?.value || 'ALL';
+        const minV = document.getElementById('filter-matrix-minv')?.value || '2';
+        const qs = new URLSearchParams({ q, quote, min_venues: minV, limit: '150' });
+        try {
+            const res = await apiFetch(`/api/admin/catalog/pairs?${qs.toString()}`);
+            catalogAggPairsCache = res.aggregated_pairs || [];
+            catalogTotalsMeta.pairs = res.total_pairs_count ?? catalogAggPairsCache.length;
+            if (Array.isArray(res.venue_sync_statuses)) {
+                catalogVenueStatusesCache = res.venue_sync_statuses;
+                renderVenueSyncCards();
+            }
+            renderPairMatrixTable();
+        } catch (e) {
+            console.warn('Catalog pair search:', e.message);
+        }
+    }, 160);
+}
+
+/**
+ * 单币种钱包充提表搜索与筛选防抖联动后端全量查询。
+ */
+function onWalletFilterInput() {
+    renderAssetWalletsTable();
+    if (_catalogWalletTimer) clearTimeout(_catalogWalletTimer);
+    _catalogWalletTimer = setTimeout(async () => {
+        const q = (document.getElementById('search-wallet-asset')?.value || '').trim();
+        const ex = document.getElementById('filter-wallet-ex')?.value || 'all';
+        const abn = document.getElementById('filter-wallet-status')?.value === 'abnormal';
+        const qs = new URLSearchParams({ q, exchange: ex, abnormal_only: String(abn), limit: '450' });
+        try {
+            const res = await apiFetch(`/api/admin/catalog?${qs.toString()}`);
+            if (Array.isArray(res.asset_wallets)) catalogWalletsCache = res.asset_wallets;
+            catalogTotalsMeta.wallets = res.total_wallets_count ?? catalogWalletsCache.length;
+            renderAssetWalletsTable();
+        } catch (e) {
+            console.warn('Wallet query:', e.message);
+        }
+    }, 180);
+}
+
+/**
+ * 交易币对下单精度表搜索与筛选防抖联动后端全量查询。
+ */
+function onCatalogSpecFilterInput() {
+    renderCatalogTable();
+    if (_catalogSpecTimer) clearTimeout(_catalogSpecTimer);
+    _catalogSpecTimer = setTimeout(async () => {
+        const q = (document.getElementById('search-catalog')?.value || '').trim();
+        const ex = document.getElementById('filter-catalog-ex')?.value || 'all';
+        const quote = document.getElementById('filter-catalog-quote')?.value || 'ALL';
+        const inst = document.getElementById('filter-catalog-inst')?.value || 'all';
+        const qs = new URLSearchParams({ q, exchange: ex, quote, instrument: inst, limit: '450' });
+        try {
+            const res = await apiFetch(`/api/admin/catalog?${qs.toString()}`);
+            if (Array.isArray(res.specs)) catalogSpecsCache = res.specs;
+            catalogTotalsMeta.specs = res.total_specs_count ?? catalogSpecsCache.length;
+            renderCatalogTable();
+        } catch (e) {
+            console.warn('Catalog spec query:', e.message);
+        }
+    }, 180);
+}
+
+/**
+ * 从跨所上架矩阵一键打开「新增套利币对规则」弹窗并自动预填该币对与真实上架的交易所账户。
+ * @param {string} symbol 标准币对名称
+ */
+function quickOpenRuleFromCatalog(symbol) {
+    openRuleModal(null);
+    selectSuggestedRuleSymbol(symbol);
+}
+
 function renderAssetWalletsTable() {
     const kwRaw = (document.getElementById('search-wallet-asset')?.value || '').trim().toUpperCase();
     const tokens = kwRaw ? kwRaw.split(/[\s,/|]+/).filter(Boolean) : [];
+    const exFilter = (document.getElementById('filter-wallet-ex')?.value || 'all').toLowerCase();
     const statusFilter = document.getElementById('filter-wallet-status')?.value || 'all';
 
     const all = catalogWalletsCache.length ? catalogWalletsCache : synthesizeWalletsFromSpecs(catalogSpecsCache);
     const abnormalCount = all.filter(w => !w.deposit_enabled || !w.withdraw_enabled).length;
     const sumEl = document.getElementById('asset-wallets-summary');
+    const totalWallets = Math.max(catalogTotalsMeta.wallets || 0, all.length);
     if (sumEl) {
         if (abnormalCount === 0) {
             sumEl.className = 'tag tag-positive';
-            sumEl.textContent = t(`全部 ${all.length} 项单币钱包充提正常`, `All ${all.length} Coin Wallets Open`);
+            sumEl.textContent = t(`共 ${totalWallets} 项单币记录 · 当前展示全部充提正常`, `${totalWallets} Coin Wallets · All Shown Open`);
         } else {
             sumEl.className = 'tag tag-negative';
-            sumEl.textContent = t(`${abnormalCount} 项单币充提暂停中 · ${all.length - abnormalCount} 项正常`, `${abnormalCount} Coin Wallets Impaired · ${all.length - abnormalCount} Open`);
+            sumEl.textContent = t(`${abnormalCount} 项单币充提暂停中（共 ${totalWallets} 项记录）`, `${abnormalCount} Coin Wallets Impaired (${totalWallets} total)`);
         }
     }
 
     const rows = all.filter(w => {
+        if (exFilter !== 'all' && String(w.exchange).toLowerCase() !== exFilter) return false;
         if (statusFilter === 'abnormal' && w.deposit_enabled && w.withdraw_enabled) return false;
         if (!tokens.length) return true;
         const exUp = String(w.exchange).toUpperCase();
@@ -2957,7 +3214,7 @@ function renderAssetWalletsTable() {
         return exMatch && coinMatch;
     });
 
-    setHtml('asset-wallets-tbody', rows.map(w => {
+    setHtml('asset-wallets-tbody', rows.slice(0, 200).map(w => {
         const dep = w.deposit_enabled !== false;
         const wd = w.withdraw_enabled !== false;
         const bothOpen = dep && wd;
@@ -2990,12 +3247,21 @@ function renderAssetWalletsTable() {
 
 function renderCatalogTable() {
     const kw = (document.getElementById('search-catalog')?.value || '').trim().toUpperCase();
+    const exFilter = (document.getElementById('filter-catalog-ex')?.value || 'all').toLowerCase();
+    const quoteFilter = (document.getElementById('filter-catalog-quote')?.value || 'ALL').toUpperCase();
     const instFilter = document.getElementById('filter-catalog-inst')?.value || 'all';
     const rows = catalogSpecsCache.filter(s => {
+        if (exFilter !== 'all' && String(s.exchange).toLowerCase() !== exFilter) return false;
+        if (quoteFilter !== 'ALL' && String(s.quote_asset).toUpperCase() !== quoteFilter) return false;
         if (instFilter !== 'all' && s.instrument !== instFilter) return false;
         return !kw || s.symbol.includes(kw) || s.exchange.toUpperCase().includes(kw);
     });
-    setHtml('catalog-tbody', rows.slice(0, 96).map(s => {
+    const metaEl = document.getElementById('catalog-specs-summary');
+    if (metaEl) {
+        const totalSpecs = Math.max(catalogTotalsMeta.specs || 0, rows.length);
+        metaEl.textContent = t(`共匹配 ${totalSpecs} 条规格（展示前 ${Math.min(rows.length, 150)} 条）`, `Matched ${totalSpecs} specs (showing ${Math.min(rows.length, 150)})`);
+    }
+    setHtml('catalog-tbody', rows.slice(0, 150).map(s => {
         const [rawBase, rawQuote] = String(s.symbol || '').split('/');
         const base = s.base_asset || rawBase || 'BTC';
         const quote = s.quote_asset || rawQuote || 'USDT';
@@ -3117,13 +3383,8 @@ async function refreshAdminExtras(targetView) {
 
     if (loadAll || targetView === 'adm-catalog') {
         tasks.push(
-            apiFetch('/api/admin/catalog').then(catRes => {
-                catalogSpecsCache = catRes.specs || [];
-                catalogWalletsCache = Array.isArray(catRes.asset_wallets) && catRes.asset_wallets.length
-                    ? catRes.asset_wallets
-                    : synthesizeWalletsFromSpecs(catalogSpecsCache);
-                renderAssetWalletsTable();
-                renderCatalogTable();
+            apiFetch('/api/admin/catalog?min_venues=2&quote=USDT&limit=400').then(catRes => {
+                ingestCatalogApiResponse(catRes);
                 applyRbacUiLocks();
             }).catch(e => console.warn('Catalog refresh:', e.message))
         );
@@ -3234,15 +3495,135 @@ function pickNextUnusedAccountId() {
     return { id: `sub-${Date.now().toString().slice(-4)}`, label: t('新建子账户', 'New Subaccount') };
 }
 
-function onRuleSymbolInput() {
+/**
+ * 查找指定交易对在已同步缓存中的跨所上架记录（现货交易所列表与永续交易所列表）。
+ * @param {string} symbol 标准交易对
+ * @returns {{spotSet: Set<string>, perpSet: Set<string>, found: boolean}}
+ */
+function lookupSyncedPairVenues(symbol) {
+    const sym = String(symbol || '').trim().toUpperCase();
+    const agg = catalogAggPairsCache.find(p => String(p.symbol).toUpperCase() === sym);
+    if (agg) {
+        return {
+            spotSet: new Set((agg.spot_exchanges || []).map(x => String(x).toLowerCase())),
+            perpSet: new Set((agg.perp_exchanges || []).map(x => String(x).toLowerCase())),
+            found: true
+        };
+    }
+    const matchingSpecs = catalogSpecsCache.filter(s => String(s.symbol).toUpperCase() === sym);
+    if (matchingSpecs.length) {
+        const spotSet = new Set(matchingSpecs.filter(s => s.instrument === 'spot').map(s => String(s.exchange).toLowerCase()));
+        const perpSet = new Set(matchingSpecs.filter(s => s.instrument === 'perp').map(s => String(s.exchange).toLowerCase()));
+        return { spotSet, perpSet, found: true };
+    }
+    return { spotSet: new Set(), perpSet: new Set(), found: false };
+}
+
+/**
+ * 根据选定币对的真实跨所上架矩阵更新弹窗内的 5 所上架提示栏，并在新建规则时自动只勾选已上架账户。
+ * @param {string} symbol 交易对
+ * @param {boolean} autoTickAccounts 是否自动按上架状态更新勾选框
+ */
+function applyRuleListingMatrixToForm(symbol, autoTickAccounts) {
+    const bar = document.getElementById('rule-listing-matrix-bar');
+    const sym = String(symbol || '').trim().toUpperCase();
+    if (!bar || !sym) {
+        if (bar) bar.innerHTML = '';
+        return;
+    }
+    const info = lookupSyncedPairVenues(sym);
+    if (!info.found) {
+        bar.innerHTML = `<span class="muted">${t('提示：可在上方输入币名关键字点击候选胶囊，自动校验 5 家交易所现货/永续上架状态。', 'Tip: Type a coin keyword above to check 5-venue Spot/Perp listing availability.')}</span>`;
+        return;
+    }
+    const pills = ['binance', 'okx', 'bybit', 'astralx', 'hotcoin'].map(ex => {
+        const s = info.spotSet.has(ex);
+        const p = info.perpSet.has(ex);
+        if (s && p) return `<span class="tag tag-positive">${ex.toUpperCase()}: ${t('现✓ 合✓', 'Spot✓ Perp✓')}</span>`;
+        if (s) return `<span class="tag tag-cyan">${ex.toUpperCase()}: ${t('仅现货', 'Spot Only')}</span>`;
+        if (p) return `<span class="tag">${ex.toUpperCase()}: ${t('仅永续', 'Perp Only')}</span>`;
+        return `<span class="tag muted">${ex.toUpperCase()}: ${t('未上架', 'Unlisted')}</span>`;
+    }).join(' ');
+    bar.innerHTML = `<strong>${escapeAccountText(sym)} ${t('各所真实上架：', 'Live Listings:')}</strong> ${pills}`;
+
+    if (autoTickAccounts && !editingRuleOriginalSymbol) {
+        const accounts = latestState?.accounts || [];
+        const accExMap = new Map(accounts.map(a => [a.account_id, String(a.exchange).toLowerCase()]));
+        document.querySelectorAll('input[name="rule-spot-acc"]').forEach(cb => {
+            const ex = accExMap.get(cb.value);
+            cb.checked = Boolean(ex && info.spotSet.has(ex));
+        });
+        document.querySelectorAll('input[name="rule-perp-acc"]').forEach(cb => {
+            const ex = accExMap.get(cb.value);
+            cb.checked = Boolean(ex && info.perpSet.has(ex));
+        });
+    }
+}
+
+/**
+ * 点击新增套利币对弹窗中的候选币对胶囊，自动填入币对、分类标签及各所已上架账户勾选状态。
+ * @param {string} symbol 选中的标准币对
+ */
+function selectSuggestedRuleSymbol(symbol) {
+    const sym = String(symbol || '').trim().toUpperCase();
+    const input = document.getElementById('rule-sym');
+    if (input && !editingRuleOriginalSymbol) {
+        input.value = sym;
+    }
+    const catSel = document.getElementById('rule-cat');
+    if (catSel && !editingRuleOriginalSymbol) {
+        const [base, quote] = sym.split('/');
+        if (quote && quote !== 'USDT' && quote !== 'USDC' && quote !== 'FDUSD') {
+            catSel.value = 'CROSS';
+        } else if (['BTC', 'ETH', 'SOL', 'BNB'].includes(base)) {
+            catSel.value = 'MAJOR';
+        } else {
+            catSel.value = 'ALTCOIN';
+        }
+    }
+    const strip = document.getElementById('rule-catalog-suggestions');
+    if (strip) strip.innerHTML = '';
+    onRuleSymbolInput(true);
+}
+
+function onRuleSymbolInput(skipRemoteSuggest) {
     const banner = document.getElementById('rule-dup-banner');
+    const sym = (document.getElementById('rule-sym')?.value || '').trim().toUpperCase();
+    applyRuleListingMatrixToForm(sym, !editingRuleOriginalSymbol);
+
+    if (!skipRemoteSuggest && !editingRuleOriginalSymbol) {
+        if (_ruleSuggestTimer) clearTimeout(_ruleSuggestTimer);
+        _ruleSuggestTimer = setTimeout(async () => {
+            const strip = document.getElementById('rule-catalog-suggestions');
+            if (!strip) return;
+            const kw = (document.getElementById('rule-sym')?.value || '').trim();
+            try {
+                const qs = new URLSearchParams({ q: kw, min_venues: '1', limit: '8' });
+                const res = await apiFetch(`/api/admin/catalog/pairs?${qs.toString()}`);
+                const items = res.aggregated_pairs || [];
+                items.forEach(it => {
+                    if (!catalogAggPairsCache.some(x => x.symbol === it.symbol)) {
+                        catalogAggPairsCache.push(it);
+                    }
+                });
+                applyRuleListingMatrixToForm(sym, true);
+                strip.innerHTML = items
+                    .filter(it => it.symbol !== sym)
+                    .slice(0, 6)
+                    .map(it => `<button type="button" class="pair-suggest-chip" onclick="selectSuggestedRuleSymbol('${it.symbol}')"><strong class="mono">${it.symbol}</strong><span class="muted">${it.spot_exchanges.length}${t('现', 'S')}/${it.perp_exchanges.length}${t('合', 'P')}</span></button>`)
+                    .join('');
+            } catch (err) {
+                console.warn('Catalog pair suggest query failed:', err.message);
+            }
+        }, 150);
+    }
+
     if (!banner) return;
     if (editingRuleOriginalSymbol) {
         banner.classList.add('hidden');
         banner.innerHTML = '';
         return;
     }
-    const sym = (document.getElementById('rule-sym')?.value || '').trim().toUpperCase();
     const dup = sym && (latestState?.rules || []).some(r => String(r.symbol).toUpperCase() === sym);
     if (!dup) {
         banner.classList.add('hidden');
@@ -3297,6 +3678,10 @@ function openRuleModal(symbolOrNull) {
         <span>${localizeName(a.label)} (${a.exchange.toUpperCase()})</span>
         </label>
     `).join('');
+
+    const suggestStrip = document.getElementById('rule-catalog-suggestions');
+    if (suggestStrip) suggestStrip.innerHTML = '';
+    applyRuleListingMatrixToForm(symInput.value, !existing);
 
     const blockedSet = new Set(existing?.blocked_directions || []);
     document.querySelectorAll('#rule-blocked-checkboxes input[type="checkbox"]').forEach(cb => {
@@ -3656,6 +4041,9 @@ async function saveAccount() {
             renderAccountsTable(latestState.accounts);
             applyRbacUiLocks();
         }
+        if (payload.raw_api_key) {
+            setTimeout(() => refreshAdminExtras('adm-catalog'), 2600);
+        }
         closeModal('modal-account');
         showToast(r.message);
     } catch (e) { showToast(e.message, true); }
@@ -3823,14 +4211,66 @@ function openInstanceModal(instanceId, prefillSymbol) {
     const ruleSyms = (latestState?.rules || []).map(r => r.symbol);
     const allSyms = Array.from(new Set([...ruleSyms, ...(existing ? existing.symbols : [targetDefaultSym])]));
     const selSyms = new Set(existing ? existing.symbols : [targetDefaultSym]);
-    document.getElementById('inst-sym-checkboxes').innerHTML = allSyms.map(sym => `
-        <label class="check-pill">
+    const searchEl = document.getElementById('inst-sym-search');
+    if (searchEl) searchEl.value = '';
+    const extraEl = document.getElementById('inst-sym-catalog-extra');
+    if (extraEl) extraEl.innerHTML = '';
+    document.getElementById('inst-sym-checkboxes').innerHTML = allSyms.map(sym => {
+        const info = lookupSyncedPairVenues(sym);
+        const subBadge = info.found
+            ? ` <span class="muted" style="font-size:0.72rem;">(${info.spotSet.size}${t('现', 'S')}/${info.perpSet.size}${t('合', 'P')})</span>`
+            : '';
+        return `<label class="check-pill" data-inst-sym="${sym}">
             <input type="checkbox" name="inst-sym-cb" value="${sym}" ${selSyms.has(sym) ? 'checked' : ''} />
-            <span class="mono">${sym}</span>
-        </label>
-    `).join('');
+            <span class="mono">${sym}</span>${subBadge}
+        </label>`;
+    }).join('');
 
     openModal('modal-instance');
+}
+
+/**
+ * 策略弹窗内实时筛选已添加币对，并检索全市场已同步币对支持一键追加进当前策略勾选框。
+ */
+async function onInstSymbolSearchInput() {
+    const kw = (document.getElementById('inst-sym-search')?.value || '').trim().toUpperCase();
+    document.querySelectorAll('#inst-sym-checkboxes .check-pill').forEach(pill => {
+        const sym = String(pill.getAttribute('data-inst-sym') || '').toUpperCase();
+        pill.style.display = (!kw || sym.includes(kw)) ? '' : 'none';
+    });
+    const extraEl = document.getElementById('inst-sym-catalog-extra');
+    if (!extraEl) return;
+    if (!kw) {
+        extraEl.innerHTML = '';
+        return;
+    }
+    try {
+        const res = await apiFetch(`/api/admin/catalog/pairs?q=${encodeURIComponent(kw)}&min_venues=1&limit=6`);
+        const existingVals = new Set(Array.from(document.querySelectorAll('input[name="inst-sym-cb"]')).map(el => el.value));
+        const candidates = (res.aggregated_pairs || []).filter(it => !existingVals.has(it.symbol));
+        extraEl.innerHTML = candidates.map(it => `<button type="button" class="pair-suggest-chip" onclick="appendSyncedSymbolToInstanceModal('${it.symbol}', ${it.spot_exchanges.length}, ${it.perp_exchanges.length})">+ <strong class="mono">${it.symbol}</strong> <span class="muted">(${it.spot_exchanges.length}${t('现', 'S')}/${it.perp_exchanges.length}${t('合', 'P')})</span></button>`).join('');
+    } catch (err) {
+        console.warn('Instance pair search failed:', err.message);
+    }
+}
+
+/**
+ * 将搜索到的全市场已同步交易对追加到当前策略弹窗的监控币对列表中并自动勾选。
+ * @param {string} symbol 标准币对
+ * @param {number} spotCnt 现货上架所数
+ * @param {number} perpCnt 永续上架所数
+ */
+function appendSyncedSymbolToInstanceModal(symbol, spotCnt, perpCnt) {
+    const box = document.getElementById('inst-sym-checkboxes');
+    if (!box) return;
+    if (!Array.from(box.querySelectorAll('input[name="inst-sym-cb"]')).some(el => el.value === symbol)) {
+        const lbl = document.createElement('label');
+        lbl.className = 'check-pill';
+        lbl.setAttribute('data-inst-sym', symbol);
+        lbl.innerHTML = `<input type="checkbox" name="inst-sym-cb" value="${symbol}" checked /><span class="mono">${symbol}</span> <span class="muted" style="font-size:0.72rem;">(${spotCnt}${t('现', 'S')}/${perpCnt}${t('合', 'P')})</span>`;
+        box.appendChild(lbl);
+    }
+    onInstSymbolSearchInput();
 }
 
 async function saveInstanceModal() {
@@ -4058,12 +4498,35 @@ async function diagnoseAccount(accountId) {
     } catch (e) { showToast(e.message, true); }
 }
 
-async function syncLiveCatalog() {
+/**
+ * 手动触发全部 5 大交易所或指定单个交易所的全量币对、下单精度及币种充提同步。
+ * @param {string} [exchangeOrAll='all'] `'all'` 或具体交易所标识（如 `'binance'`）
+ */
+async function syncLiveCatalog(exchangeOrAll = 'all') {
+    const target = String(exchangeOrAll || 'all').toLowerCase();
+    _syncingVenues.add(target);
+    const allBtn = document.getElementById('btn-sync-all-venues');
+    if (allBtn && target === 'all') {
+        allBtn.disabled = true;
+        allBtn.textContent = t('正在同步 5 大交易所...', 'Syncing 5 Exchanges...');
+    }
+    renderVenueSyncCards();
     try {
-        const r = await apiFetch('/api/admin/catalog/sync', { method: 'POST' });
-        showToast(`已成功从交易所同步 ${r.synced_count} 项最新下单精度规则`);
-        refreshAdminExtras();
-    } catch (e) { showToast(e.message, true); }
+        const qs = target !== 'all' ? `?exchange=${encodeURIComponent(target)}` : '';
+        const r = await apiFetch(`/api/admin/catalog/sync${qs}`, { method: 'POST' });
+        ingestCatalogApiResponse(r);
+        showToast(r.message || t(`已成功同步 ${r.synced_count} 项币对与币种规格`, `Synced ${r.synced_count} exchange pair & coin specs`));
+    } catch (e) {
+        showToast(e.message, true);
+        refreshAdminExtras('adm-catalog');
+    } finally {
+        _syncingVenues.delete(target);
+        if (allBtn && target === 'all') {
+            allBtn.disabled = false;
+            allBtn.textContent = t('一键同步全部 5 大交易所', 'Sync All 5 Exchanges');
+        }
+        renderVenueSyncCards();
+    }
 }
 
 async function setAssetWalletStatus(exchange, asset, depositEnabled, withdrawEnabled) {
@@ -4077,10 +4540,7 @@ async function setAssetWalletStatus(exchange, asset, depositEnabled, withdrawEna
                 withdraw_enabled: Boolean(withdrawEnabled)
             })
         });
-        if (Array.isArray(r.specs)) catalogSpecsCache = r.specs;
-        if (Array.isArray(r.asset_wallets)) catalogWalletsCache = r.asset_wallets;
-        renderAssetWalletsTable();
-        renderCatalogTable();
+        ingestCatalogApiResponse(r);
         const depTxt = depositEnabled ? t('充币开放', 'Dep Open') : t('充币暂停', 'Dep Paused');
         const wdTxt = withdrawEnabled ? t('提币开放', 'Wd Open') : t('提币暂停', 'Wd Paused');
         showToast(t(
@@ -4111,10 +4571,12 @@ function focusPairWallets(exchange, baseAsset, quoteAsset) {
 
 function resetWalletFilter() {
     const input = document.getElementById('search-wallet-asset');
+    const exSel = document.getElementById('filter-wallet-ex');
     const statusSel = document.getElementById('filter-wallet-status');
     if (input) input.value = '';
+    if (exSel) exSel.value = 'all';
     if (statusSel) statusSel.value = 'all';
-    renderAssetWalletsTable();
+    onWalletFilterInput();
 }
 
 async function quickToggleRule(symbol, enabled) {

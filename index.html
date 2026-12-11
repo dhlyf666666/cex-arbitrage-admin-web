@@ -441,7 +441,52 @@
                 <!-- 2.3 交易所与行情 -> 币种精度与充提 -->
                 <section id="view-adm-catalog" class="view-pane">
                     <div class="help-callout">
-                        <strong>功能说明：</strong> 不同交易所对同一个币的「最小下单数量」和「每张合约代表多少个币」规定不同（例如 OKX 的 BTC 永续合约 1 张 = 0.01 BTC）。<strong>请注意：链上充币与提币状态属于「单一币种（如 BTC 或 USDT）」，而不属于交易币对</strong>——您可以在下方<strong>【一、各交易所单币种钱包充提状态管理】</strong>中按单币独立控制「充币」与「提币」；下方的现货交易对（如 <code>BTC/USDT</code>、<code>ETH/BTC</code>）会自动同时校验<strong>基础币（Base）+ 计价币（Quote）</strong>双币状态，永续合约本身无链上充提、仅校验保证金 <code>USDT</code>。
+                        <strong>功能说明：</strong> 系统支持<strong>全量同步 5 大交易所真实上架的现货 + 永续币对、最小下单精度、合约面值及单币种充提/公链状态</strong>（启动与每小时自动同步，保存 API Key 后自动触发对应交易所同步，结果持久化入库）。行情订阅与策略撮合会<strong>自动跳过未上架该币对的交易所</strong>，彻底杜绝无效订阅报错。
+                    </div>
+
+                    <div id="panel-venue-sync-center" class="panel">
+                        <div class="panel-header">
+                            <div>
+                                <span class="panel-title">交易所币对与币种同步中心</span>
+                                <span id="catalog-global-totals" class="panel-meta" style="margin-left:8px;"></span>
+                            </div>
+                            <button id="btn-sync-all-venues" type="button" class="btn btn-admin" onclick="syncLiveCatalog('all')">一键同步全部 5 大交易所</button>
+                        </div>
+                        <div class="panel-body">
+                            <div id="venue-sync-cards-grid" class="venue-sync-grid"></div>
+                        </div>
+                    </div>
+
+                    <div id="panel-pair-matrix" class="panel">
+                        <div class="panel-header">
+                            <span class="panel-title">跨交易所上架矩阵与可套利币对检索（支持一键加入套利规则）</span>
+                            <span id="pair-matrix-summary" class="tag tag-cyan">实时检索全市场币对</span>
+                        </div>
+                        <div class="toolbar">
+                            <div class="toolbar-left">
+                                <input id="search-pair-matrix" class="search-input" type="search" placeholder="搜索全市场币对或币种，如 PEPE、SUI、LINK、DOGE..." oninput="scheduleCatalogRemoteQuery()" />
+                                <select id="filter-matrix-quote" class="role-select" onchange="scheduleCatalogRemoteQuery()">
+                                    <option value="ALL">全部计价币</option>
+                                    <option value="USDT" selected>仅看 USDT 计价</option>
+                                    <option value="USDC">仅看 USDC 计价</option>
+                                    <option value="BTC">仅看 BTC 计价</option>
+                                    <option value="ETH">仅看 ETH 计价</option>
+                                </select>
+                                <select id="filter-matrix-minv" class="role-select" onchange="scheduleCatalogRemoteQuery()">
+                                    <option value="2" selected>至少 2 家共同上架（可跨所套利）</option>
+                                    <option value="1">全部已上架币对（含单所独占）</option>
+                                    <option value="3">至少 3 家共同上架</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="panel-body flush table-scroll">
+                            <table>
+                                <thead>
+                                    <tr><th>交易币对</th><th>Binance</th><th>OKX</th><th>Bybit</th><th>AstralX</th><th>Hotcoin</th><th>可运行策略</th><th>操作</th></tr>
+                                </thead>
+                                <tbody id="pair-matrix-tbody"></tbody>
+                            </table>
+                        </div>
                     </div>
 
                     <div id="panel-asset-wallets" class="panel">
@@ -451,8 +496,16 @@
                         </div>
                         <div class="toolbar">
                             <div class="toolbar-left">
-                                <input id="search-wallet-asset" class="search-input" type="text" placeholder="搜索单一币种或交易所，如 USDT、BTC、BINANCE..." oninput="renderAssetWalletsTable()" />
-                                <select id="filter-wallet-status" class="role-select" onchange="renderAssetWalletsTable()">
+                                <input id="search-wallet-asset" class="search-input" type="search" placeholder="搜索单一币种或交易所，如 USDT、PEPE、SUI..." oninput="onWalletFilterInput()" />
+                                <select id="filter-wallet-ex" class="role-select" onchange="onWalletFilterInput()">
+                                    <option value="all">全部交易所</option>
+                                    <option value="binance">Binance</option>
+                                    <option value="okx">OKX</option>
+                                    <option value="bybit">Bybit</option>
+                                    <option value="astralx">AstralX</option>
+                                    <option value="hotcoin">Hotcoin</option>
+                                </select>
+                                <select id="filter-wallet-status" class="role-select" onchange="onWalletFilterInput()">
                                     <option value="all">全部充提状态</option>
                                     <option value="abnormal">仅看充币或提币暂停</option>
                                 </select>
@@ -472,17 +525,32 @@
                     <div class="panel">
                         <div class="panel-header">
                             <span class="panel-title">二、交易币对下单精度与合约面值规则表（现货联动 Base + Quote 双币状态 · 永续合约免链上充提）</span>
+                            <span id="catalog-specs-summary" class="panel-meta"></span>
                         </div>
                         <div class="toolbar">
                             <div class="toolbar-left">
-                                <input id="search-catalog" class="search-input" type="text" placeholder="搜索币对或交易所，例如 BTC/USDT、ETH/BTC..." oninput="renderCatalogTable()" />
-                                <select id="filter-catalog-inst" class="role-select" onchange="renderCatalogTable()">
+                                <input id="search-catalog" class="search-input" type="search" placeholder="搜索币对或币种，例如 BTC/USDT、PEPE、SUI..." oninput="onCatalogSpecFilterInput()" />
+                                <select id="filter-catalog-ex" class="role-select" onchange="onCatalogSpecFilterInput()">
+                                    <option value="all">全部交易所</option>
+                                    <option value="binance">Binance</option>
+                                    <option value="okx">OKX</option>
+                                    <option value="bybit">Bybit</option>
+                                    <option value="astralx">AstralX</option>
+                                    <option value="hotcoin">Hotcoin</option>
+                                </select>
+                                <select id="filter-catalog-quote" class="role-select" onchange="onCatalogSpecFilterInput()">
+                                    <option value="ALL">全部计价币</option>
+                                    <option value="USDT">USDT</option>
+                                    <option value="USDC">USDC</option>
+                                    <option value="BTC">BTC</option>
+                                    <option value="ETH">ETH</option>
+                                </select>
+                                <select id="filter-catalog-inst" class="role-select" onchange="onCatalogSpecFilterInput()">
                                     <option value="all">全部市场类型</option>
                                     <option value="spot">仅看现货 (Spot)</option>
                                     <option value="perp">仅看永续合约 (Perp)</option>
                                 </select>
                             </div>
-                            <button class="btn btn-admin" onclick="syncLiveCatalog()">从交易所官网同步最新精度规则</button>
                         </div>
                         <div class="panel-body flush table-scroll">
                             <table>
@@ -1062,9 +1130,10 @@
                 <div id="rule-dup-banner" class="help-callout callout-warn hidden"></div>
                 <div class="form-grid-2">
                     <div class="field">
-                        <label>交易币对 (唯一主键，格式如 BTC/USDT)</label>
-                        <input id="rule-sym" type="text" value="BNB/USDT" oninput="onRuleSymbolInput()" />
-                        <span id="rule-sym-hint" class="field-hint">每个交易币对在此表全局仅维护 1 条底盘规则；同一币对跑多套策略请在【套利策略管理】中新建多条策略。</span>
+                        <label>交易币对 (唯一主键，可直接搜索已同步的真实币对)</label>
+                        <input id="rule-sym" type="text" value="BNB/USDT" placeholder="输入关键字搜索全市场币对，如 PEPE、SUI、LINK..." oninput="onRuleSymbolInput()" />
+                        <div id="rule-catalog-suggestions" class="pair-suggest-strip"></div>
+                        <span id="rule-sym-hint" class="field-hint">每个交易币对在此表全局仅维护 1 条底盘规则；点击上方候选币对可自动勾选真实上架该币的交易所账户。</span>
                     </div>
                     <div class="field">
                         <label>币种分类标签</label>
@@ -1074,6 +1143,7 @@
                             <option value="CROSS">三角交叉盘 (CROSS)</option>
                         </select>
                     </div>
+                    <div id="rule-listing-matrix-bar" class="rule-matrix-bar"></div>
                 </div>
 
                 <div class="field">
@@ -1326,8 +1396,12 @@
                 </div>
                 <span id="inst-acc-hint" class="field-hint" style="display:block;margin-bottom:10px;">跨所策略严格按「主交易所 ↔ 套利交易所」星型主从配对执行，杜绝非主流小所之间盲目互打或主从倒置。</span>
                 <div class="field">
-                    <label>该策略监控的交易币对（直接勾选）：</label>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                        <label>该策略监控的交易币对（直接勾选，或搜索已同步币对）：</label>
+                        <input id="inst-sym-search" class="search-input" type="search" style="max-width:260px;" placeholder="筛选或搜索全市场币对..." oninput="onInstSymbolSearchInput()" />
+                    </div>
                     <div id="inst-sym-checkboxes" class="checkbox-group"></div>
+                    <div id="inst-sym-catalog-extra" class="pair-suggest-strip"></div>
                 </div>
                 <div class="form-actions">
                     <button class="btn" onclick="closeModal('modal-instance')">取消</button>
