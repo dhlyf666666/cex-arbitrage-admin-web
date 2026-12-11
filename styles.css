@@ -603,18 +603,18 @@ body {
     max-width: 1480px;
     width: 100%;
     margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
 }
 
 .breadcrumb {
-    font-size: var(--text-caption-1);
-    font-weight: 500;
-    color: var(--label-2);
-    margin-bottom: var(--space-1);
+    display: none;
 }
 
 .admin-page-title-row {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
     flex-wrap: wrap;
@@ -629,11 +629,253 @@ body {
 }
 
 .admin-page-desc {
-    font-size: var(--text-subhead);
+    font-size: var(--text-footnote);
     color: var(--label-2);
-    margin-top: var(--space-1);
-    max-width: 82ch;
-    line-height: 1.5;
+    margin-top: 3px;
+    max-width: 72ch;
+    line-height: 1.45;
+}
+
+/* ---------- 页内二级 Apple Segmented Control 胶囊切换栏 (segmented-controls.md) ---------- */
+.hub-seg-wrap {
+    display: flex;
+    align-items: center;
+}
+
+.hub-seg-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    background-color: var(--segment-track);
+    border-radius: var(--radius-sm);
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.hub-seg-bar::-webkit-scrollbar {
+    display: none;
+}
+
+.hub-seg-btn {
+    position: relative;
+    flex: 1 1 0;
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--label);
+    font-family: var(--font);
+    font-size: var(--text-subhead);
+    font-weight: 500;
+    min-height: 40px;
+    min-width: 88px;
+    padding: 0 var(--space-4);
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    text-align: center;
+    transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+.hub-seg-btn::before {
+    content: "";
+    position: absolute;
+    inset: -4px -2px;
+}
+
+@media (min-width: 900px) {
+    .hub-seg-btn {
+        min-height: 32px;
+        font-size: var(--text-footnote);
+    }
+}
+
+.hub-seg-btn:hover {
+    color: var(--label);
+}
+
+.hub-seg-btn.active,
+.hub-seg-btn[aria-selected="true"] {
+    background-color: var(--segment-selected);
+    color: var(--label);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 3px 8px rgba(0, 0, 0, 0.06);
+}
+
+/* ---------- 顶栏收敛下拉菜单 (toolbars.md › Best practices: More / Account menu) ---------- */
+.topbar-menu {
+    position: relative;
+}
+
+.topbar-menu > summary {
+    list-style: none;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-2);
+    color: var(--label);
+    font-size: var(--text-caption-1);
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color var(--dur-fast) ease;
+}
+
+.topbar-menu > summary::-webkit-details-marker {
+    display: none;
+}
+
+.topbar-menu > summary::before {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
+}
+
+.topbar-menu > summary:hover,
+.topbar-menu[open] > summary {
+    background-color: var(--fill);
+}
+
+.topbar-menu-popover {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    min-width: 260px;
+    z-index: 80;
+    padding: var(--space-2);
+    border-radius: var(--radius-md);
+    background-color: var(--bg-cell);
+    border: 0.5px solid var(--separator);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.topbar-menu-meta {
+    padding: var(--space-2) var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: var(--text-caption-1);
+    color: var(--label-2);
+}
+
+.topbar-menu-divider {
+    height: 0.5px;
+    background-color: var(--separator);
+    margin: 4px 0;
+}
+
+.topbar-menu-item {
+    appearance: none;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--label);
+    font-family: var(--font);
+    font-size: var(--text-footnote);
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) ease;
+}
+
+@media (min-width: 900px) {
+    .topbar-menu-item {
+        min-height: 34px;
+    }
+}
+
+.topbar-menu-item:hover {
+    background-color: var(--fill-2);
+}
+
+.topbar-menu-item.danger {
+    color: var(--signal-neg-text);
+}
+
+/* ---------- 渐进式披露折叠面板 (disclosure-controls.md › Best practices) ---------- */
+.apple-disclosure {
+    background-color: var(--bg-cell);
+    border: 0.5px solid var(--separator);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+.apple-disclosure > summary.apple-disclosure-summary {
+    list-style: none;
+    min-height: 52px;
+    padding: var(--space-3) var(--space-5);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    cursor: pointer;
+    user-select: none;
+    font-size: var(--text-subhead);
+    font-weight: 600;
+    color: var(--label);
+    transition: background-color var(--dur-fast) ease;
+}
+
+.apple-disclosure > summary.apple-disclosure-summary::-webkit-details-marker {
+    display: none;
+}
+
+.apple-disclosure > summary.apple-disclosure-summary:hover {
+    background-color: var(--fill-2);
+}
+
+.apple-disclosure-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.apple-disclosure-chevron {
+    display: inline-block;
+    color: var(--label-2);
+    font-size: var(--text-footnote);
+    transition: transform 0.2s var(--ease-sheet);
+}
+
+.apple-disclosure[open] > summary.apple-disclosure-summary .apple-disclosure-chevron {
+    transform: rotate(90deg);
+}
+
+.apple-disclosure[open] > summary.apple-disclosure-summary {
+    border-bottom: 0.5px solid var(--separator);
+}
+
+.apple-disclosure-inner {
+    display: flex;
+    flex-direction: column;
+}
+
+.apple-disclosure-inner > .panel {
+    border: 0;
+    border-radius: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .apple-disclosure-chevron {
+        transition: none;
+    }
 }
 
 /* ---------- 内容承载层容器（零毛玻璃，标准分组表面） ---------- */

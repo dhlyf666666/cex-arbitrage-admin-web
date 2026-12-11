@@ -70,7 +70,7 @@ let currentPermissions = {
     can_mutate_anything: false
 };
 
-let currentView = 'adm-wizard';
+let currentView = 'adm-instances';
 const _urlLang = _searchParams.get('lang');
 if (_urlLang === 'en' || _urlLang === 'zh') {
     localStorage.setItem('arb_lang', _urlLang);
@@ -155,208 +155,245 @@ function configureApiGatewayPrompt() {
     }
 }
 
+const ADMIN_HUBS = {
+    strategies: {
+        defaultView: 'adm-instances',
+        segments: [
+            { view: 'adm-instances', zh: '策略与榜单', en: 'Strategies & Alpha' },
+            { view: 'adm-rules', zh: '币对白名单', en: 'Pair Rules' },
+            { view: 'adm-backtest', zh: '历史回测', en: 'Backtest' },
+            { view: 'adm-wizard', zh: '模板与演练', en: 'Templates & Drill' }
+        ]
+    },
+    exchanges: {
+        defaultView: 'adm-accounts',
+        segments: [
+            { view: 'adm-accounts', zh: '交易所账户', en: 'Accounts' },
+            { view: 'adm-catalog', zh: '币对与充提', en: 'Pairs & Wallets' }
+        ]
+    },
+    capital: {
+        defaultView: 'adm-treasury',
+        segments: [
+            { view: 'adm-treasury', zh: '跨所划转', en: 'Transfers' },
+            { view: 'adm-hedge', zh: '现货对冲', en: 'Spot Hedge' }
+        ]
+    },
+    risk: {
+        defaultView: 'adm-risk',
+        segments: [
+            { view: 'adm-risk', zh: '风控限额', en: 'Risk Limits' },
+            { view: 'adm-alerts', zh: '消息通知', en: 'Alerts' }
+        ]
+    },
+    system: {
+        defaultView: 'adm-fleet',
+        segments: [
+            { view: 'adm-fleet', zh: '执行节点', en: 'Workers' },
+            { view: 'adm-subscriptions', zh: '行情连接', en: 'Market Feeds' },
+            { view: 'adm-cluster', zh: '分片并发', en: 'Shards & Lab' },
+            { view: 'adm-users', zh: '账号权限', en: 'Access & RBAC' },
+            { view: 'adm-system', zh: '备份与审计', en: 'Backups & Audit' }
+        ]
+    }
+};
+
+const _lastAdminViewByHub = {};
+
+/**
+ * 根据子视图 ID 反查其归属的顶级导航分区键名。
+ * @param {string} viewId 子视图标识
+ * @returns {string}
+ */
+function resolveAdminHubForView(viewId) {
+    for (const [hubKey, cfg] of Object.entries(ADMIN_HUBS)) {
+        if (cfg.segments.some(seg => seg.view === viewId)) {
+            return hubKey;
+        }
+    }
+    return 'strategies';
+}
+
 const ADMIN_PAGE_META = {
-    'adm-wizard': {
-        path: '系统管理后台 / 快速开始 / 新手配置向导',
-        title: '新手配置向导',
-        desc: '按顺序完成「1. 添加交易所账户 → 2. 选择套利币对与深度 → 3. 开启套利策略」三步即可运行。'
-    },
-    'adm-accounts': {
-        path: '系统管理后台 / 交易所与行情 / 交易所账户管理',
-        title: '交易所账户管理',
-        desc: '添加和管理 Binance、OKX、Bybit、AstralX、Hotcoin 账号、运行环境（模拟盘/测试网/实盘）、手续费率与 API 密钥。'
-    },
-    'adm-subscriptions': {
-        path: '系统管理后台 / 交易所与行情 / 行情深度与订阅',
-        title: '行情深度与订阅设置',
-        desc: '选择使用一档极速行情 (BBO) 还是 5档 / 20档 / 50档深度，系统会自动限制连接数并退订没用到的币对。'
-    },
-    'adm-catalog': {
-        path: '系统管理后台 / 交易所与行情 / 币种精度与充提',
-        title: '单币种充提状态与交易对精度管理',
-        desc: '按单一币种（如 BTC、USDT）独立管控各交易所充币/提币状态，并同步各币对最小下单单位与合约面值（现货自动联动 Base+Quote 双币）。'
+    'adm-instances': {
+        path: '管理后台 / 策略与榜单',
+        title: '策略与对比榜',
+        desc: '管理套利与规则量化策略实例，同台对比 12 套算法真实扣费净收益。'
     },
     'adm-rules': {
-        path: '系统管理后台 / 套利规则与策略 / 套利币对管理',
-        title: '套利币对管理',
-        desc: '配置系统只允许套利哪些币对、每个币对在哪些交易所账户之间交易、使用什么行情深度以及最低利润要求。'
-    },
-    'adm-instances': {
-        path: '系统管理后台 / 套利规则与策略 / 套利策略管理',
-        title: '套利策略管理',
-        desc: '启用、暂停或编辑具体的套利策略，支持从「模拟试跑（不真下单）」安全切换到「小额实盘」与「正式全额运行」。'
+        path: '管理后台 / 策略与榜单 / 币对白名单',
+        title: '币对白名单',
+        desc: '控制允许参与交易与行情订阅的币对、绑定账户、行情深度及单笔限额。'
     },
     'adm-backtest': {
-        path: '系统管理后台 / 套利规则与策略 / 策略历史回测',
+        path: '管理后台 / 策略与榜单 / 历史回测',
         title: '策略历史回测',
-        desc: '输入您的服务器延迟与手续费率，模拟测试策略能否在扣除延迟滑落后稳定盈利。'
+        desc: '按服务器实测延迟与手续费率测算策略扣费后的真实净收益。'
+    },
+    'adm-wizard': {
+        path: '管理后台 / 策略与榜单 / 模板与演练',
+        title: '快捷模板与演练',
+        desc: '一键套用预设策略模板，或在模拟盘下演练跨所成交与异常回滚。'
+    },
+    'adm-accounts': {
+        path: '管理后台 / 交易所与币池 / 交易所账户',
+        title: '交易所账户',
+        desc: '管理 5 大交易所账号、手续费率、AES-256 加密密钥与热连接延迟校准。'
+    },
+    'adm-catalog': {
+        path: '管理后台 / 交易所与币池 / 币对与充提',
+        title: '币对同步与充提',
+        desc: '同步全市场现货与永续上架矩阵，按单币种独立管控充币与提币开关。'
     },
     'adm-treasury': {
-        path: '系统管理后台 / 资金与对冲管理 / 跨所资金与划转',
-        title: '跨所资金调拨与在途保护',
-        desc: '在交易所之间划转平衡资金，系统自动挑选最便宜的开放转账网络，并在到账前保护总资产不误触亏损停机。'
+        path: '管理后台 / 资金与保值 / 跨所划转',
+        title: '跨所资金划转',
+        desc: '自动匹配低费率开放公链平衡跨所资金，在途资金计入受保护总净值。'
     },
     'adm-hedge': {
-        path: '系统管理后台 / 资金与对冲管理 / 现货底仓保值对冲',
-        title: '现货底仓保值对冲',
-        desc: '用等量 1 倍合约空单锁住现货库存价值，防止大盘暴跌导致手里的现货贬值。'
+        path: '管理后台 / 资金与保值 / 现货对冲',
+        title: '现货底仓对冲',
+        desc: '用等量 1 倍永续空单锁定现货底仓美元价值，规避单边行情波动。'
     },
     'adm-risk': {
-        path: '系统管理后台 / 风控与消息通知 / 风控限额设置',
-        title: '风控安全限额设置',
-        desc: '设置单笔最大下单金额、每日最大亏损自动停机金额，以及防假差价、防稳定币脱锚等安全红线。'
+        path: '管理后台 / 风控与通知 / 风控限额',
+        title: '风控安全限额',
+        desc: '配置单笔限额、单日最大回撤停机线与异常假差价保护红线。'
     },
     'adm-alerts': {
-        path: '系统管理后台 / 风控与消息通知 / 消息通知设置',
-        title: '飞书 / Telegram / Slack 告警通知',
-        desc: '配置群机器人通知，当发生单边异常平仓或触发风控停机时第一时间推送到您的手机。'
+        path: '管理后台 / 风控与通知 / 消息通知',
+        title: '消息告警通知',
+        desc: '配置飞书、Telegram 与 Slack 机器人，异常回滚或熔断时即时推送。'
     },
     'adm-fleet': {
-        path: '系统管理后台 / 集群调度与权限 / 执行节点与策略调度',
-        title: 'v4.0 分布式执行节点集群与策略亲和调度中心',
-        desc: '查看所有自动上报的 arb-worker 交易节点，支持将任意策略按「最低交易所延迟亲和 / 最低负载 / 手动指定机器」热迁移，内置防脑裂租约锁、优雅排空与宕机自动漂移。'
+        path: '管理后台 / 系统与集群 / 执行节点',
+        title: '执行节点调度',
+        desc: '监控在线 arb-worker 节点心跳与交易所延迟，支持策略亲和分配与故障漂移。'
+    },
+    'adm-subscriptions': {
+        path: '管理后台 / 系统与集群 / 行情连接',
+        title: '行情连接与深度',
+        desc: '配置默认盘口深度档位与单连接频道上限，未启用币对自动退订省流。'
     },
     'adm-cluster': {
-        path: '系统管理后台 / 集群调度与权限 / 单节点分片与压测',
-        title: '节点内多核一致性哈希分片与 500+ 币对高并发压测',
-        desc: '在线弹性调整单节点内部策略 Worker 一致性哈希分片核数、演练单策略崩溃沙箱隔离 (catch_unwind)，以及一键运行 500 币对 × 60 策略洪峰压测。'
+        path: '管理后台 / 系统与集群 / 分片并发',
+        title: '分片并发与压测',
+        desc: '调整单节点多核一致性哈希分片数，查看策略沙箱耗时与洪峰压测表现。'
     },
     'adm-users': {
-        path: '系统管理后台 / 集群调度与权限 / 角色与账号权限',
-        title: '后台账号与角色权限管理',
-        desc: '通过超级管理员、风控总监、交易操作员、只读观察员四级角色分工，防止误操作与越权改参数。'
+        path: '管理后台 / 系统与集群 / 账号权限',
+        title: '账号与角色权限',
+        desc: '基于四级岗位角色隔离后台管理、风控红线与只读观测权限。'
     },
     'adm-system': {
-        path: '系统管理后台 / 集群调度与权限 / 配置备份与审计日志',
-        title: '配置历史快照回滚与后台操作审计日志',
-        desc: '持久化数据库由启动环境变量驱动（未配置时自动退化为本地 SQLite WAL），支持配置历史版本一键回滚与全量操作审计追溯。'
+        path: '管理后台 / 系统与集群 / 备份与审计',
+        title: '配置备份与审计',
+        desc: '支持配置历史版本一键回滚与后台全量操作审计追溯。'
     }
 };
 
 const ADMIN_PAGE_META_EN = {
-    'adm-wizard': {
-        path: 'Admin Backend / Quick Start / Setup Guide',
-        title: '3-Step Onboarding Setup Guide',
-        desc: 'Complete 1. Exchange Accounts -> 2. Trading Pairs & Market Depth -> 3. Strategy Canary Lifecycle to start automated arbitrage.'
-    },
-    'adm-accounts': {
-        path: 'Admin Backend / Exchanges & Market Data / Exchange Accounts',
-        title: 'Exchange Accounts & Encrypted Vault',
-        desc: 'Manage Binance, OKX, Bybit, AstralX, and Hotcoin accounts/sub-accounts, environments (Paper / Testnet / Mainnet), UTA margin mode, fee tiers, and AES-256-GCM API keys.'
-    },
-    'adm-subscriptions': {
-        path: 'Admin Backend / Exchanges & Market Data / Market Depth Settings',
-        title: 'Market Data Depth & WS Sharding Governor',
-        desc: 'Select BBO Top-of-Book or L2 5 / 20 / 50-level orderbooks with automatic connection sharding, batched frames, and idle-topic pruning.'
-    },
-    'adm-catalog': {
-        path: 'Admin Backend / Exchanges & Market Data / Coin Precision & Wallets',
-        title: 'Per-Coin Wallet Status & Pair Precision Catalog',
-        desc: 'Control Deposit & Withdrawal independently per single coin (e.g., BTC vs USDT), and sync pair tick/lot precision (Spot checks both Base + Quote coins; Perp checks USDT margin).'
+    'adm-instances': {
+        path: 'Admin / Strategies & Alpha',
+        title: 'Strategies & Alpha',
+        desc: 'Manage arbitrage and quant instances alongside the 12-algorithm net-edge leaderboard.'
     },
     'adm-rules': {
-        path: 'Admin Backend / Arbitrage Rules & Strategies / Trading Pairs Rules',
-        title: 'Granular Trading Pair Routing Rules',
-        desc: 'Configure exactly which pairs are traded, which exchange accounts participate per pair, per-symbol market depth overrides, and minimum net edge.'
-    },
-    'adm-instances': {
-        path: 'Admin Backend / Arbitrage Rules & Strategies / Strategy Management',
-        title: 'Arbitrage Strategy Lifecycle Management',
-        desc: 'Manage strategy parameters and promote instances safely from Shadow Paper (no live orders) to Canary Live ($250 cap) and Production Live.'
+        path: 'Admin / Strategies & Alpha / Pair Rules',
+        title: 'Trading Pair Rules',
+        desc: 'Control enabled trading pairs, permitted accounts, orderbook depth, and per-order caps.'
     },
     'adm-backtest': {
-        path: 'Admin Backend / Arbitrage Rules & Strategies / Strategy Backtest',
-        title: 'Latency-Aware Strategy Backtester',
-        desc: 'Simulate your server-to-exchange network RTT and fee schedule to verify net profitability after latency alpha decay.'
+        path: 'Admin / Strategies & Alpha / Backtest',
+        title: 'Latency Backtest',
+        desc: 'Simulate server-to-exchange RTT and fee schedules to verify post-decay profitability.'
+    },
+    'adm-wizard': {
+        path: 'Admin / Strategies & Alpha / Templates & Drill',
+        title: 'Templates & Drills',
+        desc: 'Deploy preset strategy templates or drill paper-mode fills and single-leg rollbacks.'
+    },
+    'adm-accounts': {
+        path: 'Admin / Exchanges / Accounts',
+        title: 'Exchange Accounts',
+        desc: 'Manage exchange accounts, fee tiers, AES-256 API keys, and warm Keep-Alive RTT probes.'
+    },
+    'adm-catalog': {
+        path: 'Admin / Exchanges / Pairs & Wallets',
+        title: 'Pair Matrix & Wallets',
+        desc: 'Sync live Spot & Perp listings across 5 venues and manage per-coin deposit/withdrawal toggles.'
     },
     'adm-treasury': {
-        path: 'Admin Backend / Funds & Hedging / Cross-Exchange Transfers',
-        title: 'Cross-Exchange Treasury & Protected In-Flight NAV',
-        desc: 'Rebalance capital across exchanges via the cheapest open blockchain while protecting in-flight transfers from false drawdown kill-switches.'
+        path: 'Admin / Capital / Transfers',
+        title: 'Cross-Venue Transfers',
+        desc: 'Rebalance funds across open low-fee chains with in-flight NAV drawdown protection.'
     },
     'adm-hedge': {
-        path: 'Admin Backend / Funds & Hedging / Spot Inventory Hedge',
-        title: 'Macro Spot Working-Inventory Beta Hedger',
-        desc: 'Lock in the USD value of BTC/ETH/SOL spot working inventory with matching 1x Perp shorts so market sell-offs never erode principal.'
+        path: 'Admin / Capital / Spot Hedge',
+        title: 'Spot Beta Hedge',
+        desc: 'Lock in the USD value of spot working inventory using matching 1x Perpetual shorts.'
     },
     'adm-risk': {
-        path: 'Admin Backend / Risk & Notifications / Risk Limits',
-        title: 'Operational Risk Limits & RiskOfficer Master Ceilings',
-        desc: 'Configure max order notional, daily drawdown kill-switch, fake-spread trap ceiling, and stablecoin depeg circuit breakers.'
+        path: 'Admin / Risk & Alerts / Risk Limits',
+        title: 'Risk Limits',
+        desc: 'Configure order caps, daily drawdown circuit breakers, and fake-spread ceilings.'
     },
     'adm-alerts': {
-        path: 'Admin Backend / Risk & Notifications / Webhook Notifications',
-        title: 'Feishu / Telegram / Slack Webhook Alerts',
-        desc: 'Push real-time mobile alerts whenever an emergency single-leg rollback, inventory skew, or risk circuit breaker occurs.'
+        path: 'Admin / Risk & Alerts / Alerts',
+        title: 'Webhook Alerts',
+        desc: 'Push real-time Feishu, Telegram, and Slack alerts on unwinds or circuit-breaker trips.'
     },
     'adm-fleet': {
-        path: 'Admin Backend / Fleet & Governance / Worker Fleet & Strategy Scheduler',
-        title: 'v3.0 Distributed Worker Fleet & Strategy Placement Scheduler',
-        desc: 'Schedule strategies onto auto-registered arb-worker nodes via Latency-Affinity, Least-Loaded, or Manual Pinning with Fencing Lease Epochs, Graceful Node Drain, and Auto-Failover.'
+        path: 'Admin / System / Workers',
+        title: 'Execution Workers',
+        desc: 'Monitor arb-worker heartbeats, venue RTT probes, lease epochs, and live placement.'
+    },
+    'adm-subscriptions': {
+        path: 'Admin / System / Market Feeds',
+        title: 'Market Feeds & Depth',
+        desc: 'Configure default orderbook depth and WS shard limits with automatic idle-topic pruning.'
     },
     'adm-cluster': {
-        path: 'Admin Backend / Fleet & Governance / Intra-Node Shards & Stress Lab',
-        title: 'Intra-Worker Partitioned Shard Runtime & 500+ Pair Stress Lab',
-        desc: 'Hot-resize consistent-hash worker shards, drill catch_unwind per-strategy panic isolation, and benchmark 500 pairs x 60 strategies x 25,000 burst ticks.'
+        path: 'Admin / System / Shards & Lab',
+        title: 'Shards & Stress Lab',
+        desc: 'Resize consistent-hash worker shards, inspect strategy sandboxes, and run burst benchmarks.'
     },
     'adm-users': {
-        path: 'Admin Backend / Fleet & Governance / Roles & Accounts',
-        title: '4-Tier RBAC Roles & Operator Accounts',
-        desc: 'Enforce separation of duties across SuperAdmin, RiskOfficer, QuantOperator, and Viewer roles.'
+        path: 'Admin / System / Access & RBAC',
+        title: 'Access & RBAC',
+        desc: 'Manage SuperAdmin, RiskOfficer, QuantOperator, and read-only Viewer accounts.'
     },
     'adm-system': {
-        path: 'Admin Backend / Fleet & Governance / Config Backup & Audit Logs',
-        title: 'Configuration Snapshot Rollback & Immutable Audit Trail',
-        desc: 'Persistence storage is configured exclusively via startup environment variables (defaulting to local SQLite WAL when unset), supporting 1-click version rollback and full operator audit logs.'
+        path: 'Admin / System / Backups & Audit',
+        title: 'Backups & Audit',
+        desc: 'Roll back configuration snapshots in one click and review the operator audit trail.'
     }
 };
 
 const I18N = {
     zh: {
-        g_start: '快速开始',
-        m_wizard: '新手配置向导',
-        g_ex: '交易所与行情',
-        m_accounts: '交易所账户管理',
-        m_subs: '行情深度与订阅',
-        m_catalog: '币种精度与充提',
-        g_rule: '套利规则与策略',
-        m_rules: '套利币对管理',
-        m_inst: '套利策略管理',
-        m_backtest: '策略历史回测',
-        g_fund: '资金与对冲管理',
-        m_treasury: '跨所资金与划转',
-        m_hedge: '现货底仓保值对冲',
-        g_risk: '风控与消息通知',
-        m_risk: '风控限额设置',
-        m_alerts: '消息通知设置',
-        g_sys: '集群调度与权限',
-        m_fleet: '执行节点与策略调度',
-        m_cluster: '单节点分片与压测',
-        m_users: '角色与账号权限',
-        m_system: '配置备份与审计日志'
+        hub_strategies: '策略与榜单',
+        hub_exchanges: '交易所与币池',
+        hub_capital: '资金与保值',
+        hub_risk: '风控与通知',
+        hub_system: '系统与集群',
+        mhub_strategies: '策略',
+        mhub_exchanges: '交易所',
+        mhub_capital: '资金',
+        mhub_risk: '风控',
+        mhub_system: '系统'
     },
     en: {
-        g_start: 'Quick Start',
-        m_wizard: 'Setup Guide',
-        g_ex: 'Exchanges & Market Data',
-        m_accounts: 'Exchange Accounts',
-        m_subs: 'Market Depth Settings',
-        m_catalog: 'Coin Precision & Wallets',
-        g_rule: 'Arbitrage Rules & Strategies',
-        m_rules: 'Trading Pairs Rules',
-        m_inst: 'Strategy Management',
-        m_backtest: 'Strategy Backtest',
-        g_fund: 'Funds & Hedging',
-        m_treasury: 'Cross-Exchange Transfers',
-        m_hedge: 'Spot Inventory Hedge',
-        g_risk: 'Risk & Notifications',
-        m_risk: 'Risk Limits',
-        m_alerts: 'Webhook Notifications',
-        g_sys: 'Fleet & Governance',
-        m_fleet: 'Worker Fleet & Scheduler',
-        m_cluster: 'Intra-Node Shards & Lab',
-        m_users: 'Roles & Accounts',
-        m_system: 'Config Backup & Audit'
+        hub_strategies: 'Strategies',
+        hub_exchanges: 'Exchanges',
+        hub_capital: 'Capital',
+        hub_risk: 'Risk & Alerts',
+        hub_system: 'System',
+        mhub_strategies: 'Strategies',
+        mhub_exchanges: 'Exchanges',
+        mhub_capital: 'Capital',
+        mhub_risk: 'Risk',
+        mhub_system: 'System'
     }
 };
 
@@ -406,7 +443,10 @@ const ARCH_LABELS = {
     auto_graph_triangular: '单交易所三角循环套利',
     stablecoin_bridge_fx: '稳定币桥梁隐含汇率套利',
     vip_volume_rebalance_assist: 'VIP 刷量与零费率搬仓',
-    dislocation_wick_sniper: '主从盘插针脱钩狙击套利'
+    dislocation_wick_sniper: '主从盘插针脱钩狙击套利',
+    quant_xs_momentum: '量化多空截面强弱对冲',
+    quant_obi_reversal: '量化微观盘口失衡反转',
+    quant_vol_breakout: '量化波动率突破共振 CTA'
 };
 
 const ARCH_LABELS_EN = {
@@ -419,7 +459,10 @@ const ARCH_LABELS_EN = {
     auto_graph_triangular: 'Single-Venue Triangular Cycle',
     stablecoin_bridge_fx: 'Stablecoin Bridge Implied FX',
     vip_volume_rebalance_assist: 'Zero-Fee Rebalance & VIP Assist',
-    dislocation_wick_sniper: 'Anchor-Target Dislocation & Wick Sniper'
+    dislocation_wick_sniper: 'Anchor-Target Dislocation & Wick Sniper',
+    quant_xs_momentum: 'Quant Cross-Sectional L/S Momentum',
+    quant_obi_reversal: 'Quant Micro OBI & Z-Score Reversal',
+    quant_vol_breakout: 'Quant Volatility Breakout CTA'
 };
 
 function archLabel(k) {
@@ -573,6 +616,27 @@ const STRATEGY_GUIDES = {
         example: `普通三角套利（USDT→BTC→ETH→USDT）要交 3 份高额现货吃单费（共约 30 bps）；而<strong>稳定币桥梁环（USDT → USDC/FDUSD → SOL → USDT）</strong>中，稳定币兑换腿手续费仅 <strong>0 ~ 1 bps</strong>，总摩擦立降三分之一以上！当行情剧烈波动时，<code>SOL/USDC</code> 盘口往往比 <code>SOL/USDT</code> 慢半拍，系统瞬间在单所内闭环换回更多 USDT。`,
         prepAndParams: `• <strong>资金准备</strong>：单家主流交易所（首选 <strong>币安 / OKX / Bybit</strong>）现货账户放 <strong>纯 USDT</strong>。<br/>• <strong>建议参数</strong>：最低净利 <strong>1.0 ~ 2.0 bps</strong>，单笔 <strong>$500 ~ $1,500</strong>。`,
         pitfalls: `• 系统内置稳定币脱锚护盾（USDC/FDUSD 偏离 $1.00 超过安全阈值时自动熔断），避免稳定币本身剧烈脱锚风险。`
+    },
+    quant_xs_momentum: {
+        title: '量化多空截面强弱对冲（做多最强逼空币 + 做空最弱拥挤币）',
+        oneLiner: '结合风险调整动量、前 10 档盘口买盘支撑与资金费率拥挤度对全市场永续合约实时打分，等金额做多最强币、做空最弱币，剥离比特币大盘暴涨暴跌风险，纯赚币种分化收益。',
+        example: `假如大盘横盘，<code>SOL</code> 过去 15 分钟稳步放量上涨且资金费率仍为负值（空头拥挤逼空），而 <code>XRP</code> 滞涨走弱且多头费率高达 +3 bps：<br/>• 系统同时在永续合约<strong>做多 $500 SOL + 做空 $500 XRP</strong>（总敞口完全对冲）；无论大盘涨跌，只要强者继续跑赢弱者即可稳赚超额收益，且不受 VIP0 费率掣肘！`,
+        prepAndParams: `• <strong>资金准备</strong>：主流交易所永续合约账户放 <strong>纯 USDT</strong>。<br/>• <strong>建议参数</strong>：最低预期净利 <strong>8.0 ~ 12.0 bps</strong>，深度选 <strong>20 档 (L2Top20)</strong>。`,
+        pitfalls: `• 系统自动在 15 分钟持仓窗口后用真实买卖盘口与双边手续费验真模拟盈亏，可在面板直接观察真实扣费胜率后再切入小额实盘。`
+    },
+    quant_obi_reversal: {
+        title: '量化微观盘口失衡与短时超调反转（OBI + Z-Score 均值回归）',
+        oneLiner: '当某币种 5 分钟偏离度达到 Z-Score ≥ 2.15（短时急跌或急拉超调）且 L2 前 10 档逆向挂单墙开始显著增厚吸收抛压时，捕捉高盈亏比的脉冲反弹/回落。',
+        example: `散户连环止损把某币 1 分钟内急砸 -35 bps（Z-Score = -2.8），此时系统检测到买一至买十挂单厚度达到卖盘的 2.1 倍（主力大单在底部接盘）且微价格上翘，立即触发超跌回归信号！`,
+        prepAndParams: `• <strong>资金准备</strong>：单家或多家永续合约账户放 <strong>纯 USDT</strong>。<br/>• <strong>建议参数</strong>：最低扣费净利 <strong>6.0 ~ 10.0 bps</strong>，深度必须开启 <strong>20 档 (L2Top20)</strong>。`,
+        pitfalls: `• 严格要求盘口挂单失衡度（OBI）与微价格反向确认才触发，绝不在买盘空虚的单边崩盘途中盲目接飞刀。`
+    },
+    quant_vol_breakout: {
+        title: '量化波动率通道突破与跨所共振 CTA（顺势趋势跟踪）',
+        oneLiner: '监测 15 分钟高低波动率通道突破，叠加多交易所价格共振、L2 盘口顺向买压确认与资金费率未过热过滤假突破，单笔目标空间大，天然适合普通 VIP0 费率账户。',
+        example: `横盘蓄势后价格放量突破过去 15 分钟最高点、5 分钟涨幅超过 2 倍滚动波动率、买盘前 5 档持续垫厚且资金费率未过热，系统顺势做多捕捉主升浪。`,
+        prepAndParams: `• <strong>资金准备</strong>：永续合约账户放 <strong>纯 USDT</strong>。<br/>• <strong>建议参数</strong>：最低预期净利 <strong>8.0 ~ 15.0 bps</strong>，深度选 <strong>20 档</strong>。`,
+        pitfalls: `• 震荡市胜率约 42%~50%，依靠高盈亏比（赚大波段、小止损）获利，建议与多空截面或资金费率套利组合运行平滑曲线。`
     }
 };
 
@@ -718,6 +782,27 @@ Using <strong>Dual-Anchor Consensus</strong>, the sniper verifies global fair va
         example: `Replaces one expensive crypto leg with a 0~1 bps stablecoin FX leg (USDT -> USDC/FDUSD -> Asset -> USDT), lowering 3-leg fee friction by 35%+.`,
         prepAndParams: `• Pure <strong>USDT Spot balance</strong> on Binance, OKX, or Bybit; Min Net Profit <strong>1.0 ~ 2.0 bps</strong>.`,
         pitfalls: `• Protected automatically by the built-in Stablecoin Depeg Shield.`
+    },
+    quant_xs_momentum: {
+        title: 'Quant Cross-Sectional Long/Short Momentum & Funding Crowding Basket',
+        oneLiner: 'Scores all active Perp contracts by risk-adjusted momentum, L2 orderbook support, and funding crowding, pairing equal-notional Long Strongest + Short Weakest for Beta-neutral Alpha.',
+        example: `Pairs $500 Long on the highest-ranked squeeze candidate with $500 Short on the weakest overcrowded Perp, neutralizing market-wide BTC swings while beating VIP0 fees.`,
+        prepAndParams: `• Pure <strong>USDT Perp margin</strong>; Min Net Edge <strong>8.0 ~ 12.0 bps</strong>; Depth <strong>L2 Top-20</strong>.`,
+        pitfalls: `• Verify live 15-minute post-fee markout win rate in ShadowPaper before promoting to CanaryLive.`
+    },
+    quant_obi_reversal: {
+        title: 'Quant Microstructure Orderbook Imbalance (OBI) & Z-Score Reversal',
+        oneLiner: 'Captures short-term Z-Score >= 2.15 oversold/overbought extremes only when L2 Top-10 passive liquidity walls confirm exhaustion and absorption.',
+        example: `Enters mean-reversion Perp trades after sharp 1-minute liquidation spikes when top-10 bid/ask depth flips >= 24% in the reversal direction.`,
+        prepAndParams: `• Pure <strong>USDT Perp margin</strong>; Min Net Edge <strong>6.0 ~ 10.0 bps</strong>; Depth <strong>L2 Top-20</strong>.`,
+        pitfalls: `• OBI + Microprice confirmation blocks catching unabsorbed falling knives.`
+    },
+    quant_vol_breakout: {
+        title: 'Quant 15m Volatility Channel Breakout & Multi-Venue Consensus CTA',
+        oneLiner: 'Enters directional Perp trends on 15-minute channel breakouts confirmed by 2x volatility expansion, L2 orderbook thrust, and uncrowded funding.',
+        example: `Targets 25~120+ bps trend bursts where VIP0 round-trip Perp fees (~8-10 bps) represent a small fraction of gross move.`,
+        prepAndParams: `• Pure <strong>USDT Perp margin</strong>; Min Net Edge <strong>8.0 ~ 15.0 bps</strong>; Depth <strong>L2 Top-20</strong>.`,
+        pitfalls: `• Trend-following thrives on high reward-to-risk ratios; pair with funding carry for smooth equity curves.`
     }
 };
 
@@ -791,6 +876,27 @@ const STRATEGY_DEPLOY_SPECS = {
         latency: '• <strong>推荐延迟</strong>：<strong>≤ 5~15 ms</strong>（同机房捕捉稳定币计价盘滞后）。',
         minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $800 纯 USDT</strong>。',
         defaultCfg: '• <strong>推荐参数</strong>：深度 <strong>5 档 (L2Top5)</strong> ｜ 最低净利 <strong>1.0 ~ 1.5 bps</strong> ｜ 单笔 <strong>$1,000</strong>。'
+    },
+    quant_xs_momentum: {
+        badge: '市场中性量化 · 无视 VIP0 手续费',
+        prereq: '• <strong>账户准备</strong>：主流交易所永续合约账户放 <strong>纯 USDT</strong>，自动跨 24+ 币种截面打分并同步采集 Parquet 训练样本。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 50~100 ms 即可</strong>（15 分钟截面轮动周期）。',
+        minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $1,000 纯 USDT</strong>（多空双腿各 $500）。',
+        defaultCfg: '• <strong>推荐参数</strong>：深度 <strong>20 档 (L2Top20)</strong> ｜ 最低净利 <strong>8.0 bps</strong>（已扣开平双程手续费）。'
+    },
+    quant_obi_reversal: {
+        badge: '微观盘口量化 · 5分钟超调回归',
+        prereq: '• <strong>账户准备</strong>：永续合约账户放 <strong>纯 USDT</strong>，依赖实时 20 档 L2 订单簿厚度与微价格计算。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 15~35 ms</strong>。',
+        minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $800 纯 USDT</strong>。',
+        defaultCfg: '• <strong>推荐参数</strong>：Z-Score <strong>≥ 2.15</strong> + OBI10 <strong>≥ 0.24</strong> ｜ 最低扣费净利 <strong>6.0 bps</strong>。'
+    },
+    quant_vol_breakout: {
+        badge: '趋势突破 CTA · 高盈亏比大波段',
+        prereq: '• <strong>账户准备</strong>：永续合约账户放 <strong>纯 USDT</strong>，无需任何 VIP 费率优惠即可覆盖成本。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 30~60 ms</strong>。',
+        minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $800 纯 USDT</strong>。',
+        defaultCfg: '• <strong>推荐参数</strong>：15m 通道突破 + 2x 波动率扩张 ｜ 最低扣费净利 <strong>8.0 bps</strong>。'
     }
 };
 
@@ -864,6 +970,27 @@ const STRATEGY_DEPLOY_SPECS_EN = {
         latency: '• <strong>Target RTT</strong>: <strong>≤ 5~15 ms</strong>.',
         minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDT</strong>.',
         defaultCfg: '• <strong>Defaults</strong>: Depth <strong>L2 Top-5</strong> ｜ Min Net Profit <strong>1.0 ~ 1.5 bps</strong>.'
+    },
+    quant_xs_momentum: {
+        badge: 'Market-Neutral Quant · VIP0 Friendly',
+        prereq: '• Pure <strong>USDT Perp margin</strong>; auto-scores 24+ Perp pairs and logs Snappy Parquet ML samples.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 50~100 ms</strong> (15m holding horizon).',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $1,000 USDT</strong> ($500 Long + $500 Short).',
+        defaultCfg: '• <strong>Defaults</strong>: Depth <strong>L2 Top-20</strong> ｜ Min Net Edge <strong>8.0 bps</strong> (post round-trip fees).'
+    },
+    quant_obi_reversal: {
+        badge: 'Microstructure Quant · OBI + Z-Score',
+        prereq: '• Pure <strong>USDT Perp margin</strong> with live L2 Top-20 depth streams.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 15~35 ms</strong>.',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDT</strong>.',
+        defaultCfg: '• <strong>Defaults</strong>: Z-Score <strong>≥ 2.15</strong> + OBI10 <strong>≥ 0.24</strong> ｜ Min Net Edge <strong>6.0 bps</strong>.'
+    },
+    quant_vol_breakout: {
+        badge: 'Directional CTA · High Reward/Risk',
+        prereq: '• Pure <strong>USDT Perp margin</strong>; large target moves easily clear VIP0 fees.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 30~60 ms</strong>.',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDT</strong>.',
+        defaultCfg: '• <strong>Defaults</strong>: 15m Channel Breakout + 2x Vol Thrust ｜ Min Net Edge <strong>8.0 bps</strong>.'
     }
 };
 
@@ -1412,20 +1539,6 @@ function renderUsersAndSessions(users, sessions) {
             <td>${kickBtn}</td>
         </tr>`;
     }).join('') || `<tr><td colspan="7" class="muted">${t('暂无活跃会话', 'No active sessions')}</td></tr>`);
-}
-
-/**
- * 切换侧边栏一级菜单分组展开/收起状态，并同步更新无障碍 aria-expanded 属性。
- * @param {string} groupId 分组导航容器 DOM ID
- * @param {HTMLElement} [headerBtn] 触发折叠的分组标题按钮
- */
-function toggleMenuGroup(groupId, headerBtn) {
-    const el = document.getElementById(groupId);
-    if (!el) return;
-    const isHidden = el.classList.toggle('hidden');
-    if (headerBtn) {
-        headerBtn.setAttribute('aria-expanded', String(!isHidden));
-    }
 }
 
 /**
@@ -2230,9 +2343,60 @@ Object.assign(STATIC_TEXT_EN, {
     '策略': 'Strategies',
     '节点': 'Fleet',
     '目录': 'More',
+    '运行中的策略实例': 'Active Strategy Instances',
+    '支持主从交易所三维绑定 · 新策略建议先「模拟试跑」': 'Primary/Target exchange binding · Start new strategies in Shadow Paper',
+    'ⓘ 策略原理': 'ⓘ Strategy Guide',
+    '开启 12 算法影子观测': 'Enable 12-Algo Shadow Matrix',
+    '+ 新建策略': '+ New Strategy',
+    '12 算法机会捕获对比榜': '12-Algorithm Opportunity Leaderboard',
+    '按真实盘口扣费后净赚钱信号次数降序排名': 'Ranked by post-fee profitable signal count',
+    '规则量化到期验真 & 列式 Parquet 训练样本库': 'Quant Markout Verification & Columnar Parquet Feature Store',
+    '内存对齐 15m 扣费净收益后落盘 Snappy Parquet': 'In-memory 15m post-fee return alignment flushed to Snappy Parquet',
+    '交易币对下单精度与合约面值明细表': 'Trading Pair Tick/Lot Precision & Contract Multiplier Specs',
     '集群运行实况与模拟盘演练台（无需切出管理后台即可执行演练与日常运维）': 'Live Cluster Health & Paper-Mode Operations Drill Bar'
 });
 
+/**
+ * 关闭顶栏展开的账号与更多操作下拉菜单。
+ */
+function closeTopbarMenus() {
+    document.querySelectorAll('.topbar-menu[open]').forEach(el => el.removeAttribute('open'));
+}
+
+/**
+ * 渲染当前顶级导航分区下的页内 Apple Segmented Control 二级胶囊切换条。
+ * @param {string} viewId 当前激活的子视图标识
+ */
+function renderAdminHubSubnav(viewId) {
+    const bar = document.getElementById('adm-hub-subnav');
+    if (!bar) return;
+    const hubKey = resolveAdminHubForView(viewId);
+    const hubCfg = ADMIN_HUBS[hubKey] || ADMIN_HUBS.strategies;
+    if (!hubCfg || hubCfg.segments.length <= 1) {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+    }
+    bar.classList.remove('hidden');
+    setHtml(bar, hubCfg.segments.map(seg => {
+        const active = seg.view === viewId;
+        const label = escapeHtml(isEn() ? seg.en : seg.zh);
+        return `<button type="button" role="tab" class="hub-seg-btn${active ? ' active' : ''}" aria-selected="${active ? 'true' : 'false'}" onclick="switchView('${seg.view}')">${label}</button>`;
+    }).join(''));
+}
+
+/**
+ * 切换管理后台的 5 大顶级导航分区（若已在当前分区则回到该分区主视图，否则恢复该分区上次停留子视图）。
+ * @param {string} hubKey 顶级导航分区键名
+ */
+function switchAdminHub(hubKey) {
+    const hubCfg = ADMIN_HUBS[hubKey] || ADMIN_HUBS.strategies;
+    const activeHub = resolveAdminHubForView(currentView);
+    const nextView = (activeHub === hubKey)
+        ? hubCfg.defaultView
+        : (_lastAdminViewByHub[hubKey] || hubCfg.defaultView);
+    switchView(nextView);
+}
 
 function updateAdminHeader(viewId) {
     const meta = (isEn() ? ADMIN_PAGE_META_EN : ADMIN_PAGE_META)[viewId] || ADMIN_PAGE_META[viewId];
@@ -2240,6 +2404,7 @@ function updateAdminHeader(viewId) {
     setText('adm-breadcrumb-path', meta.path);
     setText('adm-page-title', meta.title);
     setText('adm-page-desc', meta.desc);
+    renderAdminHubSubnav(viewId);
 }
 
 const ADMIN_EXTRAS_VIEWS = new Set([
@@ -2252,12 +2417,15 @@ const ADMIN_EXTRAS_VIEWS = new Set([
 
 function switchView(viewId) {
     currentView = viewId;
+    const activeHub = resolveAdminHubForView(viewId);
+    _lastAdminViewByHub[activeHub] = viewId;
+
     document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
     const target = document.getElementById(`view-${viewId}`);
     if (target) target.classList.add('active');
 
-    document.querySelectorAll('.side-btn').forEach(b => {
-        const isCurrent = b.getAttribute('data-view') === viewId;
+    document.querySelectorAll('.side-btn[data-hub]').forEach(b => {
+        const isCurrent = b.getAttribute('data-hub') === activeHub;
         b.classList.toggle('active', isCurrent);
         if (isCurrent) {
             b.setAttribute('aria-current', 'page');
@@ -2266,8 +2434,8 @@ function switchView(viewId) {
         }
     });
 
-    document.querySelectorAll('.mobile-tab[data-mobile-view]').forEach(b => {
-        const isCurrent = b.getAttribute('data-mobile-view') === viewId;
+    document.querySelectorAll('.mobile-tab[data-mobile-hub]').forEach(b => {
+        const isCurrent = b.getAttribute('data-mobile-hub') === activeHub;
         b.classList.toggle('active', isCurrent);
         if (isCurrent) {
             b.setAttribute('aria-current', 'page');
@@ -2276,6 +2444,7 @@ function switchView(viewId) {
         }
     });
 
+    closeTopbarMenus();
     closeMobileSidebar();
     window.scrollTo(0, 0);
     updateAdminHeader(viewId);
@@ -2564,7 +2733,7 @@ function resolveAccountRegionView(acc) {
     let detectSource = acc?.region_detect_source || '';
     let popDetail = acc?.detected_edge_pop || '';
 
-    if ((!regionCode || detectSource === 'topology_auto') && Array.isArray(latestState?.fleet?.nodes)) {
+    if (Array.isArray(latestState?.fleet?.nodes)) {
         let bestNode = null;
         let bestRtt = Infinity;
         for (const n of latestState.fleet.nodes) {
@@ -2576,8 +2745,10 @@ function resolveAccountRegionView(acc) {
             }
         }
         if (bestNode) {
-            regionCode = bestNode.region;
-            detectSource = 'fleet_rtt';
+            if (!regionCode || detectSource === 'topology_auto' || detectSource === 'fleet_rtt') {
+                regionCode = bestNode.region;
+                detectSource = 'fleet_rtt';
+            }
             popDetail = `${bestNode.node_id} (${bestRtt}ms)`;
         }
     }
@@ -2866,6 +3037,12 @@ function diagnoseInstanceAgainstRules(inst, rules, accMap) {
             } else {
                 activeSymbols.push(rawSym);
             }
+        } else if (arch === 'quant_xs_momentum' || arch === 'quant_obi_reversal' || arch === 'quant_vol_breakout') {
+            if (perpEx.size === 0) {
+                blockedSymbols.push({ sym: rawSym, reasonZh: '币对已关永续合约', reasonEn: 'Perp Off' });
+            } else {
+                activeSymbols.push(rawSym);
+            }
         } else {
             activeSymbols.push(rawSym);
         }
@@ -2946,7 +3123,10 @@ const ADMIN_ALGO_META = {
     spot_funding: { zh: '同所期现吃资金费', en: 'Spot-Perp Funding', tag: 'tag-positive' },
     stable_bridge: { zh: '稳定币桥梁汇率', en: 'Stablecoin Bridge FX', tag: 'tag-positive' },
     triangular: { zh: '单所三角汇率闭环', en: 'Triangular Cycle', tag: '' },
-    dislocation: { zh: '主从盘插针狙击', en: 'Dislocation Sniper', tag: 'tag-warning' }
+    dislocation: { zh: '主从盘插针狙击', en: 'Dislocation Sniper', tag: 'tag-warning' },
+    quant_xs: { zh: '量化-多空截面强弱对冲', en: 'Quant Cross-Sectional L/S', tag: 'tag-positive' },
+    quant_obi: { zh: '量化-微观盘口失衡反转', en: 'Quant Micro OBI Reversal', tag: 'tag-cyan' },
+    quant_breakout: { zh: '量化-波动率突破共振 CTA', en: 'Quant Volatility Breakout', tag: 'tag-warning' }
 };
 
 function renderAdminAlgorithmLeaderboard(algoStats) {
@@ -2969,8 +3149,8 @@ function renderAdminAlgorithmLeaderboard(algoStats) {
     const activeCnt = rows.filter(r => Number(r.opportunities_count || 0) > 0).length;
     const totalHits = rows.reduce((s, r) => s + Number(r.opportunities_count || 0), 0);
     setText('adm-algo-leaderboard-meta', t(
-        `已纳入 9 大非 VIP 算法对比 · ${activeCnt} 类算法累计捕获 ${totalHits} 次机会`,
-        `9 Non-VIP Algorithms Monitored · ${activeCnt} active algorithms captured ${totalHits} signals`
+        `已纳入 12 大算法（9 套套利 + 3 套规则量化）对比 · ${activeCnt} 类算法累计捕获 ${totalHits} 次机会`,
+        `12 Algorithms (9 Arbitrage + 3 Quant) Monitored · ${activeCnt} active algorithms captured ${totalHits} signals`
     ));
 
     setHtml(tb, rows.map((r, idx) => {
@@ -3024,8 +3204,95 @@ async function deployObservationMatrix() {
     }
 }
 
+/**
+ * 渲染嵌入式列式 Parquet 特征库进度、到期真实扣费模拟验真表与一键下载列表。
+ * @param {object} fsSnap 特征库与量化验真状态快照
+ */
+function renderAdminQuantFeatureStore(fsSnap) {
+    if (!document.getElementById('adm-quant-feature-panel')) return;
+    const fs = fsSnap || {};
+    const rowsTotal = Number(fs.matured_rows_flushed_total || 0);
+    const diskMb = Number(fs.total_disk_bytes || 0) / (1024 * 1024);
+    const files = Array.isArray(fs.files) ? fs.files : [];
+    const pending = Number(fs.pending_alignment_rows || 0);
+    const tracked = Number(fs.active_symbols_tracked || 0);
+    const cols = Number(fs.feature_columns_count || 26);
+
+    setText('adm-qfs-rows', rowsTotal.toLocaleString());
+    setText('adm-qfs-cols', t(
+        `${cols} 列 (18 维特征 + 5 维真实扣费标签) · 追踪 ${tracked} 个 USDT 合约`,
+        `${cols} Cols (18 Features + 5 Post-Fee Labels) · ${tracked} Perp Pairs`
+    ));
+    setText('adm-qfs-disk', `${fmtNum(diskMb, 2)} MB`);
+    setText('adm-qfs-files-cnt', t(
+        `${files.length} 个按日 Parquet 文件 · 零 PostgreSQL 膨胀`,
+        `${files.length} Daily Parquet Files · Zero PG Bloat`
+    ));
+    setText('adm-qfs-pending', pending.toLocaleString());
+    setText('adm-qfs-cadence', t(
+        `每 ${fs.sample_interval_secs || 15}s 采样 · 满 ${Math.round((fs.label_horizon_secs || 900) / 60)}m 对齐后顺序刷盘`,
+        `Every ${fs.sample_interval_secs || 15}s · Flushes after ${Math.round((fs.label_horizon_secs || 900) / 60)}m label alignment`
+    ));
+
+    const paperRows = Array.isArray(fs.quant_paper_stats) ? fs.quant_paper_stats : [];
+    setHtml('adm-quant-paper-tbody', paperRows.length ? paperRows.map(p => {
+        const closed = Number(p.closed_trades || 0);
+        const pnl = Number(p.cumulative_realized_pnl_usd || 0);
+        const avgBps = Number(p.avg_realized_net_bps || 0);
+        const pnlCls = closed === 0 ? 'muted' : (pnl >= 0 ? 'pos' : 'neg');
+        const title = isEn() ? (p.label_en || p.algorithm_key) : (p.label_zh || p.algorithm_key);
+        return `<tr>
+            <td><strong>${escapeHtml(title)}</strong></td>
+            <td class="num mono">${Math.max(1, Math.round(Number(p.horizon_secs || 900) / 60))}m</td>
+            <td class="num">${Number(p.signals_emitted || 0)}</td>
+            <td class="num cyan-text">${Number(p.open_tickets || 0)}</td>
+            <td class="num"><strong>${closed}</strong></td>
+            <td class="num ${closed > 0 ? 'pos' : 'muted'}">${closed > 0 ? `${fmtNum(p.win_rate_pct, 1)}%` : '—'}</td>
+            <td class="num ${pnlCls}">${closed > 0 ? `${avgBps >= 0 ? '+' : ''}${fmtNum(avgBps, 2)} bps` : '—'}</td>
+            <td class="num ${pnlCls}"><strong>${closed > 0 ? `${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}` : '$0.0000'}</strong></td>
+        </tr>`;
+    }).join('') : `<tr><td colspan="8" class="muted">${t('等待执行节点上报量化策略到期验真统计（每 15 秒刷新）...', 'Waiting for worker quant markout verification telemetry...')}</td></tr>`);
+
+    if (!files.length) {
+        setHtml('adm-quant-files-strip', `<span class="muted">${t('首批特征快照正在等待 15 分钟远期真实收益标签对齐，满批后将自动生成 features_YYYY-MM-DD.parquet 并在此开放一键下载。', 'First batch of snapshots is awaiting 15m forward return alignment; Parquet download buttons appear automatically once flushed.')}</span>`);
+    } else {
+        const btns = files.slice(0, 5).map(f => {
+            const kb = Math.max(1, Math.round(Number(f.size_bytes || 0) / 1024));
+            const safeFile = escapeHtml(f.file_name);
+            return `<button type="button" class="btn btn-xs btn-tinted" onclick="downloadQuantParquetFile('${safeFile}')">⬇ ${t('下载', 'Download')} ${safeFile} (${Number(f.rows_count || 0).toLocaleString()} ${t('行', 'rows')} · ${kb} KB)</button>`;
+        }).join(' ');
+        setHtml('adm-quant-files-strip', `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span class="muted">${t('离线 LightGBM 训练数据包：', 'Offline LightGBM Datasets:')}</span>${btns}</div>`);
+    }
+}
+
+/**
+ * 通过管理会话鉴权下载指定的本地列式 Apache Parquet 特征样本文件。
+ * @param {string} fileName 单段 Parquet 文件名
+ */
+async function downloadQuantParquetFile(fileName) {
+    try {
+        const res = await fetch(`${adminApiOrigin}/api/admin/quant/feature-store/download/${encodeURIComponent(fileName)}`, {
+            headers: sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast(t(`已下载列式特征文件 ${fileName}`, `Downloaded Parquet file ${fileName}`));
+    } catch (e) {
+        toast(String(e?.message || e), true);
+    }
+}
+
 function renderAdminInstances(instances) {
     renderAdminAlgorithmLeaderboard(latestState?.algorithm_stats || []);
+    renderAdminQuantFeatureStore(latestState?.quant_feature_store || {});
     const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a]));
     const rules = latestState?.rules || [];
     setHtml('adm-instances-tbody', instances.map(i => {
@@ -5619,9 +5886,15 @@ window.addEventListener('DOMContentLoaded', async () => {
             if (e.target === backdrop) backdrop.classList.remove('open');
         });
     });
+    document.addEventListener('click', e => {
+        document.querySelectorAll('.topbar-menu[open]').forEach(menu => {
+            if (!menu.contains(e.target)) menu.removeAttribute('open');
+        });
+    });
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape') {
             document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+            closeTopbarMenus();
             closeMobileSidebar();
         }
     });

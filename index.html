@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ArbitrageOS Admin Console v4.0 — 独立企业级系统管理与集群调度后台</title>
-    <link rel="stylesheet" href="/styles.css?v=5.8" />
+    <link rel="stylesheet" href="/styles.css?v=6.0" />
 </head>
 <body>
     <!-- ================= v4.0 Enterprise Admin Authentication Gate ================= -->
@@ -64,154 +64,41 @@
                     <div class="brand-sub">独立系统管理与调度后台</div>
                 </div>
 
-                <div id="nav-admin-menu">
-                    <!-- 一级菜单 1：快速开始 -->
-                    <div class="menu-section">
-                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('grp-start', this)">
-                            <span data-i18n="g_start">快速开始</span><span aria-hidden="true">▾</span>
-                        </button>
-                        <nav id="grp-start" class="side-nav">
-                            <button class="side-btn active" type="button" aria-current="page" data-view="adm-wizard" onclick="switchView('adm-wizard')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
-                                    <span data-i18n="m_wizard">新手配置向导</span>
-                                </span>
-                            </button>
-                        </nav>
-                    </div>
-
-                    <!-- 一级菜单 2：交易所与行情 -->
-                    <div class="menu-section">
-                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('grp-ex', this)">
-                            <span data-i18n="g_ex">交易所与行情</span><span aria-hidden="true">▾</span>
-                        </button>
-                        <nav id="grp-ex" class="side-nav">
-                            <button class="side-btn" type="button" data-view="adm-accounts" onclick="switchView('adm-accounts')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>
-                                    <span data-i18n="m_accounts">交易所账户管理</span>
-                                </span>
-                                <span id="badge-accounts" class="nav-count">3</span>
-                            </button>
-                            <button class="side-btn" type="button" data-view="adm-subscriptions" onclick="switchView('adm-subscriptions')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
-                                    <span data-i18n="m_subs">行情深度与订阅</span>
-                                </span>
-                            </button>
-                            <button class="side-btn" type="button" data-view="adm-catalog" onclick="switchView('adm-catalog')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>
-                                    <span data-i18n="m_catalog">币种精度与充提</span>
-                                </span>
-                            </button>
-                        </nav>
-                    </div>
-
-                    <!-- 一级菜单 3：套利规则与策略 -->
-                    <div class="menu-section">
-                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('grp-rule', this)">
-                            <span data-i18n="g_rule">套利规则与策略</span><span aria-hidden="true">▾</span>
-                        </button>
-                        <nav id="grp-rule" class="side-nav">
-                            <button class="side-btn" type="button" data-view="adm-rules" onclick="switchView('adm-rules')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
-                                    <span data-i18n="m_rules">套利币对管理</span>
-                                </span>
-                            </button>
-                            <button class="side-btn" type="button" data-view="adm-instances" onclick="switchView('adm-instances')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                                    <span data-i18n="m_inst">套利策略管理</span>
-                                </span>
-                                <span id="badge-instances" class="nav-count">5</span>
-                            </button>
-                            <button class="side-btn" type="button" data-view="adm-backtest" onclick="switchView('adm-backtest')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
-                                    <span data-i18n="m_backtest">策略历史回测</span>
-                                </span>
-                            </button>
-                        </nav>
-                    </div>
-
-                    <!-- 一级菜单 4：资金与对冲管理 -->
-                    <div class="menu-section">
-                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('grp-fund', this)">
-                            <span data-i18n="g_fund">资金与对冲管理</span><span aria-hidden="true">▾</span>
-                        </button>
-                        <nav id="grp-fund" class="side-nav">
-                            <button class="side-btn" type="button" data-view="adm-treasury" onclick="switchView('adm-treasury')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5-5 5 5"/><path d="M17 14l-5 5-5-5"/></svg>
-                                    <span data-i18n="m_treasury">跨所资金与划转</span>
-                                </span>
-                            </button>
-                            <button class="side-btn" type="button" data-view="adm-hedge" onclick="switchView('adm-hedge')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                                    <span data-i18n="m_hedge">现货底仓保值对冲</span>
-                                </span>
-                            </button>
-                        </nav>
-                    </div>
-
-                    <!-- 一级菜单 5：风控与消息通知 -->
-                    <div class="menu-section">
-                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('grp-risk', this)">
-                            <span data-i18n="g_risk">风控与消息通知</span><span aria-hidden="true">▾</span>
-                        </button>
-                        <nav id="grp-risk" class="side-nav">
-                            <button class="side-btn" type="button" data-view="adm-risk" onclick="switchView('adm-risk')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
-                                    <span data-i18n="m_risk">风控限额设置</span>
-                                </span>
-                            </button>
-                            <button class="side-btn" type="button" data-view="adm-alerts" onclick="switchView('adm-alerts')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                                    <span data-i18n="m_alerts">消息通知设置</span>
-                                </span>
-                            </button>
-                        </nav>
-                    </div>
-
-                    <!-- 一级菜单 6：集群调度与权限管理 -->
-                    <div class="menu-section">
-                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('grp-sys', this)">
-                            <span data-i18n="g_sys">集群调度与权限</span><span aria-hidden="true">▾</span>
-                        </button>
-                        <nav id="grp-sys" class="side-nav">
-                            <button class="side-btn" type="button" data-view="adm-fleet" onclick="switchView('adm-fleet')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/></svg>
-                                    <span data-i18n="m_fleet">执行节点与策略调度</span>
-                                </span>
-                                <span id="badge-adm-workers" class="nav-count">0</span>
-                            </button>
-                            <button class="side-btn" type="button" data-view="adm-cluster" onclick="switchView('adm-cluster')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
-                                    <span data-i18n="m_cluster">单节点分片与压测</span>
-                                </span>
-                            </button>
-                            <button class="side-btn" type="button" data-view="adm-users" onclick="switchView('adm-users')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-                                    <span data-i18n="m_users">角色与账号权限</span>
-                                </span>
-                            </button>
-                            <button class="side-btn" type="button" data-view="adm-system" onclick="switchView('adm-system')">
-                                <span class="side-btn-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
-                                    <span data-i18n="m_system">配置备份与审计日志</span>
-                                </span>
-                            </button>
-                        </nav>
-                    </div>
-                </div>
+                <nav id="nav-admin-menu" class="side-nav" style="gap:4px;margin-top:8px;">
+                    <button class="side-btn active" type="button" aria-current="page" data-hub="strategies" onclick="switchAdminHub('strategies')">
+                        <span class="side-btn-label">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                            <span data-i18n="hub_strategies">策略与榜单</span>
+                        </span>
+                        <span id="badge-instances" class="nav-count">0</span>
+                    </button>
+                    <button class="side-btn" type="button" data-hub="exchanges" onclick="switchAdminHub('exchanges')">
+                        <span class="side-btn-label">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>
+                            <span data-i18n="hub_exchanges">交易所与币池</span>
+                        </span>
+                        <span id="badge-accounts" class="nav-count">0</span>
+                    </button>
+                    <button class="side-btn" type="button" data-hub="capital" onclick="switchAdminHub('capital')">
+                        <span class="side-btn-label">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5-5 5 5"/><path d="M17 14l-5 5-5-5"/></svg>
+                            <span data-i18n="hub_capital">资金与保值</span>
+                        </span>
+                    </button>
+                    <button class="side-btn" type="button" data-hub="risk" onclick="switchAdminHub('risk')">
+                        <span class="side-btn-label">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                            <span data-i18n="hub_risk">风控与通知</span>
+                        </span>
+                    </button>
+                    <button class="side-btn" type="button" data-hub="system" onclick="switchAdminHub('system')">
+                        <span class="side-btn-label">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/></svg>
+                            <span data-i18n="hub_system">系统与集群</span>
+                        </span>
+                        <span id="badge-adm-workers" class="nav-count">0</span>
+                    </button>
+                </nav>
             </div>
 
             <div class="sidebar-footer">
@@ -228,29 +115,42 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
                     </button>
                     <span id="badge-ws" class="tag tag-positive"><span class="dot" aria-hidden="true"></span>实时连接正常</span>
-                    <button id="badge-api-origin" type="button" class="tag tag-cyan" style="cursor:pointer;" onclick="configureApiGatewayPrompt()" title="点击配置独立后端 arb-admin-api 地址">Admin-API: 127.0.0.1:8080</button>
                     <span id="badge-exec-mode" class="tag tag-cyan">当前模式: 模拟盘</span>
-                    <span id="badge-feed-mode" class="tag">行情源: 自动混合</span>
-                    <div id="gateway-pills" class="gateway-strip"></div>
                 </div>
                 <div class="topbar-controls">
-                    <span id="auth-user-pill" class="user-profile-pill">admin · 超级管理员</span>
-                    <button type="button" class="btn btn-xs" onclick="openChangePasswordModal()">修改密码</button>
                     <button id="btn-pause" type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="togglePause()">暂停自动下单</button>
                     <button id="btn-kill" type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="tripCircuitBreaker()">紧急停机</button>
                     <button id="btn-lang" type="button" class="btn btn-xs" onclick="toggleLanguage()" aria-label="切换中英文">EN / 中文</button>
-                    <button type="button" class="btn btn-xs" onclick="logoutAdmin()">退出登录</button>
+                    <details id="topbar-account-menu" class="topbar-menu">
+                        <summary aria-label="账户与网关选项">
+                            <span id="auth-user-pill">admin · 超级管理员</span>
+                            <span aria-hidden="true">▾</span>
+                        </summary>
+                        <div class="topbar-menu-popover">
+                            <div class="topbar-menu-meta">
+                                <span id="rbac-hint" class="tag tag-cyan">已认证会话</span>
+                                <span id="badge-feed-mode" class="tag">行情源: 自动混合</span>
+                            </div>
+                            <div class="topbar-menu-divider"></div>
+                            <button id="badge-api-origin" type="button" class="topbar-menu-item mono" onclick="closeTopbarMenus();configureApiGatewayPrompt()">Admin-API: 127.0.0.1:8080</button>
+                            <button type="button" class="topbar-menu-item" onclick="closeTopbarMenus();openChangePasswordModal()">修改密码</button>
+                            <div class="topbar-menu-divider"></div>
+                            <button type="button" class="topbar-menu-item danger" onclick="closeTopbarMenus();logoutAdmin()">退出登录</button>
+                        </div>
+                    </details>
                 </div>
             </header>
 
             <div id="admin-breadcrumb-bar" class="admin-page-header">
-                <div id="adm-breadcrumb-path" class="breadcrumb">系统管理后台 / 快速开始 / 新手配置向导</div>
+                <div id="adm-breadcrumb-path" class="breadcrumb">系统管理后台 / 策略与榜单</div>
                 <div class="admin-page-title-row">
                     <div>
-                        <h1 id="adm-page-title" class="admin-page-title">新手配置向导</h1>
-                        <p id="adm-page-desc" class="admin-page-desc">按顺序完成「1. 添加交易所账户 → 2. 选择套利币对与深度 → 3. 开启套利策略」三步即可运行。</p>
+                        <h1 id="adm-page-title" class="admin-page-title">策略与对比榜</h1>
+                        <p id="adm-page-desc" class="admin-page-desc">管理套利与规则量化策略实例，同台对比 12 套算法真实扣费净收益。</p>
                     </div>
-                    <div id="rbac-hint" class="tag tag-cyan">已认证会话</div>
+                </div>
+                <div class="hub-seg-wrap">
+                    <div id="adm-hub-subnav" class="hub-seg-bar" role="tablist" aria-label="子视图切换"></div>
                 </div>
             </div>
 
@@ -260,7 +160,7 @@
             </div>
 
             <main class="workspace">
-                <section id="view-adm-wizard" class="view-pane active">
+                <section id="view-adm-wizard" class="view-pane">
                     <!-- v4.0 Executive Cluster Status & Paper-Mode Operations Bar -->
                     <div class="panel">
                         <div class="panel-header">
@@ -298,10 +198,6 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
-                    <div class="help-callout">
-                        <strong>欢迎使用套利系统管理后台！</strong> 平时您只需要配置好以下 3 件事，系统就会自动盯盘套利：
-                        ① 在<strong>【交易所账户管理】</strong>填好交易所账号和手续费 → ② 在<strong>【套利币对管理】</strong>勾选要跑哪些币对、用哪几个交易所和什么深度 → ③ 在<strong>【套利策略管理】</strong>开启想要运行的策略。
                     </div>
 
                     <div class="grid-3">
@@ -341,13 +237,9 @@
 
                 <!-- 2.1 交易所与行情 -> 交易所账户管理 -->
                 <section id="view-adm-accounts" class="view-pane">
-                    <div class="help-callout">
-                        <strong>功能说明：</strong> 您可以在同一个交易所添加多个主账号或子账号。API 密钥保存时会自动进行 <code>AES-256</code> 银行级加密，保存后任何人都无法从网页反查明文私钥。如果您没有开启 BNB/OKB 抵扣手续费，把「平台币抵扣手续费」关掉，系统买现货时会自动多买一点把扣掉的币补齐，防止两边数量对不上。
-                    </div>
-
                     <div class="panel">
                         <div class="toolbar">
-                            <div class="toolbar-left">
+                            <div class="toolbar-left" style="flex-wrap:wrap;gap:10px;">
                                 <select id="filter-acc-ex" class="role-select" onchange="renderAccountsTable(latestState?.accounts || [])">
                                     <option value="all">全部交易所</option>
                                     <option value="binance">仅看 Binance (币安)</option>
@@ -356,6 +248,7 @@
                                     <option value="astralx">仅看 AstralX</option>
                                     <option value="hotcoin">仅看 Hotcoin (热币)</option>
                                 </select>
+                                <div id="gateway-pills" class="gateway-strip"></div>
                             </div>
                             <button class="btn btn-admin" data-perm="super_admin" onclick="openAccountModal(null)">+ 新增交易所账户</button>
                         </div>
@@ -372,10 +265,6 @@
 
                 <!-- 2.2 交易所与行情 -> 行情深度与订阅 -->
                 <section id="view-adm-subscriptions" class="view-pane">
-                    <div class="help-callout">
-                        <strong>为什么要设置行情深度？</strong> 各交易所对 WebSocket 订阅有严格的频率与等级要求（比如高频全量 L2 深度占用大量带宽且部分所需要 VIP 权限，Bybit 每次订阅请求最多只能发 10 个币对）。在这里选好全局默认深度后，系统会自动为您分批订阅、超限自动开启新连接，并<strong>自动退订没在使用的币对</strong>。
-                    </div>
-
                     <div class="panel">
                         <div class="panel-header"><span class="panel-title">第一步：选择全局默认盘口行情深度（点击卡片选择）</span></div>
                         <div class="panel-body">
@@ -440,10 +329,6 @@
 
                 <!-- 2.3 交易所与行情 -> 币种精度与充提 -->
                 <section id="view-adm-catalog" class="view-pane">
-                    <div class="help-callout">
-                        <strong>功能说明：</strong> 系统支持<strong>全量同步 5 大交易所真实上架的现货 + 永续币对、最小下单精度、合约面值及单币种充提/公链状态</strong>（启动与每小时自动同步，保存 API Key 后自动触发对应交易所同步，结果持久化入库）。行情订阅与策略撮合会<strong>自动跳过未上架该币对的交易所</strong>，彻底杜绝无效订阅报错。
-                    </div>
-
                     <div id="panel-venue-sync-center" class="panel">
                         <div class="panel-header">
                             <div>
@@ -522,53 +407,54 @@
                         </div>
                     </div>
 
-                    <div class="panel">
-                        <div class="panel-header">
-                            <span class="panel-title">二、交易币对下单精度与合约面值规则表（现货联动 Base + Quote 双币状态 · 永续合约免链上充提）</span>
+                    <details class="apple-disclosure">
+                        <summary class="apple-disclosure-summary">
+                            <span class="apple-disclosure-title-wrap">
+                                <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
+                                <span>交易币对下单精度与合约面值明细表</span>
+                            </span>
                             <span id="catalog-specs-summary" class="panel-meta"></span>
-                        </div>
-                        <div class="toolbar">
-                            <div class="toolbar-left">
-                                <input id="search-catalog" class="search-input" type="search" placeholder="搜索币对或币种，例如 BTC/USDT、PEPE、SUI..." oninput="onCatalogSpecFilterInput()" />
-                                <select id="filter-catalog-ex" class="role-select" onchange="onCatalogSpecFilterInput()">
-                                    <option value="all">全部交易所</option>
-                                    <option value="binance">Binance</option>
-                                    <option value="okx">OKX</option>
-                                    <option value="bybit">Bybit</option>
-                                    <option value="astralx">AstralX</option>
-                                    <option value="hotcoin">Hotcoin</option>
-                                </select>
-                                <select id="filter-catalog-quote" class="role-select" onchange="onCatalogSpecFilterInput()">
-                                    <option value="ALL">全部计价币</option>
-                                    <option value="USDT">USDT</option>
-                                    <option value="USDC">USDC</option>
-                                    <option value="BTC">BTC</option>
-                                    <option value="ETH">ETH</option>
-                                </select>
-                                <select id="filter-catalog-inst" class="role-select" onchange="onCatalogSpecFilterInput()">
-                                    <option value="all">全部市场类型</option>
-                                    <option value="spot">仅看现货 (Spot)</option>
-                                    <option value="perp">仅看永续合约 (Perp)</option>
-                                </select>
+                        </summary>
+                        <div class="apple-disclosure-inner">
+                            <div class="toolbar">
+                                <div class="toolbar-left">
+                                    <input id="search-catalog" class="search-input" type="search" placeholder="搜索币对或币种，例如 BTC/USDT、PEPE、SUI..." oninput="onCatalogSpecFilterInput()" />
+                                    <select id="filter-catalog-ex" class="role-select" onchange="onCatalogSpecFilterInput()">
+                                        <option value="all">全部交易所</option>
+                                        <option value="binance">Binance</option>
+                                        <option value="okx">OKX</option>
+                                        <option value="bybit">Bybit</option>
+                                        <option value="astralx">AstralX</option>
+                                        <option value="hotcoin">Hotcoin</option>
+                                    </select>
+                                    <select id="filter-catalog-quote" class="role-select" onchange="onCatalogSpecFilterInput()">
+                                        <option value="ALL">全部计价币</option>
+                                        <option value="USDT">USDT</option>
+                                        <option value="USDC">USDC</option>
+                                        <option value="BTC">BTC</option>
+                                        <option value="ETH">ETH</option>
+                                    </select>
+                                    <select id="filter-catalog-inst" class="role-select" onchange="onCatalogSpecFilterInput()">
+                                        <option value="all">全部市场类型</option>
+                                        <option value="spot">仅看现货 (Spot)</option>
+                                        <option value="perp">仅看永续合约 (Perp)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="panel-body flush table-scroll">
+                                <table>
+                                    <thead>
+                                        <tr><th>交易币对 (基础币 / 计价币)</th><th>交易所</th><th>市场类型</th><th class="num">最小价格变动</th><th class="num">最小数量单位</th><th class="num">每张合约面值</th><th class="num">最低下单金额</th><th class="num">资金费结算间隔</th><th>关联币种充提状态（双币明细）</th><th>操作</th></tr>
+                                    </thead>
+                                    <tbody id="catalog-tbody"></tbody>
+                                </table>
                             </div>
                         </div>
-                        <div class="panel-body flush table-scroll">
-                            <table>
-                                <thead>
-                                    <tr><th>交易币对 (基础币 / 计价币)</th><th>交易所</th><th>市场类型</th><th class="num">最小价格变动</th><th class="num">最小数量单位</th><th class="num">每张合约面值</th><th class="num">最低下单金额</th><th class="num">资金费结算间隔</th><th>关联币种充提状态（双币明细）</th><th>操作</th></tr>
-                                </thead>
-                                <tbody id="catalog-tbody"></tbody>
-                            </table>
-                        </div>
-                    </div>
+                    </details>
                 </section>
 
                 <!-- 3.1 套利规则与策略 -> 套利币对管理 -->
                 <section id="view-adm-rules" class="view-pane">
-                    <div class="help-callout">
-                        <strong>核心配置页（第 1 层：币对白名单与全局安全护栏）：</strong> 与下方<strong>【套利策略管理】</strong>是<strong>「先修高速公路设护栏 → 再派不同策略机器人上路」</strong>的上下游两层关系：本页统一决定<strong>哪些币对允许交易并订阅行情、该币对允许接入哪些账户、单笔最高限额与单向禁行（如某所缺币时临时禁买/禁卖）</strong>；停用某个币对会立即暂停所有策略对该币的交易并自动退订行情。
-                    </div>
-
                     <div class="panel">
                         <div class="toolbar">
                             <div class="toolbar-left">
@@ -592,20 +478,35 @@
                     </div>
                 </section>
 
-                <!-- 3.2 套利规则与策略 -> 套利策略管理 -->
-                <section id="view-adm-instances" class="view-pane">
-                    <div class="help-callout">
-                        <strong>策略机器人编排页（第 2 层：具体用什么算法去交易）：</strong> 在<strong>【套利币对管理】</strong>开启了允许交易的币对池之后，在这里创建与管理具体的<strong>套利策略实例（10 大量化模型）</strong>——您可以点击下方<strong>【部署 9 算法全币池影子观测】</strong>自动开启 24+ 多所活跃山寨币并以<strong>「模拟试跑（0 真实下单）」</strong>并发对比观测哪类算法机会最多、净利最高，验证稳定后再一键升级为小额实盘。
+                <!-- 3.2 套利规则与策略 -> 套利策略管理（默认首屏） -->
+                <section id="view-adm-instances" class="view-pane active">
+                    <div class="panel">
+                        <div class="toolbar">
+                            <div class="toolbar-left">
+                                <span class="panel-title">运行中的策略实例</span>
+                                <span class="panel-meta">支持主从交易所三维绑定 · 新策略建议先「模拟试跑」</span>
+                            </div>
+                            <div class="topbar-controls">
+                                <button type="button" class="btn" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 策略原理</button>
+                                <button type="button" class="btn btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">开启 12 算法影子观测</button>
+                                <button type="button" class="btn btn-primary btn-admin" data-perm="strategy_edit" onclick="openInstanceModal(null)">+ 新建策略</button>
+                            </div>
+                        </div>
+                        <div class="panel-body flush table-scroll">
+                            <table>
+                                <thead>
+                                    <tr><th>策略名称</th><th>策略类型</th><th>当前运行阶段</th><th>绑定交易所账户</th><th>监控套利币对</th><th>采用行情深度</th><th class="num">单笔下单额</th><th class="num">影子信号 / 存活率</th><th class="num">累计净盈亏</th><th>操作</th></tr>
+                                </thead>
+                                <tbody id="adm-instances-tbody"></tbody>
+                            </table>
+                        </div>
                     </div>
 
                     <div class="panel" id="adm-algo-leaderboard-panel">
                         <div class="toolbar">
                             <div class="toolbar-left">
-                                <span class="panel-title">各算法机会捕获对比榜（实时观测哪类算法机会最多）</span>
-                                <span id="adm-algo-leaderboard-meta" class="panel-meta">按真实盘口扣费后净赚钱信号次数降序排名 · 重启不丢失</span>
-                            </div>
-                            <div class="topbar-controls">
-                                <button type="button" class="btn btn-primary btn-admin" data-perm="strategy_edit" onclick="deployObservationMatrix()">部署 9 算法全币池影子观测 (0 下单)</button>
+                                <span class="panel-title">12 算法机会捕获对比榜</span>
+                                <span id="adm-algo-leaderboard-meta" class="panel-meta">按真实盘口扣费后净赚钱信号次数降序排名</span>
                             </div>
                         </div>
                         <div class="panel-body flush table-scroll">
@@ -613,7 +514,7 @@
                                 <thead>
                                     <tr>
                                         <th>排名</th>
-                                        <th>量化套利算法</th>
+                                        <th>套利 / 量化算法</th>
                                         <th>机会捕获次数与占比</th>
                                         <th class="num">平均扣费净利</th>
                                         <th class="num">最高单笔净利</th>
@@ -627,27 +528,53 @@
                         </div>
                     </div>
 
-                    <div class="panel">
-                        <div class="toolbar">
-                            <div class="toolbar-left">
-                                <span style="font-weight:600;">当前已配置的策略列表</span>
-                                <span class="panel-meta">支持「A交易所BTC跑A策略、B交易所BTC跑B策略」三维账户级隔离；新策略建议先「模拟试跑」</span>
+                    <details class="apple-disclosure" id="adm-quant-feature-panel">
+                        <summary class="apple-disclosure-summary">
+                            <span class="apple-disclosure-title-wrap">
+                                <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
+                                <span>规则量化到期验真 &amp; 列式 Parquet 训练样本库</span>
+                                <span id="adm-quant-fs-meta" class="panel-meta">内存对齐 15m 扣费净收益后落盘 Snappy Parquet</span>
+                            </span>
+                            <span id="adm-quant-fs-badge" class="tag tag-positive">列式采集中</span>
+                        </summary>
+                        <div class="panel-body" style="display:flex;flex-direction:column;gap:14px;">
+                            <div class="kpi-strip" style="margin-bottom:0;">
+                                <div class="kpi-card">
+                                    <div class="kpi-top"><span class="kpi-label">已落盘训练样本</span><span class="tag tag-positive">Parquet</span></div>
+                                    <div id="adm-qfs-rows" class="kpi-value">0</div>
+                                    <div id="adm-qfs-cols" class="kpi-sub">26 列 (18 维特征 + 5 维扣费标签)</div>
+                                </div>
+                                <div class="kpi-card">
+                                    <div class="kpi-top"><span class="kpi-label">列式磁盘总占用</span><span class="tag tag-cyan">Snappy</span></div>
+                                    <div id="adm-qfs-disk" class="kpi-value cyan-text">0.00 MB</div>
+                                    <div id="adm-qfs-files-cnt" class="kpi-sub">0 个按日列式文件 · 零 PG 膨胀</div>
+                                </div>
+                                <div class="kpi-card">
+                                    <div class="kpi-top"><span class="kpi-label">内存待对齐标签队列</span><span class="tag">零 UPDATE</span></div>
+                                    <div id="adm-qfs-pending" class="kpi-value">0</div>
+                                    <div id="adm-qfs-cadence" class="kpi-sub">每 15s 采样 · 满 15m 对齐刷盘</div>
+                                </div>
                             </div>
-                            <div class="topbar-controls">
-                                <button class="btn" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 策略详解说明</button>
-                                <button class="btn" onclick="switchView('adm-wizard')">从模板添加</button>
-                                <button class="btn btn-primary btn-admin" data-perm="strategy_edit" onclick="openInstanceModal(null)">+ 新建自定义策略</button>
+                            <div class="table-scroll">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>规则量化策略</th>
+                                            <th class="num">验真持仓周期</th>
+                                            <th class="num">累计发车信号</th>
+                                            <th class="num">持仓验真中</th>
+                                            <th class="num">已到期结算笔数</th>
+                                            <th class="num">到期真实扣费胜率</th>
+                                            <th class="num">单笔平均实收</th>
+                                            <th class="num">累计真实模拟净盈亏</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adm-quant-paper-tbody"></tbody>
+                                </table>
                             </div>
+                            <div id="adm-quant-files-strip" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"></div>
                         </div>
-                        <div class="panel-body flush table-scroll">
-                            <table>
-                                <thead>
-                                    <tr><th>策略名称</th><th>策略类型</th><th>当前运行阶段</th><th>绑定交易所账户</th><th>监控套利币对</th><th>采用行情深度</th><th class="num">单笔下单额</th><th class="num">影子信号 / 存活率</th><th class="num">累计净盈亏</th><th>操作</th></tr>
-                                </thead>
-                                <tbody id="adm-instances-tbody"></tbody>
-                            </table>
-                        </div>
-                    </div>
+                    </details>
                 </section>
 
                 <!-- 3.3 套利规则与策略 -> 策略历史回测 -->
@@ -702,10 +629,6 @@
 
                 <!-- 4.1 资金与对冲管理 -> 跨所资金与划转 -->
                 <section id="view-adm-treasury" class="view-pane">
-                    <div class="help-callout">
-                        <strong>为什么要用系统的跨所划转登记？</strong> 当跨所搬砖久了，会出现「A 交易所只剩 USDT、B 交易所只剩币」的情况。通过下方发起划转：1) 系统会自动帮您挑选两边都正常开放、提币费最便宜的区块链网络（如 Arbitrum 提币费仅 $0.10）；2) <strong>在途保护</strong>：钱在区块链上还没到账期间，系统依然将其算作您的总资产，<strong>绝不会误判为“账户亏损”而错误触发每日止损停机</strong>！
-                    </div>
-
                     <div class="panel">
                         <div class="panel-header"><span class="panel-title">发起跨交易所资金调拨</span></div>
                         <div class="panel-body">
@@ -737,11 +660,6 @@
 
                 <!-- 4.2 资金与对冲管理 -> 现货底仓保值对冲 -->
                 <section id="view-adm-hedge" class="view-pane">
-                    <div class="help-callout">
-                        <strong>什么是现货底仓保值对冲？</strong> 做跨交易所现货搬砖时，您必须在交易所里提前放好一定数量的 BTC、ETH、SOL 现货才能随时卖出。但如果遇到大盘暴跌 20%，赚的搬砖差价还不够赔现货跌掉的钱。<br/>
-                        点击下方<strong>【一键开启 100% 底仓保值对冲】</strong>后，系统会自动计算您在所有交易所持有的现货总量，并在永续合约开出等量的 1 倍空单锁住价值——无论币价涨跌，您的底仓总价值始终不变，安心赚纯套利差价！
-                    </div>
-
                     <div class="panel">
                         <div class="panel-header">
                             <span class="panel-title">各币种现货库存与合约保值空单覆盖表</span>
@@ -887,12 +805,8 @@
                     </div>
                 </section>
 
-                <!-- 6.0 集群调度与权限 -> 执行节点集群与策略调度 (v3.0 Distributed Control-Plane & Worker Scheduler) -->
+                <!-- 6.0 集群调度与权限 -> 执行节点集群与策略调度 -->
                 <section id="view-adm-fleet" class="view-pane">
-                    <div class="help-callout">
-                        <strong>商业级分布式管控与执行分离架构 (v3.0)：</strong> 前端管理台 (`:3000`) 与观测台 (`:3001`) 独立运行并分别对接后端的 <strong><code>Admin-API (:8080)</code></strong> 与只读 <strong><code>Desk-API (:8081)</code></strong>；各机房的纯血无 UI 交易节点 <strong><code>arb-worker</code></strong> 启动后自动注册上报心跳与各交易所 RTT 延迟。系统内置<strong>「防脑裂单调租约锁 (Fencing Lease Epoch) + 按交易所最低延迟自动亲和调度 + 全局风控额度动态切分 + 优雅排空下线维护 + 节点宕机自动故障漂移」</strong>五大生产级保障，节点内继续保持 <code>0.1 微秒</code> 单进程无锁内存执行！
-                    </div>
-
                     <div class="panel">
                         <div class="toolbar">
                             <div class="toolbar-left">
@@ -946,12 +860,8 @@
                     </div>
                 </section>
 
-                <!-- 6.1 集群调度与权限 -> 单节点分片与高并发压测 (v2.0 Intra-Worker Shard Runtime) -->
+                <!-- 6.1 集群调度与权限 -> 单节点分片与高并发压测 -->
                 <section id="view-adm-cluster" class="view-pane">
-                    <div class="help-callout">
-                        <strong>为什么跑 500 个币对 × 100 个策略也不会卡死或单点雪崩？</strong> ArbitrageOS v2.0 彻底摒弃了 Demo 式的单循环全量扫描，采用<strong>「Cargo 多子包解耦 + 四大运行平面分离 + O(1) 币对倒排索引路由 + 一致性哈希多核分片 + 最新行情覆盖合并 (Latest-Tick Conflation) + 单策略 catch_unwind 崩溃沙箱隔离 + 异步 WAL 批量落盘 + RCU 零锁共享前端广播」</strong>架构。支持单机多核运行，也支持通过 <code>--role md-gateway | strategy-shard | oms-executor | control-plane</code> 拆分为多进程集群部署。
-                    </div>
-
                     <div class="grid-2">
                         <div class="panel">
                             <div class="panel-header"><span class="panel-title">一、在线弹性调整策略计算分片数（零停机热重分片）</span></div>
@@ -1039,12 +949,8 @@
                 </section>
 
 
-                <!-- 6.2 集群调度与权限 -> 角色与账号权限 (v4.0 Enterprise RBAC & Session Governance) -->
+                <!-- 6.2 集群调度与权限 -> 角色与账号权限 -->
                 <section id="view-adm-users" class="view-pane">
-                    <div class="help-callout">
-                        <strong>物理隔离与企业级账号权限架构 (v4.0)：</strong> 管理后台 (<code>admin-web :3000</code> &rarr; <code>arb-admin-api :8080</code>) 与实时观测台 (<code>desk-web :3001</code> &rarr; <code>arb-desk-api :8081</code>) 已彻底拆分为两套独立运行的前后端服务。所有密码均采用 <code>10,000 轮 PBKDF2-HMAC-SHA256 + 128-bit 随机盐</code> 持久化存储于 SQLite；<strong>只读观察员 (Viewer) 账号在协议层严格禁止登录本管理后台 (HTTP 403)</strong>，仅可登录独立只读观测台！
-                    </div>
-
                     <div class="panel">
                         <div class="panel-header"><span class="panel-title">四级岗位角色与独立服务端访问边界矩阵</span></div>
                         <div class="panel-body flush table-scroll">
@@ -1091,10 +997,6 @@
                     </div>
                 </section>
                 <section id="view-adm-system" class="view-pane">
-                    <div class="help-callout">
-                        <strong>存储引擎由环境变量自动驱动：</strong>持久化数据库由服务启动环境变量决定（支持 <code>ARB_DB_DRIVER</code>、<code>ARB_DB_HOST</code>、<code>ARB_DB_PORT</code>、<code>ARB_DB_USER</code>、<code>ARB_DB_PASSWORD</code>、<code>ARB_DB_NAME</code> 或完整 <code>ARB_DATABASE_URL</code>）；若未指定任何数据库环境变量，系统自动退化使用本地嵌入式 <code>SQLite</code>（<code>data/arbitrage.db</code> WAL 模式），无需在后台手动配置数据库地址。
-                    </div>
-
                     <div class="panel">
                         <div class="panel-header">
                             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -1124,27 +1026,27 @@
             </main>
         </div>
 
-        <!-- 窄屏 (<900px) 底部悬浮 Liquid Glass 标签栏 (tab-bars.md) -->
-        <nav id="mobile-tabbar" class="mobile-tabbar glass" aria-label="快捷分区导航">
-            <button type="button" class="mobile-tab active" aria-current="page" data-mobile-view="adm-wizard" onclick="switchView('adm-wizard')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
-                <span>向导</span>
-            </button>
-            <button type="button" class="mobile-tab" data-mobile-view="adm-accounts" onclick="switchView('adm-accounts')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>
-                <span>账户</span>
-            </button>
-            <button type="button" class="mobile-tab" data-mobile-view="adm-instances" onclick="switchView('adm-instances')">
+        <!-- 窄屏 (<900px) 底部悬浮 Liquid Glass 标签栏：与 5 个顶级导航完全对齐，零折叠溢出 (tab-bars.md) -->
+        <nav id="mobile-tabbar" class="mobile-tabbar glass" aria-label="主分区导航">
+            <button type="button" class="mobile-tab active" aria-current="page" data-mobile-hub="strategies" onclick="switchAdminHub('strategies')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                <span>策略</span>
+                <span data-i18n="mhub_strategies">策略</span>
             </button>
-            <button type="button" class="mobile-tab" data-mobile-view="adm-fleet" onclick="switchView('adm-fleet')">
+            <button type="button" class="mobile-tab" data-mobile-hub="exchanges" onclick="switchAdminHub('exchanges')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>
+                <span data-i18n="mhub_exchanges">交易所</span>
+            </button>
+            <button type="button" class="mobile-tab" data-mobile-hub="capital" onclick="switchAdminHub('capital')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5-5 5 5"/><path d="M17 14l-5 5-5-5"/></svg>
+                <span data-i18n="mhub_capital">资金</span>
+            </button>
+            <button type="button" class="mobile-tab" data-mobile-hub="risk" onclick="switchAdminHub('risk')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span data-i18n="mhub_risk">风控</span>
+            </button>
+            <button type="button" class="mobile-tab" data-mobile-hub="system" onclick="switchAdminHub('system')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/></svg>
-                <span>节点</span>
-            </button>
-            <button type="button" class="mobile-tab" onclick="openMobileSidebar()" aria-label="展开全部管理目录">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
-                <span>目录</span>
+                <span data-i18n="mhub_system">系统</span>
             </button>
         </nav>
     </div>
@@ -1357,7 +1259,7 @@
                         <input id="inst-name" type="text" placeholder="例如：Binance BTC 三角套利 / OKX BTC 期现吃息" />
                     </div>
                     <div class="field">
-                        <label>策略模型类型 (10 大量化套利模型)</label>
+                        <label>策略模型类型 (13 大套利与规则量化模型)</label>
                         <select id="inst-archetype" onchange="onInstArchetypeChange()">
                             <option value="spatial_taker_taker">1. 跨所现货极速搬砖 (双边现货吃单 IOC)</option>
                             <option value="spatial_maker_taker">2. 主从被动挂单对冲 (Maker-Taker 省手续费)</option>
@@ -1369,6 +1271,9 @@
                             <option value="stablecoin_bridge_fx">8. 稳定币桥梁隐含汇率套利 (USDC/FDUSD 低费环)</option>
                             <option value="vip_volume_rebalance_assist">9. 平衡跨所仓位与刷 VIP 等级</option>
                             <option value="dislocation_wick_sniper">10. 主从盘异常插针与价格脱钩狙击</option>
+                            <option value="quant_xs_momentum">11. [量化] 多空截面强弱对冲 (多强势币+空弱势币)</option>
+                            <option value="quant_obi_reversal">12. [量化] 微观盘口失衡与超调反转 (OBI+ZScore)</option>
+                            <option value="quant_vol_breakout">13. [量化] 波动率通道突破与跨所共振 CTA</option>
                         </select>
                     </div>
                     <div class="field">
@@ -1464,6 +1369,9 @@
                     <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="stablecoin_bridge_fx" onclick="renderModalStrategyGuide('stablecoin_bridge_fx')">8. 稳定币桥梁</button>
                     <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="vip_volume_rebalance_assist" onclick="renderModalStrategyGuide('vip_volume_rebalance_assist')">9. 平衡仓位与VIP</button>
                     <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="dislocation_wick_sniper" onclick="renderModalStrategyGuide('dislocation_wick_sniper')">10. 插针脱钩狙击</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="quant_xs_momentum" onclick="renderModalStrategyGuide('quant_xs_momentum')">11. 量化截面多空</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="quant_obi_reversal" onclick="renderModalStrategyGuide('quant_obi_reversal')">12. 量化盘口反转</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="quant_vol_breakout" onclick="renderModalStrategyGuide('quant_vol_breakout')">13. 量化突破CTA</button>
                 </div>
                 <div id="modal-strategy-guide-content" style="display:flex;flex-direction:column;gap:14px;"></div>
                 <div class="form-actions">

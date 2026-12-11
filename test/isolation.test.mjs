@@ -25,15 +25,20 @@ for (const stratKey of [
     'auto_graph_triangular',
     'stablecoin_bridge_fx',
     'vip_volume_rebalance_assist',
-    'dislocation_wick_sniper'
+    'dislocation_wick_sniper',
+    'quant_xs_momentum',
+    'quant_obi_reversal',
+    'quant_vol_breakout'
 ]) {
     assert.ok(js.includes(stratKey), `Missing strategy guide definition for ${stratKey}`);
 }
 assert.ok(
     html.includes('id="adm-algo-leaderboard-tbody"')
+        && html.includes('id="adm-quant-feature-panel"')
         && js.includes('function renderAdminAlgorithmLeaderboard(')
+        && js.includes('function renderAdminQuantFeatureStore(')
         && js.includes('async function deployObservationMatrix('),
-    'Missing admin per-algorithm leaderboard or deployObservationMatrix handler'
+    'Missing admin per-algorithm leaderboard, quant feature store panel, or deployObservationMatrix handler'
 );
 assert.ok(js.includes('STRATEGY_DEPLOY_SPECS') && js.includes('STRATEGY_DEPLOY_SPECS_EN'), 'Missing bilingual production deployment specs');
 assert.ok(js.includes('guide-specs-panel'), 'Missing strategy deployment specs panel renderer');
@@ -128,5 +133,16 @@ assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'build-static.mjs')), 'Missin
 // 9. Security audit regressions: block ?api= URL hijack, enforce escapeHtml & ephemeral ws-ticket
 assert.ok(!js.includes("_searchParams.get('api')"), 'Must NOT auto-overwrite adminApiOrigin from ?api= query parameter');
 assert.ok(js.includes('function escapeHtml(') && js.includes('/api/auth/ws-ticket'), 'Missing escapeHtml helper or one-time ws-ticket handshake');
+
+// 10. Apple HIG 5-Destination Simplified Architecture & Segmented Sub-Navigation
+for (const hubKey of ['strategies', 'exchanges', 'capital', 'risk', 'system']) {
+    assert.ok(html.includes(`data-hub="${hubKey}"`), `Missing top-level Apple HIG sidebar hub '${hubKey}'`);
+}
+assert.ok(
+    html.includes('id="adm-hub-subnav"')
+        && js.includes('function switchAdminHub(')
+        && js.includes('function renderAdminHubSubnav('),
+    'Missing in-page Apple Segmented Control sub-navigation'
+);
 
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');
