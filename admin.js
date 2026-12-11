@@ -1380,7 +1380,14 @@ function roleDisplayLabel(role) {
     return map[role] || role;
 }
 
+let pendingTotpChallenge = null;
+
 function showLoginGate(errorMsg = '') {
+    wsPausedByVisibility = false;
+    if (wsVisibilityHibernateTimer) {
+        clearTimeout(wsVisibilityHibernateTimer);
+        wsVisibilityHibernateTimer = null;
+    }
     if (wsReconnectTimer) {
         clearTimeout(wsReconnectTimer);
         wsReconnectTimer = null;
@@ -1389,6 +1396,7 @@ function showLoginGate(errorMsg = '') {
         try { activeWs.onclose = null; activeWs.close(); } catch (_) {}
         activeWs = null;
     }
+    resetLoginToStep1();
     document.getElementById('app-shell')?.classList.add('hidden');
     document.getElementById('auth-login-screen')?.classList.remove('hidden');
     const errBox = document.getElementById('login-error');
@@ -1474,7 +1482,7 @@ async function apiFetch(url, options = {}) {
     const res = await fetch(targetUrl, Object.assign({}, options, { headers }));
     const data = await res.json().catch(() => ({}));
 
-    if (res.status === 401 && !url.endsWith('/api/auth/login')) {
+    if (res.status === 401 && !url.endsWith('/api/auth/login') && !url.endsWith('/api/auth/totp/verify')) {
         sessionToken = '';
         currentUser = null;
         localStorage.removeItem(SESSION_STORAGE_KEY);
@@ -1486,6 +1494,352 @@ async function apiFetch(url, options = {}) {
         throw new Error(data.error || data.message || `HTTP Error (${res.status})`);
     }
     return data;
+}
+
+/**
+ * 纯本地浏览器端 ISO/IEC 18004 (Byte 模式, ECC-L, Version 1..10) SVG 二维码生成器。
+ * 全程零外部网络请求，严防 TOTP 种子泄露给任何第三方二维码图片接口。
+ * @param {string} text 待编码的 `otpauth://` URI
+ * @returns {string} 内联 `<svg>` 字符串
+ */
+function renderLocalQrSvg(text) {
+    const QR_L_SPECS = [
+        [1, 19, 7, 1, []],
+        [2, 34, 10, 1, [6, 18]],
+        [3, 55, 15, 1, [6, 22]],
+        [4, 80, 20, 1, [6, 26]],
+        [5, 108, 26, 1, [6, 30]],
+        [6, 136, 18, 2, [6, 34]],
+        [7, 156, 20, 2, [6, 22, 38]],
+        [8, 194, 24, 2, [6, 24, 42]],
+        [9, 232, 30, 2, [6, 26, 46]],
+        [10, 274, 18, 4, [6, 28, 50]]
+    ];
+    const payload = new TextEncoder().encode(String(text || ''));
+    const spec = QR_L_SPECS.find(([ver, dataCw]) => (4 + (ver < 10 ? 8 : 16) + payload.length * 8) <= dataCw * 8);
+    if (!spec) throw new Error('QR payload exceeds Version 10 capacity');
+    const [ver, totalDataCw, eccCw, numBlocks, alignCenters] = spec;
+    const ccBits = ver < 10 ? 8 : 16;
+
+    const bits = [];
+    const pushBits = (val, len) => {
+        for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+    };
+    pushBits(0b0100, 4);
+    pushBits(payload.length, ccBits);
+    for (const b of payload) pushBits(b, 8);
+    const maxDataBits = totalDataCw * 8;
+    pushBits(0, Math.min(4, maxDataBits - bits.length));
+    while (bits.length % 8 !== 0) bits.push(0);
+
+    const dataBytes = [];
+    for (let i = 0; i < bits.length; i += 8) {
+        let byte = 0;
+        for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j];
+        dataBytes.push(byte);
+    }
+    let padToggle = 0;
+    while (dataBytes.length < totalDataCw) {
+        dataBytes.push(padToggle % 2 === 0 ? 0xec : 0x11);
+        padToggle++;
+    }
+
+    const gfExp = new Uint8Array(512);
+    const gfLog = new Uint8Array(256);
+    let x = 1;
+    for (let i = 0; i < 255; i++) {
+        gfExp[i] = x;
+        gfLog[x] = i;
+        x = (x << 1) ^ ((x & 0x80) ? 0x11d : 0);
+    }
+    for (let i = 255; i < 512; i++) gfExp[i] = gfExp[i - 255];
+    const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : gfExp[gfLog[a] + gfLog[b]];
+
+    let gen = [1];
+    for (let i = 0; i < eccCw; i++) {
+        const next = new Array(gen.length + 1).fill(0);
+        for (let j = 0; j < gen.length; j++) {
+            next[j] ^= gen[j];
+            next[j + 1] ^= gfMul(gen[j], gfExp[i]);
+        }
+        gen = next;
+    }
+
+    const shortBlocks = numBlocks - (totalDataCw % numBlocks);
+    const shortLen = Math.floor(totalDataCw / numBlocks);
+    const dataBlocks = [];
+    const eccBlocks = [];
+    let offset = 0;
+    for (let b = 0; b < numBlocks; b++) {
+        const bLen = shortLen + (b < shortBlocks ? 0 : 1);
+        const block = dataBytes.slice(offset, offset + bLen);
+        offset += bLen;
+        dataBlocks.push(block);
+        const rem = new Uint8Array(eccCw);
+        for (const d of block) {
+            const factor = d ^ rem[0];
+            rem.copyWithin(0, 1);
+            rem[eccCw - 1] = 0;
+            for (let j = 0; j < eccCw; j++) rem[j] ^= gfMul(gen[j + 1], factor);
+        }
+        eccBlocks.push(Array.from(rem));
+    }
+
+    const finalCodewords = [];
+    for (let col = 0; col <= shortLen; col++) {
+        for (let b = 0; b < numBlocks; b++) {
+            if (col < dataBlocks[b].length) finalCodewords.push(dataBlocks[b][col]);
+        }
+    }
+    for (let col = 0; col < eccCw; col++) {
+        for (let b = 0; b < numBlocks; b++) finalCodewords.push(eccBlocks[b][col]);
+    }
+
+    const size = 17 + ver * 4;
+    const modules = Array.from({ length: size }, () => new Uint8Array(size));
+    const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+    const setFunc = (r, c, dark) => {
+        if (r < 0 || c < 0 || r >= size || c >= size) return;
+        modules[r][c] = dark ? 1 : 0;
+        isFunc[r][c] = 1;
+    };
+    const drawSquare = (top, left, half, ringFn) => {
+        for (let dr = -half; dr <= half; dr++) {
+            for (let dc = -half; dc <= half; dc++) {
+                setFunc(top + dr, left + dc, ringFn(Math.max(Math.abs(dr), Math.abs(dc))));
+            }
+        }
+    };
+
+    for (const [fr, fc] of [[3, 3], [3, size - 4], [size - 4, 3]]) {
+        drawSquare(fr, fc, 4, dist => dist !== 2 && dist !== 4);
+    }
+    for (let i = 8; i < size - 8; i++) {
+        if (!isFunc[6][i]) setFunc(6, i, i % 2 === 0);
+        if (!isFunc[i][6]) setFunc(i, 6, i % 2 === 0);
+    }
+    for (const ar of alignCenters) {
+        for (const ac of alignCenters) {
+            const overlapsFinder = (ar <= 8 && ac <= 8) || (ar <= 8 && ac >= size - 8) || (ar >= size - 8 && ac <= 8);
+            if (!overlapsFinder) drawSquare(ar, ac, 2, dist => dist !== 1);
+        }
+    }
+
+    for (let i = 0; i < 9; i++) {
+        if (i !== 6) {
+            isFunc[8][i] = 1;
+            isFunc[i][8] = 1;
+        }
+    }
+    for (let i = 0; i < 8; i++) {
+        isFunc[8][size - 1 - i] = 1;
+        isFunc[size - 1 - i][8] = 1;
+    }
+    setFunc(size - 8, 8, true);
+
+    if (ver >= 7) {
+        let vRem = ver << 12;
+        for (let i = 17; i >= 12; i--) {
+            if ((vRem >>> i) & 1) vRem ^= (0x1f25 << (i - 12));
+        }
+        const verBits = (ver << 12) | vRem;
+        for (let i = 0; i < 18; i++) {
+            const bit = ((verBits >>> i) & 1) === 1;
+            const a = Math.floor(i / 3);
+            const b = size - 11 + (i % 3);
+            setFunc(a, b, bit);
+            setFunc(b, a, bit);
+        }
+    }
+
+    let bitIdx = 0;
+    const totalBits = finalCodewords.length * 8;
+    let upward = true;
+    for (let right = size - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        for (let step = 0; step < size; step++) {
+            const r = upward ? (size - 1 - step) : step;
+            for (let dx = 0; dx < 2; dx++) {
+                const c = right - dx;
+                if (isFunc[r][c]) continue;
+                let dark = false;
+                if (bitIdx < totalBits) {
+                    dark = (((finalCodewords[bitIdx >>> 3] >>> (7 - (bitIdx & 7))) & 1) === 1);
+                    bitIdx++;
+                }
+                if ((r + c) % 2 === 0) dark = !dark;
+                modules[r][c] = dark ? 1 : 0;
+            }
+        }
+        upward = !upward;
+    }
+
+    const fmtData = 0b01000; // ECC Level L (01) + Mask 0 (000)
+    let fRem = fmtData << 10;
+    for (let i = 14; i >= 10; i--) {
+        if ((fRem >>> i) & 1) fRem ^= (0x537 << (i - 10));
+    }
+    const fmtBits = ((fmtData << 10) | fRem) ^ 0x5412;
+    for (let i = 0; i <= 5; i++) modules[i][8] = (fmtBits >>> i) & 1;
+    modules[7][8] = (fmtBits >>> 6) & 1;
+    modules[8][8] = (fmtBits >>> 7) & 1;
+    modules[8][7] = (fmtBits >>> 8) & 1;
+    for (let i = 9; i < 15; i++) modules[8][14 - i] = (fmtBits >>> i) & 1;
+    for (let i = 0; i < 8; i++) modules[8][size - 1 - i] = (fmtBits >>> i) & 1;
+    for (let i = 8; i < 15; i++) modules[size - 15 + i][8] = (fmtBits >>> i) & 1;
+
+    const quiet = 2;
+    const viewSize = size + quiet * 2;
+    let pathD = '';
+    for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+            if (modules[r][c]) pathD += `M${c + quiet},${r + quiet}h1v1h-1z`;
+        }
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewSize} ${viewSize}" shape-rendering="crispEdges" role="img" aria-label="TOTP QR Code"><rect width="100%" height="100%" fill="#ffffff"/><path d="${pathD}" fill="#000000"/></svg>`;
+}
+
+/**
+ * 退出二步验证步骤并恢复管理台首步账号密码输入表单。
+ */
+function resetLoginToStep1() {
+    pendingTotpChallenge = null;
+    document.getElementById('login-totp-panel')?.classList.add('hidden');
+    document.getElementById('totp-setup-box')?.classList.add('hidden');
+    document.getElementById('login-step1-form')?.classList.remove('hidden');
+    const codeInput = document.getElementById('login-totp-code');
+    if (codeInput) codeInput.value = '';
+    const qrWrap = document.getElementById('totp-qr-svg-wrap');
+    if (qrWrap) qrWrap.innerHTML = '';
+    const secText = document.getElementById('totp-secret-text');
+    if (secText) secText.textContent = '--';
+    const errBox = document.getElementById('login-error');
+    if (errBox) errBox.classList.add('hidden');
+}
+
+/**
+ * 渲染管理台登录第二步（首次强制扫码绑定 Google Authenticator 或日常 6 位动态口令验证）。
+ * @param {object} data 首步登录接口返回的挑战数据
+ */
+function enterLoginTotpStep(data) {
+    pendingTotpChallenge = {
+        challengeToken: data.challenge_token,
+        setupRequired: Boolean(data.setup_required),
+        username: data.username || '',
+        displayName: data.display_name || data.username || '',
+        secretBase32: data.secret_base32 || ''
+    };
+    document.getElementById('login-step1-form')?.classList.add('hidden');
+    document.getElementById('login-totp-panel')?.classList.remove('hidden');
+
+    const setupBox = document.getElementById('totp-setup-box');
+    const badgeEl = document.getElementById('totp-step-badge');
+    const titleEl = document.getElementById('totp-step-title');
+    const descEl = document.getElementById('totp-step-desc');
+    const submitBtn = document.getElementById('btn-totp-submit');
+    const backBtn = document.getElementById('btn-totp-back');
+    const lblCode = document.getElementById('lbl-totp-code');
+
+    if (lblCode) lblCode.textContent = t('6 位 Google Authenticator 动态验证码', '6-Digit Google Authenticator Code');
+    if (backBtn) backBtn.textContent = t('返回重输账号密码', 'Back to Username & Password');
+
+    if (pendingTotpChallenge.setupRequired) {
+        if (badgeEl) badgeEl.textContent = t('首次登录安全绑定', 'Mandatory First-Login 2FA');
+        if (titleEl) titleEl.textContent = t('绑定 Google Authenticator', 'Bind Google Authenticator');
+        if (descEl) {
+            descEl.textContent = t(
+                `除只读观测员外，管理台账号 (${pendingTotpChallenge.username}) 必须绑定 Google Authenticator。请用手机验证器扫描下方二维码并输入 6 位动态码完成激活。`,
+                `All non-Observer Admin accounts (${pendingTotpChallenge.username}) must bind Google Authenticator. Scan the QR code below and enter the 6-digit code to activate.`
+            );
+        }
+        if (submitBtn) submitBtn.textContent = t('验证并完成绑定登录', 'Verify & Complete 2FA Setup');
+        if (setupBox) setupBox.classList.remove('hidden');
+        const qrWrap = document.getElementById('totp-qr-svg-wrap');
+        if (qrWrap && data.otpauth_uri) {
+            qrWrap.innerHTML = renderLocalQrSvg(data.otpauth_uri);
+        }
+        const secText = document.getElementById('totp-secret-text');
+        if (secText) secText.textContent = data.secret_base32 || '--';
+        const secCap = document.getElementById('totp-secret-caption');
+        if (secCap) secCap.textContent = t('无法扫码？可在验证器内手动输入密钥：', 'Cannot scan? Enter setup key manually:');
+        const copyBtn = document.getElementById('btn-copy-totp-secret');
+        if (copyBtn) copyBtn.textContent = t('复制密钥', 'Copy Key');
+    } else {
+        if (badgeEl) badgeEl.textContent = t('2FA 双重认证', '2FA Verification');
+        if (titleEl) titleEl.textContent = t('Google Authenticator 验证', 'Google Authenticator Check');
+        if (descEl) {
+            descEl.textContent = t(
+                `账号 ${pendingTotpChallenge.username} 已启用双重认证，请输入手机 Google Authenticator 上的 6 位动态验证码。`,
+                `Enter the 6-digit code from Google Authenticator for '${pendingTotpChallenge.username}'.`
+            );
+        }
+        if (submitBtn) submitBtn.textContent = t('验证并登录', 'Verify & Sign In');
+        if (setupBox) setupBox.classList.add('hidden');
+    }
+
+    const codeInput = document.getElementById('login-totp-code');
+    if (codeInput) {
+        codeInput.value = '';
+        setTimeout(() => codeInput.focus(), 40);
+    }
+}
+
+/**
+ * 复制首次绑定 Google Authenticator 的 Base32 密钥至剪贴板。
+ */
+async function copyTotpSetupSecret() {
+    const secret = pendingTotpChallenge?.secretBase32 || '';
+    if (!secret) return;
+    try {
+        await navigator.clipboard.writeText(secret);
+        showToast(t('GA 绑定密钥已复制到剪贴板', 'Copied GA setup key to clipboard'));
+    } catch (_) {
+        showToast(secret);
+    }
+}
+
+/**
+ * 完成管理台会话持久化、进入主界面并拉取初始快照。
+ * @param {object} data 认证成功响应体
+ */
+async function completeAuthenticatedAdminLogin(data) {
+    sessionToken = data.session.token;
+    localStorage.setItem(SESSION_STORAGE_KEY, sessionToken);
+    const pwdEl = document.getElementById('login-password');
+    if (pwdEl) pwdEl.value = '';
+    resetLoginToStep1();
+    enterAuthenticatedShell(data.session, data.permissions);
+    await loadInitialAdminState();
+    showToast(t(
+        `欢迎回来，${data.session.display_name}（${roleDisplayLabel(data.session.role)}）`,
+        `Welcome back, ${data.session.display_name} (${roleDisplayLabel(data.session.role)})`
+    ));
+}
+
+/**
+ * 在登录卡片顶部统一展示经过网络与混合内容诊断的错误信息。
+ * @param {unknown} err 捕获的异常对象
+ */
+function renderLoginGateError(err) {
+    const errBox = document.getElementById('login-error');
+    if (!errBox) return;
+    const rawMsg = String(err?.message || err || '');
+    const isNetErr = /failed to fetch|networkerror|load failed/i.test(rawMsg);
+    const isMixedContent = window.location.protocol === 'https:' && /^http:\/\//i.test(adminApiOrigin);
+    let friendlyMsg = rawMsg;
+    if (isNetErr && isMixedContent) {
+        friendlyMsg = t(
+            `浏览器安全策略拦截：当前前端为 HTTPS（如 Vercel），无法直连明文 HTTP 后端 (${adminApiOrigin})，请将后端地址配置为 https:// 域名`,
+            `Mixed Content blocked: HTTPS frontend cannot call plain HTTP backend (${adminApiOrigin}); please configure an https:// backend URL`
+        );
+    } else if (isNetErr) {
+        friendlyMsg = t(
+            `无法连接管控网关 ${formatHostShort(adminApiOrigin)}（后端可能正在初始化远程数据库连接或尚未启动，请稍候 3~5 秒再点登录）`,
+            `Cannot reach Admin-API ${formatHostShort(adminApiOrigin)} (backend may still be bootstrapping cloud DB or is offline; retry in a few seconds)`
+        );
+    }
+    errBox.textContent = friendlyMsg;
+    errBox.classList.remove('hidden');
 }
 
 async function submitAdminLogin(ev) {
@@ -1504,38 +1858,64 @@ async function submitAdminLogin(ev) {
             body: JSON.stringify({ username, password })
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok || !data.session?.token) {
+        if (!res.ok || !data.ok) {
             throw new Error(data.error || `Authentication failed (HTTP ${res.status})`);
         }
-        sessionToken = data.session.token;
-        localStorage.setItem(SESSION_STORAGE_KEY, sessionToken);
-        document.getElementById('login-password').value = '';
-        enterAuthenticatedShell(data.session, data.permissions);
-        await loadInitialAdminState();
-        showToast(t(
-            `欢迎回来，${data.session.display_name}（${roleDisplayLabel(data.session.role)}）`,
-            `Welcome back, ${data.session.display_name} (${roleDisplayLabel(data.session.role)})`
-        ));
-    } catch (err) {
-        if (errBox) {
-            const rawMsg = String(err?.message || err || '');
-            const isNetErr = /failed to fetch|networkerror|load failed/i.test(rawMsg);
-            const isMixedContent = window.location.protocol === 'https:' && /^http:\/\//i.test(adminApiOrigin);
-            let friendlyMsg = rawMsg;
-            if (isNetErr && isMixedContent) {
-                friendlyMsg = t(
-                    `浏览器安全策略拦截：当前前端为 HTTPS（如 Vercel），无法直连明文 HTTP 后端 (${adminApiOrigin})，请将后端地址配置为 https:// 域名`,
-                    `Mixed Content blocked: HTTPS frontend cannot call plain HTTP backend (${adminApiOrigin}); please configure an https:// backend URL`
-                );
-            } else if (isNetErr) {
-                friendlyMsg = t(
-                    `无法连接管控网关 ${formatHostShort(adminApiOrigin)}（后端可能正在初始化远程数据库连接或尚未启动，请稍候 3~5 秒再点登录）`,
-                    `Cannot reach Admin-API ${formatHostShort(adminApiOrigin)} (backend may still be bootstrapping cloud DB or is offline; retry in a few seconds)`
-                );
-            }
-            errBox.textContent = friendlyMsg;
-            errBox.classList.remove('hidden');
+        if (data.totp_required && data.challenge_token) {
+            document.getElementById('login-password').value = '';
+            enterLoginTotpStep(data);
+            return;
         }
+        if (!data.session?.token) {
+            throw new Error(data.error || 'Missing session token');
+        }
+        await completeAuthenticatedAdminLogin(data);
+    } catch (err) {
+        renderLoginGateError(err);
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+/**
+ * 提交第二步 6 位 Google Authenticator 动态验证码完成首次绑定或二次校验登录。
+ * @param {Event} ev 表单提交事件
+ */
+async function submitAdminTotpVerify(ev) {
+    ev.preventDefault();
+    if (!pendingTotpChallenge?.challengeToken) {
+        resetLoginToStep1();
+        return;
+    }
+    const totpCode = (document.getElementById('login-totp-code')?.value || '').replace(/\s+/g, '');
+    const btn = document.getElementById('btn-totp-submit');
+    const errBox = document.getElementById('login-error');
+    if (errBox) errBox.classList.add('hidden');
+    if (!/^\d{6}$/.test(totpCode)) {
+        renderLoginGateError(new Error(t('请输入完整的 6 位数字 Google Authenticator 验证码', 'Please enter a valid 6-digit numeric Google Authenticator code')));
+        return;
+    }
+    if (btn) btn.disabled = true;
+
+    try {
+        const res = await fetch(`${adminApiOrigin}/api/auth/totp/verify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                challenge_token: pendingTotpChallenge.challengeToken,
+                totp_code: totpCode
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok || !data.session?.token) {
+            if (/expired|invalid.*sign in again|client IP changed/i.test(String(data.error || ''))) {
+                resetLoginToStep1();
+            }
+            throw new Error(data.error || `2FA verification failed (HTTP ${res.status})`);
+        }
+        await completeAuthenticatedAdminLogin(data);
+    } catch (err) {
+        renderLoginGateError(err);
     } finally {
         if (btn) btn.disabled = false;
     }
@@ -1707,6 +2087,35 @@ async function forceRevokeSession(sessionId) {
     }
 }
 
+/**
+ * 超级管理员重置指定账号的 Google Authenticator 绑定状态并强制下线其活跃会话，使其下次登录重新扫码绑定。
+ * @param {string} username 目标登录账号
+ */
+async function resetUserTotpBinding(username) {
+    const confirmMsg = t(
+        `确定要重置账号 ${username} 的 Google Authenticator 绑定并强制下线其当前会话吗？\n重置后该账号下次登录管理台须重新扫描二维码绑定。`,
+        `Reset Google Authenticator 2FA binding for '${username}' and revoke active sessions?\nThey will be required to scan a new QR code on next sign-in.`
+    );
+    if (!window.confirm(confirmMsg)) return;
+    try {
+        const isSelf = Boolean(currentUser && currentUser.username === username);
+        const r = await apiFetch(`/api/admin/users/${encodeURIComponent(username)}/reset-totp`, {
+            method: 'POST'
+        });
+        if (isSelf) {
+            sessionToken = '';
+            currentUser = null;
+            localStorage.removeItem(SESSION_STORAGE_KEY);
+            showLoginGate(t('您的 Google Authenticator 已重置，请重新登录并扫描新二维码完成绑定', 'Your Google Authenticator was reset. Please sign in again to bind a new QR code.'));
+            return;
+        }
+        renderUsersAndSessions(r.users || [], r.sessions || []);
+        showToast(t(`已重置账号 ${username} 的 Google Authenticator 绑定`, `Reset Google Authenticator for '${username}'`));
+    } catch (e) {
+        showToast(e.message, true);
+    }
+}
+
 function renderUsersAndSessions(users, sessions) {
     usersDirectoryCache = users || [];
     const canManage = Boolean(currentPermissions.can_manage_accounts_and_users);
@@ -1717,12 +2126,19 @@ function renderUsersAndSessions(users, sessions) {
         const scopeBadge = u.role === 'viewer'
             ? `<span class="tag tag-warning">${t('仅独立观测台 (:3001)', 'Desk-Web (:3001) Only')}</span>`
             : `<span class="tag tag-positive">${t('管理后台 (:3000) + 观测台 (:3001)', 'Admin (:3000) + Desk (:3001)')}</span>`;
+        const totpRequired = u.totp_required !== undefined ? Boolean(u.totp_required) : (u.role !== 'viewer');
+        const totpBadge = !totpRequired
+            ? `<span class="tag">${t('免 GA（仅观测台）', 'Exempt (Desk Only)')}</span>`
+            : (u.totp_enabled
+                ? `<span class="tag tag-positive">${t('✓ 已绑定 GA', '✓ GA Bound')}</span>`
+                : `<span class="tag tag-warning">${t('待首次登录绑定', 'Pending Setup')}</span>`);
         const lastLoginTxt = u.last_login_ms ? fmtTime(u.last_login_ms) : t('尚未登录', 'Never');
         const isSelf = currentUser && currentUser.username === u.username;
         const ops = canManage ? `
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button class="btn btn-xs" onclick="openUserModal('${safeUser}')">${t('编辑', 'Edit')}</button>
                 <button class="btn btn-xs" onclick="openResetPasswordModal('${safeUser}')">${t('重置密码', 'Reset Pwd')}</button>
+                ${(totpRequired && u.totp_enabled) ? `<button class="btn btn-xs btn-tinted" onclick="resetUserTotpBinding('${safeUser}')">${t('重置 GA', 'Reset GA')}</button>` : ''}
                 ${!isSelf ? `<button class="btn btn-xs ${u.enabled ? 'btn-danger' : 'btn-admin'}" onclick="toggleUserEnabledQuick('${safeUser}', ${!u.enabled})">${u.enabled ? t('禁用', 'Disable') : t('启用', 'Enable')}</button>` : ''}
                 ${!isSelf ? `<button class="btn btn-xs btn-danger" onclick="deleteUserAccount('${safeUser}')">${t('删除', 'Delete')}</button>` : ''}
             </div>
@@ -1733,6 +2149,7 @@ function renderUsersAndSessions(users, sessions) {
             <td>${safeDisplay}</td>
             <td><span class="tag tag-cyan">${escapeHtml(roleDisplayLabel(u.role))}</span></td>
             <td>${scopeBadge}</td>
+            <td>${totpBadge}</td>
             <td class="mono muted">${escapeHtml(lastLoginTxt)}</td>
             <td><span class="tag ${u.enabled ? 'tag-positive' : 'tag-negative'}">${u.enabled ? t('正常启用', 'Active') : t('已停用封禁', 'Disabled')}</span></td>
             <td>${ops}</td>
@@ -2627,6 +3044,7 @@ const ADMIN_EXTRAS_VIEWS = new Set([
     'adm-catalog',
     'adm-wallets',
     'adm-precision',
+    'adm-subscriptions',
     'adm-alerts',
     'adm-users',
     'adm-system'
@@ -2693,6 +3111,9 @@ function updateWsBadgeText() {
     if (wsConnected) {
         badge.className = 'tag tag-positive';
         badge.innerHTML = `<span class="dot"></span>${t('实时连接正常', 'WS Connected')}`;
+    } else if (wsPausedByVisibility) {
+        badge.className = 'tag';
+        badge.innerHTML = `<span class="dot"></span>${t('后台省流休眠', 'Paused (Hidden)')}`;
     } else {
         badge.className = 'tag tag-warning';
         badge.innerHTML = `<span class="dot warn"></span>${t('正在重连...', 'Reconnecting...')}`;
@@ -3202,13 +3623,23 @@ function selectDepthCard(tier) {
     });
 }
 
+let fullSubscriptionTopicsCache = [];
+
 function renderSubscriptionTopics(sub) {
     const tierInput = document.getElementById('sub-tier');
     if (sub?.config?.default_depth_tier && tierInput && tierInput._syncedTier !== sub.config.default_depth_tier) {
         tierInput._syncedTier = sub.config.default_depth_tier;
         selectDepthCard(sub.config.default_depth_tier);
     }
-    setHtml('sub-topics-tbody', (sub.active_topics || []).map(tp => `<tr>
+    if (Array.isArray(sub?.active_topics) && sub.active_topics.length > 0) {
+        fullSubscriptionTopicsCache = sub.active_topics;
+    } else if (Number(sub?.active_topics_count) === 0) {
+        fullSubscriptionTopicsCache = [];
+    }
+    const topicsToRender = (Array.isArray(sub?.active_topics) && sub.active_topics.length > 0)
+        ? sub.active_topics
+        : fullSubscriptionTopicsCache;
+    setHtml('sub-topics-tbody', topicsToRender.map(tp => `<tr>
         <td><strong>${tp.exchange.toUpperCase()}</strong></td>
         <td class="mono"><strong>${tp.symbol}</strong></td>
         <td><span class="tag">${tp.instrument === 'spot' ? t('现货', 'Spot') : t('永续合约', 'Perp')}</span></td>
@@ -4349,6 +4780,17 @@ async function refreshAdminExtras(targetView) {
                 renderPresetsGrid();
                 applyRbacUiLocks();
             }).catch(e => console.warn('Presets refresh:', e.message))
+        );
+    }
+
+    if (loadAll || targetView === 'adm-subscriptions') {
+        tasks.push(
+            apiFetch('/api/admin/subscriptions').then(subRes => {
+                if (subRes && subRes.subscriptions) {
+                    renderSubscriptionTopics(subRes.subscriptions);
+                    applyRbacUiLocks();
+                }
+            }).catch(e => console.warn('Subscriptions refresh:', e.message))
         );
     }
 
@@ -6457,6 +6899,47 @@ async function saveFleetFailoverPolicy() {
 }
 
 
+const WS_BG_HIBERNATE_DELAY_MS = 10000;
+let wsPausedByVisibility = false;
+let wsVisibilityHibernateTimer = null;
+
+/**
+ * 标签页切入后台超过 10 秒时自动挂起 WebSocket 推送实现零后台带宽消耗，切回前台时毫秒级无缝恢复并拉取最新快照。
+ */
+function handleAdminVisibilityChange() {
+    if (document.hidden) {
+        if (wsVisibilityHibernateTimer) clearTimeout(wsVisibilityHibernateTimer);
+        wsVisibilityHibernateTimer = setTimeout(() => {
+            wsVisibilityHibernateTimer = null;
+            if (!document.hidden || !sessionToken) return;
+            wsPausedByVisibility = true;
+            if (wsReconnectTimer) {
+                clearTimeout(wsReconnectTimer);
+                wsReconnectTimer = null;
+            }
+            if (activeWs) {
+                const closing = activeWs;
+                activeWs = null;
+                wsConnected = false;
+                try { closing.close(); } catch (_) {}
+            }
+            updateWsBadgeText();
+        }, WS_BG_HIBERNATE_DELAY_MS);
+    } else {
+        if (wsVisibilityHibernateTimer) {
+            clearTimeout(wsVisibilityHibernateTimer);
+            wsVisibilityHibernateTimer = null;
+        }
+        if (wsPausedByVisibility) {
+            wsPausedByVisibility = false;
+            updateWsBadgeText();
+            if (sessionToken && !activeWs) {
+                connectWebSocket();
+            }
+        }
+    }
+}
+
 /**
  * 先通过 Bearer 鉴权头换取 30 秒单次核销的临时票据再建立 WebSocket 连接，避免在 URL 查询串暴露长效会话令牌。
  * @returns {Promise<void>}
@@ -6466,7 +6949,7 @@ async function connectWebSocket() {
         clearTimeout(wsReconnectTimer);
         wsReconnectTimer = null;
     }
-    if (!sessionToken) return;
+    if (!sessionToken || wsPausedByVisibility) return;
     let queryAuth = `token=${encodeURIComponent(sessionToken)}`;
     try {
         const tktRes = await apiFetch('/api/auth/ws-ticket', { method: 'POST' });
@@ -6498,7 +6981,7 @@ async function connectWebSocket() {
         if (activeWs === ws) activeWs = null;
         wsConnected = false;
         updateWsBadgeText();
-        if (sessionToken) {
+        if (sessionToken && !wsPausedByVisibility) {
             wsReconnectTimer = setTimeout(connectWebSocket, 1500);
         }
     };
@@ -6558,6 +7041,8 @@ window.addEventListener('DOMContentLoaded', async () => {
             closeMobileSidebar();
         }
     });
+
+    document.addEventListener('visibilitychange', handleAdminVisibilityChange);
 
     updateApiOriginBadge();
     applyAppearance();

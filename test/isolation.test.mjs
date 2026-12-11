@@ -190,4 +190,23 @@ assert.ok(
     'Missing Exchange Account API key test buttons or /api/admin/accounts/test-credentials wiring'
 );
 
+// 12. Mandatory Google Authenticator (TOTP) 2FA login & reset UI + zero external QR secret leak + background WS hibernation
+assert.ok(
+    html.includes('id="login-totp-panel"')
+        && html.includes('id="totp-qr-svg-wrap"')
+        && html.includes('id="login-totp-code"')
+        && html.includes('<th>GA 双重认证</th>')
+        && js.includes('function renderLocalQrSvg(')
+        && js.includes('async function submitAdminTotpVerify(')
+        && js.includes('async function resetUserTotpBinding(')
+        && js.includes('/api/auth/totp/verify')
+        && js.includes('/reset-totp')
+        && js.includes('handleAdminVisibilityChange'),
+    'Missing Google Authenticator 2FA binding/verify/reset UI or background WS hibernation'
+);
+assert.ok(
+    !js.includes('qrserver.com') && !js.includes('chart.googleapis.com'),
+    'TOTP QR generator must be 100% local SVG without leaking secrets to external QR image services'
+);
+
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');

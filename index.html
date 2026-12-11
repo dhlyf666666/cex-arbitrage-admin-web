@@ -22,7 +22,7 @@
 
             <div id="login-error" class="auth-error-box hidden" role="alert"></div>
 
-            <form onsubmit="submitAdminLogin(event)" style="display:flex;flex-direction:column;gap:14px;">
+            <form id="login-step1-form" onsubmit="submitAdminLogin(event)" style="display:flex;flex-direction:column;gap:14px;">
                 <div class="field">
                     <label for="login-username">管理员 / 交易员登录账号</label>
                     <input id="login-username" type="text" autocomplete="username" placeholder="请输入账号 (如 admin / risk / trader)" required />
@@ -33,6 +33,34 @@
                 </div>
                 <button id="btn-login-submit" type="submit" class="btn btn-admin auth-submit-btn">登录企业管理后台</button>
             </form>
+
+            <div id="login-totp-panel" class="auth-totp-panel hidden">
+                <div class="auth-totp-header">
+                    <span class="tag tag-cyan" id="totp-step-badge">2FA 安全校验</span>
+                    <div id="totp-step-title" class="auth-totp-title">Google Authenticator 双重认证</div>
+                    <div id="totp-step-desc" class="auth-subtitle">请输入手机 Google Authenticator 上的 6 位动态验证码。</div>
+                </div>
+
+                <div id="totp-setup-box" class="totp-setup-box hidden">
+                    <div id="totp-qr-svg-wrap" class="totp-qr-frame" aria-label="Google Authenticator 绑定二维码"></div>
+                    <div class="totp-secret-row">
+                        <div class="totp-secret-meta">
+                            <span class="totp-secret-caption" id="totp-secret-caption">无法扫码？可在验证器内手动输入密钥：</span>
+                            <code id="totp-secret-text" class="mono totp-secret-code">--</code>
+                        </div>
+                        <button type="button" class="btn btn-xs btn-tinted" onclick="copyTotpSetupSecret()" id="btn-copy-totp-secret">复制密钥</button>
+                    </div>
+                </div>
+
+                <form id="login-totp-form" onsubmit="submitAdminTotpVerify(event)" style="display:flex;flex-direction:column;gap:12px;">
+                    <div class="field">
+                        <label for="login-totp-code" id="lbl-totp-code">6 位 Google Authenticator 动态验证码</label>
+                        <input id="login-totp-code" class="totp-code-input mono" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000" required />
+                    </div>
+                    <button id="btn-totp-submit" type="submit" class="btn btn-admin auth-submit-btn">验证并登录</button>
+                    <button id="btn-totp-back" type="button" class="btn auth-back-btn" onclick="resetLoginToStep1()">返回重输账号密码</button>
+                </form>
+            </div>
 
             <div class="auth-gateway-row">
                 <span class="muted">目标管控网关: <strong id="login-api-label" class="mono">127.0.0.1:8080</strong></span>
@@ -45,7 +73,7 @@
                     • 超级管理员：<code class="mono">admin</code> / <code class="mono">admin123</code>（全部权限与密钥金库）<br/>
                     • 风控总监：<code class="mono">risk</code> / <code class="mono">risk123</code>（管控最高安全红线）<br/>
                     • 量化交易员：<code class="mono">trader</code> / <code class="mono">trader123</code>（管理币对/策略/节点调度）<br/>
-                    • 安全隔离：<code class="mono">auditor</code> 只读观察员账号严格禁止登录管理后台 (HTTP 403)，请访问独立观测端服务 (<code>:3001</code>)。
+                    • 安全隔离：<code class="mono">auditor</code> 只读观察员账号严格禁止登录管理后台 (HTTP 403)，请访问独立观测端服务 (<code>:3001</code>)；管理台其余所有角色强制要求通过 Google Authenticator 双重认证后方可签发会话。
                 </div>
             </details>
         </div>
@@ -1155,7 +1183,7 @@
                         </div>
                         <div class="panel-body flush table-scroll">
                             <table>
-                                <thead><tr><th>登录账号</th><th>姓名 / 岗位</th><th>所属角色</th><th>允许访问的服务端</th><th>最近登录时间</th><th>账号状态</th><th>操作</th></tr></thead>
+                                <thead><tr><th>登录账号</th><th>姓名 / 岗位</th><th>所属角色</th><th>允许访问的服务端</th><th>GA 双重认证</th><th>最近登录时间</th><th>账号状态</th><th>操作</th></tr></thead>
                                 <tbody id="users-tbody"></tbody>
                             </table>
                         </div>
