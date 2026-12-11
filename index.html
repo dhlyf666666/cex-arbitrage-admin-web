@@ -595,8 +595,38 @@
                 <!-- 3.2 套利规则与策略 -> 套利策略管理 -->
                 <section id="view-adm-instances" class="view-pane">
                     <div class="help-callout">
-                        <strong>策略机器人编排页（第 2 层：具体用什么算法去交易）：</strong> 在<strong>【套利币对管理】</strong>开启了允许交易的币对池之后，在这里创建与管理具体的<strong>套利策略实例（6 大量化模型）</strong>——支持同一个币对派多个策略分头跑（例如 <code>Binance BTC</code> 跑三角循环、<code>OKX BTC</code> 跑期现吃资金费率），独立控制<strong>「模拟试跑 → 小额实盘 → 正式运行」</strong>灰度阶段与分布式 <code>arb-worker</code> 节点分配。重叠参数自动<strong>取交集与更严值</strong>（单笔金额不超过币对上限、净利不低于币对底线）。
+                        <strong>策略机器人编排页（第 2 层：具体用什么算法去交易）：</strong> 在<strong>【套利币对管理】</strong>开启了允许交易的币对池之后，在这里创建与管理具体的<strong>套利策略实例（10 大量化模型）</strong>——您可以点击下方<strong>【部署 9 算法全币池影子观测】</strong>自动开启 24+ 多所活跃山寨币并以<strong>「模拟试跑（0 真实下单）」</strong>并发对比观测哪类算法机会最多、净利最高，验证稳定后再一键升级为小额实盘。
                     </div>
+
+                    <div class="panel" id="adm-algo-leaderboard-panel">
+                        <div class="toolbar">
+                            <div class="toolbar-left">
+                                <span class="panel-title">各算法机会捕获对比榜（实时观测哪类算法机会最多）</span>
+                                <span id="adm-algo-leaderboard-meta" class="panel-meta">按真实盘口扣费后净赚钱信号次数降序排名 · 重启不丢失</span>
+                            </div>
+                            <div class="topbar-controls">
+                                <button type="button" class="btn btn-primary btn-admin" data-perm="strategy_edit" onclick="deployObservationMatrix()">部署 9 算法全币池影子观测 (0 下单)</button>
+                            </div>
+                        </div>
+                        <div class="panel-body flush table-scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>排名</th>
+                                        <th>量化套利算法</th>
+                                        <th>机会捕获次数与占比</th>
+                                        <th class="num">平均扣费净利</th>
+                                        <th class="num">最高单笔净利</th>
+                                        <th class="num">累计理论净利</th>
+                                        <th>最活跃币对</th>
+                                        <th>最近捕获时间</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adm-algo-leaderboard-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
                     <div class="panel">
                         <div class="toolbar">
                             <div class="toolbar-left">
@@ -612,7 +642,7 @@
                         <div class="panel-body flush table-scroll">
                             <table>
                                 <thead>
-                                    <tr><th>策略名称</th><th>策略类型</th><th>当前运行阶段</th><th>绑定交易所账户</th><th>监控套利币对</th><th>采用行情深度</th><th class="num">单笔下单额</th><th class="num">信号存活率</th><th class="num">累计净盈亏</th><th>操作</th></tr>
+                                    <tr><th>策略名称</th><th>策略类型</th><th>当前运行阶段</th><th>绑定交易所账户</th><th>监控套利币对</th><th>采用行情深度</th><th class="num">单笔下单额</th><th class="num">影子信号 / 存活率</th><th class="num">累计净盈亏</th><th>操作</th></tr>
                                 </thead>
                                 <tbody id="adm-instances-tbody"></tbody>
                             </table>
@@ -1327,14 +1357,18 @@
                         <input id="inst-name" type="text" placeholder="例如：Binance BTC 三角套利 / OKX BTC 期现吃息" />
                     </div>
                     <div class="field">
-                        <label>策略模型类型 (6 大量化套利模型)</label>
+                        <label>策略模型类型 (10 大量化套利模型)</label>
                         <select id="inst-archetype" onchange="onInstArchetypeChange()">
-                            <option value="spatial_taker_taker">1. 跨所现货极速搬砖 (双边吃单 IOC)</option>
-                            <option value="spatial_maker_taker">2. 跨所主从挂单搬砖 (Maker-Taker 省手续费)</option>
-                            <option value="derivatives_funding_lifecycle">3. 期现套利吃资金费率 (单所现货+永续对冲)</option>
-                            <option value="auto_graph_triangular">4. 单所三币种循环套利 (单所内闭环换币)</option>
-                            <option value="vip_volume_rebalance_assist">5. 平衡跨所仓位与刷 VIP 等级</option>
-                            <option value="dislocation_wick_sniper">6. 主从盘异常插针与价格脱钩狙击</option>
+                            <option value="spatial_taker_taker">1. 跨所现货极速搬砖 (双边现货吃单 IOC)</option>
+                            <option value="spatial_maker_taker">2. 主从被动挂单对冲 (Maker-Taker 省手续费)</option>
+                            <option value="perp_spatial_taker">3. 跨所双永续极速价差 (免囤币 · 手续费省60%)</option>
+                            <option value="perp_basis_mean_reversion">4. 跨所永续基差 Z-Score 均值回归套利</option>
+                            <option value="derivatives_funding_lifecycle">5. 同所期现套利吃资金费率 (单所现货+永续)</option>
+                            <option value="cross_perp_funding_arb">6. 跨所双永续资金费率差套利 (多负费率所+空正费率所)</option>
+                            <option value="auto_graph_triangular">7. 单所三币种循环套利 (单所内闭环换币)</option>
+                            <option value="stablecoin_bridge_fx">8. 稳定币桥梁隐含汇率套利 (USDC/FDUSD 低费环)</option>
+                            <option value="vip_volume_rebalance_assist">9. 平衡跨所仓位与刷 VIP 等级</option>
+                            <option value="dislocation_wick_sniper">10. 主从盘异常插针与价格脱钩狙击</option>
                         </select>
                     </div>
                     <div class="field">
@@ -1419,13 +1453,17 @@
                 <button type="button" class="btn btn-xs" onclick="closeModal('modal-strategy-guide')" aria-label="关闭策略详解弹窗">取消</button>
             </div>
             <div class="modal-body">
-                <div class="inline-seg" id="modal-seg-strategy-guide" role="group" aria-label="选择套利策略类型">
-                    <button type="button" class="inline-seg-btn" aria-pressed="true" data-arch="spatial_taker_taker" onclick="renderModalStrategyGuide('spatial_taker_taker')">1. 跨所现货搬砖</button>
-                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="spatial_maker_taker" onclick="renderModalStrategyGuide('spatial_maker_taker')">2. 跨所挂单搬砖</button>
-                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="derivatives_funding_lifecycle" onclick="renderModalStrategyGuide('derivatives_funding_lifecycle')">3. 期现套利吃利息</button>
-                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="auto_graph_triangular" onclick="renderModalStrategyGuide('auto_graph_triangular')">4. 单所三角套利</button>
-                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="vip_volume_rebalance_assist" onclick="renderModalStrategyGuide('vip_volume_rebalance_assist')">5. 平衡仓位与刷VIP</button>
-                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="dislocation_wick_sniper" onclick="renderModalStrategyGuide('dislocation_wick_sniper')">6. 插针脱钩狙击</button>
+                <div class="inline-seg" id="modal-seg-strategy-guide" role="group" aria-label="选择套利策略类型" style="flex-wrap:wrap;">
+                    <button type="button" class="inline-seg-btn" aria-pressed="true" data-arch="spatial_taker_taker" onclick="renderModalStrategyGuide('spatial_taker_taker')">1. 跨所现货双吃</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="spatial_maker_taker" onclick="renderModalStrategyGuide('spatial_maker_taker')">2. 主从挂单对冲</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="perp_spatial_taker" onclick="renderModalStrategyGuide('perp_spatial_taker')">3. 双永续极速价差</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="perp_basis_mean_reversion" onclick="renderModalStrategyGuide('perp_basis_mean_reversion')">4. 永续基差回归</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="derivatives_funding_lifecycle" onclick="renderModalStrategyGuide('derivatives_funding_lifecycle')">5. 同所期现吃息</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="cross_perp_funding_arb" onclick="renderModalStrategyGuide('cross_perp_funding_arb')">6. 双永续费率差</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="auto_graph_triangular" onclick="renderModalStrategyGuide('auto_graph_triangular')">7. 单所三角套利</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="stablecoin_bridge_fx" onclick="renderModalStrategyGuide('stablecoin_bridge_fx')">8. 稳定币桥梁</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="vip_volume_rebalance_assist" onclick="renderModalStrategyGuide('vip_volume_rebalance_assist')">9. 平衡仓位与VIP</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="dislocation_wick_sniper" onclick="renderModalStrategyGuide('dislocation_wick_sniper')">10. 插针脱钩狙击</button>
                 </div>
                 <div id="modal-strategy-guide-content" style="display:flex;flex-direction:column;gap:14px;"></div>
                 <div class="form-actions">
@@ -1526,6 +1564,6 @@
 
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/admin.js?v=5.8"></script>
+    <script src="/admin.js?v=5.9"></script>
 </body>
 </html>

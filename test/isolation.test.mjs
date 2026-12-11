@@ -14,17 +14,27 @@ assert.ok(html.includes('id="modal-reset-pwd"'), 'Missing password reset modal')
 assert.ok(html.includes('id="modal-change-pwd"'), 'Missing self password change modal');
 assert.ok(js.includes('Authorization'), 'Missing Bearer token Authorization header');
 
-// 2. Must contain complete bilingual 6-strategy production deployment specs (prereq, latency, minCapital, defaultCfg)
+// 2. Must contain complete bilingual 10-strategy production deployment specs (prereq, latency, minCapital, defaultCfg) & algorithm leaderboard
 for (const stratKey of [
     'spatial_taker_taker',
     'spatial_maker_taker',
+    'perp_spatial_taker',
+    'perp_basis_mean_reversion',
     'derivatives_funding_lifecycle',
+    'cross_perp_funding_arb',
     'auto_graph_triangular',
+    'stablecoin_bridge_fx',
     'vip_volume_rebalance_assist',
     'dislocation_wick_sniper'
 ]) {
     assert.ok(js.includes(stratKey), `Missing strategy guide definition for ${stratKey}`);
 }
+assert.ok(
+    html.includes('id="adm-algo-leaderboard-tbody"')
+        && js.includes('function renderAdminAlgorithmLeaderboard(')
+        && js.includes('async function deployObservationMatrix('),
+    'Missing admin per-algorithm leaderboard or deployObservationMatrix handler'
+);
 assert.ok(js.includes('STRATEGY_DEPLOY_SPECS') && js.includes('STRATEGY_DEPLOY_SPECS_EN'), 'Missing bilingual production deployment specs');
 assert.ok(js.includes('guide-specs-panel'), 'Missing strategy deployment specs panel renderer');
 

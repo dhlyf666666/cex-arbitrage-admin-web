@@ -398,18 +398,26 @@ function stageLabel(k) {
 
 const ARCH_LABELS = {
     spatial_taker_taker: '跨所现货双边吃单套利',
-    spatial_maker_taker: '跨所一挂一吃返佣套利',
-    derivatives_funding_lifecycle: '期现对冲吃资金费率',
+    spatial_maker_taker: '主从被动挂单对冲套利',
+    perp_spatial_taker: '跨所双永续极速价差套利',
+    perp_basis_mean_reversion: '跨所永续基差均值回归',
+    derivatives_funding_lifecycle: '同所期现对冲吃资金费率',
+    cross_perp_funding_arb: '跨所双永续资金费率差套利',
     auto_graph_triangular: '单交易所三角循环套利',
+    stablecoin_bridge_fx: '稳定币桥梁隐含汇率套利',
     vip_volume_rebalance_assist: 'VIP 刷量与零费率搬仓',
     dislocation_wick_sniper: '主从盘插针脱钩狙击套利'
 };
 
 const ARCH_LABELS_EN = {
     spatial_taker_taker: 'Cross-CEX Spot Taker-Taker',
-    spatial_maker_taker: 'Cross-CEX Maker-Taker Rebate',
-    derivatives_funding_lifecycle: 'Delta-Neutral Funding Carry',
+    spatial_maker_taker: 'Lead-Lag Maker-Taker Rebate',
+    perp_spatial_taker: 'Cross-Venue Dual-Perp Spatial',
+    perp_basis_mean_reversion: 'Cross-Perp Spread Z-Score Mean-Rev',
+    derivatives_funding_lifecycle: 'Single-Venue Spot-Perp Funding',
+    cross_perp_funding_arb: 'Cross-Venue Dual-Perp Funding Diff',
     auto_graph_triangular: 'Single-Venue Triangular Cycle',
+    stablecoin_bridge_fx: 'Stablecoin Bridge Implied FX',
     vip_volume_rebalance_assist: 'Zero-Fee Rebalance & VIP Assist',
     dislocation_wick_sniper: 'Anchor-Target Dislocation & Wick Sniper'
 };
@@ -532,6 +540,39 @@ const STRATEGY_GUIDES = {
 2. <strong>充提开放硬校验</strong>：一旦目标交易所暂停了该币种的充币或提币，风控当场一票否决绝不抄底；<br/>
 3. <strong>12% 暴雷熔断顶</strong>：如果偏离超过 12%（比如跌了 40%），极可能是合约漏洞增发或交易所跑路，系统自动放弃不接飞刀；<br/>
 4. <strong>币安 1 倍空单秒锁</strong>：绝不裸拿现货赌反弹，抄底同时币安空单已经锁死利润！`
+    },
+    perp_spatial_taker: {
+        title: '跨所双永续极速价差套利（双边合约多空对锁，免囤币、低手续费）',
+        oneLiner: '在合约价格偏低的交易所开多永续，同时在合约价格偏高的交易所开空永续——手续费比现货低 60% 以上，且无需预先在各所囤币即可双向抓山寨币价差。',
+        example: `跨所现货双吃最大的痛点是两家所吃单费加起来高达 20~30 bps，且必须在贵的那家提前存有现货。<strong>双永续极速价差</strong>直接解决了这两个难题：<br/>
+• 永续吃单费通常仅 <strong>4~6 bps/边（双边共约 10 bps）</strong>，只要山寨币跨所差出 <strong>13 bps (0.13%)</strong> 以上就能净赚钱；<br/>
+• 两家交易所都只需要放 <strong>纯 USDT 保证金</strong>，随时可以做空溢价交易所、做多折价交易所，待两所合约价格向指数价回归即可平仓落袋！`,
+        prepAndParams: `• <strong>资金准备</strong>：在参与的 2~5 家交易所合约账户各放 <strong>USDT 保证金</strong>即可，无需买任何现货底仓。<br/>• <strong>建议参数</strong>：最低净利 <strong>1.8 ~ 3.0 bps</strong>，深度选 <strong>5 档 (L2Top5)</strong>，单笔 <strong>$500 ~ $1,500</strong>。`,
+        pitfalls: `• 合约有效杠杆务必控制在 <strong>1x ~ 2x</strong>，避免极端插针触发单边减仓；系统自动跳过 >150 bps 的异常脱钩行情。`
+    },
+    perp_basis_mean_reversion: {
+        title: '跨所永续基差 Z-Score 统计均值回归（捕捉统计偏离脉冲）',
+        oneLiner: '实时计算两家交易所永续价差的滚动均值与标准差，当瞬时价差偏离历史基线达 2.2 倍标准差（Z-Score ≥ 2.2）且覆盖手续费时反向双边锁仓。',
+        example: `有些二线所永续平时长期比币安贴水 -4 bps（滚动均值 -4 bps，标准差 3 bps）。某秒跟单盘突然把二线所拉高到 +8 bps（偏离基线 +12 bps，<strong>Z-Score = 4.0</strong>）：<br/>
+• 系统在币安开多永续、在二线所开空永续，等几分钟回归 -4 bps 常态即可收获 12 bps 统计回归收益。`,
+        prepAndParams: `• <strong>资金准备</strong>：多所合约账户纯 <strong>USDT</strong>。<br/>• <strong>建议参数</strong>：系统自动预热 12+ 个采样点后才允许触发，最低回归净利建议 <strong>2.0 ~ 3.5 bps</strong>。`,
+        pitfalls: `• 遇到单边交易所停机或 >150 bps 极端黑天鹅时系统自动屏蔽统计回归信号，防止把结构性脱锚误判为均值回归。`
+    },
+    cross_perp_funding_arb: {
+        title: '跨所双永续资金费率差套利（多负费率所 + 空正费率所，双向吃息）',
+        oneLiner: '不再苦等全市场高正费率：只要 A 所与 B 所的永续资金费率出现分歧（例如 Bybit 为 -2.1 bps 而 Hotcoin 为 +1.7 bps），做多负费率所 + 做空正费率所即可两头同时收利息！',
+        example: `传统同所期现吃息只有在牛市正费率很高时才有机会；但在震荡或熊市，不同交易所多空散户结构不同，经常出现<strong>跨所费率劈叉</strong>：<br/>
+• 假设 <code>ARB/USDT</code> 在 Bybit 费率为 <strong>-2.16 bps/8h</strong>（空头赔钱给多头），在 Hotcoin 为 <strong>+1.71 bps/8h</strong>（多头赔钱给空头）；<br/>
+• 我们在 <strong>Bybit 开多永续（每 8 小时白拿 +2.16 bps）</strong>，同时在 <strong>Hotcoin 开空永续（每 8 小时再白拿 +1.71 bps）</strong>，合起来每 8 小时净收 <strong>+3.87 bps（折合年化 42.4% APR）</strong>，且双边合约建仓费仅约 11 bps，不到 1 天即可回本！`,
+        prepAndParams: `• <strong>资金准备</strong>：在 2~5 家交易所合约账户备好 <strong>纯 USDT</strong>，保持 <strong>1x ~ 2x</strong> 低杠杆。<br/>• <strong>建议参数</strong>：费率差折合年化 ≥ 18%~25%，最大逆向建仓基差 ≤ 8 bps。`,
+        pitfalls: `• 关注两边资金费率结算时间点与费率反转，当两所费率差收窄至接近 0 时平仓换车到更高费率差币种。`
+    },
+    stablecoin_bridge_fx: {
+        title: '稳定币桥梁隐含汇率套利（利用 USDC/USDT、FDUSD/USDT 零费/超低费通道）',
+        oneLiner: '利用主流交易所稳定币直兑对（USDC/USDT、FDUSD/USDT）免佣或 0.01% 超低手续费优势，捕捉同一币种在 USDT 盘与 USDC/FDUSD 盘之间的瞬时隐含汇率差。',
+        example: `普通三角套利（USDT→BTC→ETH→USDT）要交 3 份高额现货吃单费（共约 30 bps）；而<strong>稳定币桥梁环（USDT → USDC/FDUSD → SOL → USDT）</strong>中，稳定币兑换腿手续费仅 <strong>0 ~ 1 bps</strong>，总摩擦立降三分之一以上！当行情剧烈波动时，<code>SOL/USDC</code> 盘口往往比 <code>SOL/USDT</code> 慢半拍，系统瞬间在单所内闭环换回更多 USDT。`,
+        prepAndParams: `• <strong>资金准备</strong>：单家主流交易所（首选 <strong>币安 / OKX / Bybit</strong>）现货账户放 <strong>纯 USDT</strong>。<br/>• <strong>建议参数</strong>：最低净利 <strong>1.0 ~ 2.0 bps</strong>，单笔 <strong>$500 ~ $1,500</strong>。`,
+        pitfalls: `• 系统内置稳定币脱锚护盾（USDC/FDUSD 偏离 $1.00 超过安全阈值时自动熔断），避免稳定币本身剧烈脱锚风险。`
     }
 };
 
@@ -649,6 +690,34 @@ Using <strong>Dual-Anchor Consensus</strong>, the sniper verifies global fair va
 2. <strong>Mandatory Open-Wallet Gate</strong>: If deposits or withdrawals on the target exchange are suspended in [Coin Precision & Wallets], RiskEngine vetoes the snipe immediately;<br/>
 3. <strong>1,200 bps (12%) Exploit Ceiling</strong>: Deviations >12% (e.g., -40% infinite-mint exploit or insolvency) are automatically blocked;<br/>
 4. <strong>Instant 1x Perp Delta Lock</strong>: Never holds naked Spot hoping for a bounce — directional Beta is neutralized on millisecond zero!`
+    },
+    perp_spatial_taker: {
+        title: 'Cross-Venue Dual-Perp Spatial Arbitrage (Low Fees, Zero Coin Inventory)',
+        oneLiner: 'Go Long Perp on the cheaper exchange and Short Perp on the richer exchange simultaneously — cutting Spot Taker fees by 60%+ with zero pre-positioned coin inventory.',
+        example: `Instead of paying 20~30 bps in dual Spot Taker fees and holding Spot bags across exchanges, Perp Taker fees average 4~6 bps/leg (~10 bps total), unlocking frequent 12~35 bps altcoin lead-lag spreads using pure USDT margin.`,
+        prepAndParams: `• Hold <strong>USDT Perp margin</strong> across ≥2 exchanges.<br/>• Set Min Net Edge to <strong>1.8 ~ 3.0 bps</strong> and Depth to <strong>L2 Top-5</strong>.`,
+        pitfalls: `• Keep effective leverage at 1x~2x so volatile altcoins never trigger premature margin liquidation.`
+    },
+    perp_basis_mean_reversion: {
+        title: 'Cross-Perp Spread Z-Score Statistical Mean-Reversion',
+        oneLiner: 'Tracks rolling Perp spread mean and std-dev across venues, entering delta-neutral Long/Short Perp trades when Z-Score >= 2.2.',
+        example: `Captures temporary 2.2+ sigma basis spikes relative to each exchange pair's own historical rolling spread baseline and harvests the reversion back to mean.`,
+        prepAndParams: `• Pure <strong>USDT Perp margin</strong> on ≥2 exchanges; Min Net Edge <strong>2.0 ~ 3.5 bps</strong>.`,
+        pitfalls: `• Automatically suppresses signals above 150 bps so black-swan exchange dislocations are never treated as routine mean-reversion.`
+    },
+    cross_perp_funding_arb: {
+        title: 'Cross-Venue Dual-Perp Funding Rate Differential Arbitrage',
+        oneLiner: 'Long Perp on a negative/low-funding exchange and Short Perp on a positive/high-funding exchange to earn funding yield on both legs simultaneously.',
+        example: `If Exchange A quotes -2.16 bps/8h while Exchange B quotes +1.71 bps/8h, going Long on A + Short on B collects +3.87 bps every 8h (42.4% APR) even in neutral or bearish markets!`,
+        prepAndParams: `• Pure <strong>USDT Perp margin</strong> on 2~5 venues at 1x~2x leverage; break-even typically < 1.5 days.`,
+        pitfalls: `• Monitor funding convergence and rotate into higher-differential pairs once rates equalize.`
+    },
+    stablecoin_bridge_fx: {
+        title: 'Zero/Low-Fee Stablecoin Bridge Implied FX Arbitrage',
+        oneLiner: 'Uses zero-fee or 0.01%-fee USDC/USDT & FDUSD/USDT spot pairs to capture implied FX lag between USDT-quoted and USDC/FDUSD-quoted crypto books.',
+        example: `Replaces one expensive crypto leg with a 0~1 bps stablecoin FX leg (USDT -> USDC/FDUSD -> Asset -> USDT), lowering 3-leg fee friction by 35%+.`,
+        prepAndParams: `• Pure <strong>USDT Spot balance</strong> on Binance, OKX, or Bybit; Min Net Profit <strong>1.0 ~ 2.0 bps</strong>.`,
+        pitfalls: `• Protected automatically by the built-in Stablecoin Depeg Shield.`
     }
 };
 
@@ -694,6 +763,34 @@ const STRATEGY_DEPLOY_SPECS = {
         latency: '• <strong>推荐延迟</strong>：到目标狙击所 <strong>≤ 5~15 ms</strong>（如狙击 Bybit 绑<strong>新加坡节点</strong>），到币安合约网关 <strong>≤ 25 ms</strong>。<br/>• <strong>高延迟后果</strong>：爆仓大针在针尖停留仅 <strong>100 ~ 800 ms</strong>。延迟 <strong>&gt; 50 ms</strong> 会导致 IOC 抄底单到达时针尖已被吃光（安静撤单不亏钱，但抢不到肉）；对冲腿也必须低延迟秒锁空单。',
         minCapital: '• <strong>单笔硬下限</strong>：<strong>≥ $50</strong>。<br/>• <strong>建议启动总资金</strong>：<strong>≥ $2,000</strong>（如目标所放 $1,000 U 接针 + 币安合约放 $1,000 U 保证金）；单笔建议控制在 <strong>$500 ~ $1,500</strong>，针尖挂单薄，单笔适中才能一口吃满不滑点。',
         defaultCfg: '• <strong>系统默认参数</strong>：币对 <code>SOL / ETH / ARB</code> ｜ 深度 <strong>必须 20 档 (L2Top20)</strong> ｜ 脱锚触发带 <strong>160 ~ 1200 bps（偏离 1.6% ~ 12% 才出手，&gt;12% 防暴雷自动熔断）</strong> ｜ 单笔 <strong>$800</strong> ｜ 强制开启<strong>币安 1x 永续对冲锁仓</strong>。<br/>• <strong>调参建议</strong>：严禁把触发线调低到 80 bps 以下，也<strong>绝不要关闭大所合约对冲开关</strong>裸接飞刀！'
+    },
+    perp_spatial_taker: {
+        badge: '高频免囤币 · 手续费立省 60%',
+        prereq: '• <strong>账户准备</strong>：2~5 家交易所开通永续合约交易，仅需备好 <strong>纯 USDT 保证金</strong>，无需购买任何山寨币现货库存。',
+        latency: '• <strong>推荐延迟</strong>：到各交易所合约网关 <strong>≤ 15~25 ms</strong>（新加坡或东京节点最佳）。',
+        minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $1,000 纯 USDT</strong>（每所 $300~$500 U 即可多币种并发扫描）。',
+        defaultCfg: '• <strong>推荐参数</strong>：24+ 活跃多所币对 ｜ 深度 <strong>5 档 (L2Top5)</strong> ｜ 最低净利 <strong>1.8 ~ 2.5 bps</strong> ｜ 单笔 <strong>$800</strong>。'
+    },
+    perp_basis_mean_reversion: {
+        badge: '量化统计套利 · Z-Score 脉冲捕捉',
+        prereq: '• <strong>账户准备</strong>：2~5 家交易所合约账户备好 <strong>纯 USDT</strong>，自动采样 48 点滚动基线。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 25~40 ms</strong>（统计回归窗口通常持续数秒至数分钟）。',
+        minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $1,000 纯 USDT</strong>。',
+        defaultCfg: '• <strong>推荐参数</strong>：触发阈值 <strong>Z-Score ≥ 2.2</strong> ｜ 最低回归净利 <strong>2.0 bps</strong> ｜ 深度 <strong>5 档</strong>。'
+    },
+    cross_perp_funding_arb: {
+        badge: '全天候吃息王牌 · 熊市震荡市通吃',
+        prereq: '• <strong>账户准备</strong>：2~5 家交易所合约账户备好 <strong>纯 USDT</strong>（一线所与二线所混搭费率劈叉最多）。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 100 ms 即可</strong>，8 小时结算周期对毫秒延迟不敏感。',
+        minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $1,000 纯 USDT</strong>，资金容量极高。',
+        defaultCfg: '• <strong>推荐参数</strong>：费率差门槛 <strong>≥ 1.5~2.0 bps/8h（年化 ≥ 16%~22% APR）</strong> ｜ 回本周期 <strong>≤ 2.0 天</strong>。'
+    },
+    stablecoin_bridge_fx: {
+        badge: '低摩擦单所闭环 · 稳定币免佣红利',
+        prereq: '• <strong>账户准备</strong>：币安 / OKX / Bybit 单所现货账户备好 <strong>纯 USDT</strong>，确保同时订阅 <code>USDC/USDT</code>、<code>FDUSD/USDT</code> 与对应计价盘。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 5~15 ms</strong>（同机房捕捉稳定币计价盘滞后）。',
+        minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $800 纯 USDT</strong>。',
+        defaultCfg: '• <strong>推荐参数</strong>：深度 <strong>5 档 (L2Top5)</strong> ｜ 最低净利 <strong>1.0 ~ 1.5 bps</strong> ｜ 单笔 <strong>$1,000</strong>。'
     }
 };
 
@@ -739,6 +836,34 @@ const STRATEGY_DEPLOY_SPECS_EN = {
         latency: '• <strong>Target RTT</strong>: <strong>≤ 5~15 ms</strong> to target thin exchange (e.g. <strong>Singapore node</strong> for Bybit) and <strong>≤ 25 ms</strong> to Binance Futures.<br/>• <strong>High-Latency Impact</strong>: Liquidation wicks last <strong>100 ~ 800 ms</strong>. Above <strong>50 ms</strong>, your IOC buy simply arrives late and cancels harmlessly (missed profit), while fast hedge latency is vital to lock Beta immediately.',
         minCapital: '• <strong>Per-Order Hard Floor</strong>: <strong>≥ $50</strong>.<br/>• <strong>Recommended Total Capital</strong>: <strong>≥ $2,000</strong> ($1,000 USDT on target venue + $1,000 USDT Perp margin on Binance); keep single snipes at <strong>$500 ~ $1,500</strong> to sweep thin wick tips cleanly.',
         defaultCfg: '• <strong>System Defaults</strong>: Pairs <code>SOL / ETH / ARB</code> ｜ Depth <strong>Mandatory L2 Top-20</strong> ｜ Trigger Band <strong>160 ~ 1,200 bps (1.6% ~ 12.0%; &gt;12% auto-vetoed as exploit/insolvency)</strong> ｜ Order Size <strong>$800</strong> ｜ <strong>1x Anchor Perp Hedge = ON</strong>.<br/>• <strong>Tuning Tip</strong>: Never lower trigger below 80 bps and <strong>never disable 1x Anchor Perp Hedging</strong>!'
+    },
+    perp_spatial_taker: {
+        badge: 'Zero Coin Inventory · 60% Lower Fees',
+        prereq: '• Pure <strong>USDT Perp margin</strong> across ≥2 exchanges; zero Spot inventory needed.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 15~25 ms</strong> to Perp gateways.',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $1,000 USDT</strong> across venues.',
+        defaultCfg: '• <strong>Defaults</strong>: 24+ active multi-venue pairs ｜ Depth <strong>L2 Top-5</strong> ｜ Min Net Edge <strong>1.8 ~ 2.5 bps</strong>.'
+    },
+    perp_basis_mean_reversion: {
+        badge: 'Statistical Arb · Z-Score >= 2.2',
+        prereq: '• Pure <strong>USDT Perp margin</strong> across ≥2 exchanges.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 25~40 ms</strong>.',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $1,000 USDT</strong>.',
+        defaultCfg: '• <strong>Defaults</strong>: Rolling 48-sample baseline ｜ Z-Score <strong>≥ 2.2</strong> ｜ Min Net Edge <strong>2.0 bps</strong>.'
+    },
+    cross_perp_funding_arb: {
+        badge: 'All-Weather Yield · Dual-Leg Carry',
+        prereq: '• Pure <strong>USDT Perp margin</strong> across Tier-1 + Tier-2 venues.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 100 ms</strong> (8h funding horizon).',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $1,000 USDT</strong>.',
+        defaultCfg: '• <strong>Defaults</strong>: Net Diff <strong>≥ 1.5~2.0 bps/8h (≥ 16%~22% APR)</strong> ｜ Breakeven <strong>≤ 2.0 days</strong>.'
+    },
+    stablecoin_bridge_fx: {
+        badge: 'Low-Friction Single-Venue · 0~1 bps FX Leg',
+        prereq: '• Pure <strong>USDT Spot</strong> on Binance / OKX / Bybit with USDC & FDUSD pairs subscribed.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 5~15 ms</strong>.',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDT</strong>.',
+        defaultCfg: '• <strong>Defaults</strong>: Depth <strong>L2 Top-5</strong> ｜ Min Net Profit <strong>1.0 ~ 1.5 bps</strong>.'
     }
 };
 
@@ -2695,7 +2820,7 @@ function diagnoseInstanceAgainstRules(inst, rules, accMap) {
         }
 
         const arch = inst.archetype;
-        if (arch === 'spatial_taker_taker' || arch === 'spatial_maker_taker' || arch === 'vip_volume_rebalance_assist') {
+        if (arch === 'spatial_taker_taker' || arch === 'vip_volume_rebalance_assist') {
             if (spotEx.size === 0) {
                 blockedSymbols.push({ sym: rawSym, reasonZh: '币对已关现货', reasonEn: 'Spot Off' });
             } else if (spotEx.size < 2) {
@@ -2703,7 +2828,20 @@ function diagnoseInstanceAgainstRules(inst, rules, accMap) {
             } else {
                 activeSymbols.push(rawSym);
             }
-        } else if (arch === 'auto_graph_triangular') {
+        } else if (arch === 'spatial_maker_taker') {
+            const unionVenues = new Set([...spotEx, ...perpEx]);
+            if (unionVenues.size < 2 || perpEx.size === 0) {
+                blockedSymbols.push({ sym: rawSym, reasonZh: '需从所盘口+主所合约对冲', reasonEn: 'Need Maker + Perp Hedge' });
+            } else {
+                activeSymbols.push(rawSym);
+            }
+        } else if (arch === 'perp_spatial_taker' || arch === 'perp_basis_mean_reversion' || arch === 'cross_perp_funding_arb') {
+            if (perpEx.size < 2) {
+                blockedSymbols.push({ sym: rawSym, reasonZh: '可用永续不足2所', reasonEn: '<2 Perp Venues' });
+            } else {
+                activeSymbols.push(rawSym);
+            }
+        } else if (arch === 'auto_graph_triangular' || arch === 'stablecoin_bridge_fx') {
             if (spotEx.size === 0) {
                 blockedSymbols.push({ sym: rawSym, reasonZh: '币对已关现货', reasonEn: 'Spot Off' });
             } else {
@@ -2756,6 +2894,12 @@ function isCrossExchangeArchetype(arch) {
         || arch === 'dislocation_wick_sniper';
 }
 
+function isMultiVenueMeshArchetype(arch) {
+    return arch === 'perp_spatial_taker'
+        || arch === 'perp_basis_mean_reversion'
+        || arch === 'cross_perp_funding_arb';
+}
+
 /**
  * 解析策略实例的主交易所账户与套利目标账户列表（兼容未显式填写主从字段的存量记录，按主流所深度优先级自动推断主所）。
  * @param {object} inst 策略实例对象
@@ -2793,7 +2937,95 @@ function resolveInstanceAccountRoles(inst, accMap) {
     return { isCross: true, primaryId, targetIds, allIds };
 }
 
+const ADMIN_ALGO_META = {
+    cross_funding: { zh: '跨所双永续费率差', en: 'Cross-Perp Funding', tag: 'tag-positive' },
+    perp_spatial: { zh: '跨所双永续价差', en: 'Dual-Perp Spatial', tag: 'tag-cyan' },
+    maker_taker: { zh: '主从被动挂单对冲', en: 'Lead-Lag Maker-Taker', tag: 'tag-cyan' },
+    basis_mr: { zh: '永续基差均值回归', en: 'Perp Z-Score Mean-Rev', tag: 'tag-cyan' },
+    spatial_spot: { zh: '跨所现货双边吃单', en: 'Cross-CEX Spot Taker', tag: '' },
+    spot_funding: { zh: '同所期现吃资金费', en: 'Spot-Perp Funding', tag: 'tag-positive' },
+    stable_bridge: { zh: '稳定币桥梁汇率', en: 'Stablecoin Bridge FX', tag: 'tag-positive' },
+    triangular: { zh: '单所三角汇率闭环', en: 'Triangular Cycle', tag: '' },
+    dislocation: { zh: '主从盘插针狙击', en: 'Dislocation Sniper', tag: 'tag-warning' }
+};
+
+function renderAdminAlgorithmLeaderboard(algoStats) {
+    const tb = document.getElementById('adm-algo-leaderboard-tbody');
+    if (!tb) return;
+    const rows = (Array.isArray(algoStats) && algoStats.length > 0)
+        ? algoStats
+        : Object.entries(ADMIN_ALGO_META).map(([key, m]) => ({
+            algorithm_key: key,
+            label_zh: m.zh,
+            label_en: m.en,
+            opportunities_count: 0,
+            share_pct: '0.0',
+            avg_net_edge_bps: '0.00',
+            max_net_edge_bps: '0.00',
+            cumulative_expected_profit_usd: '0.0000',
+            top_symbol: null,
+            last_detected_at_ms: null
+        }));
+    const activeCnt = rows.filter(r => Number(r.opportunities_count || 0) > 0).length;
+    const totalHits = rows.reduce((s, r) => s + Number(r.opportunities_count || 0), 0);
+    setText('adm-algo-leaderboard-meta', t(
+        `已纳入 9 大非 VIP 算法对比 · ${activeCnt} 类算法累计捕获 ${totalHits} 次机会`,
+        `9 Non-VIP Algorithms Monitored · ${activeCnt} active algorithms captured ${totalHits} signals`
+    ));
+
+    setHtml(tb, rows.map((r, idx) => {
+        const cnt = Number(r.opportunities_count || 0);
+        const share = Math.min(100, Math.max(0, Number(r.share_pct || 0)));
+        const meta = ADMIN_ALGO_META[r.algorithm_key] || { zh: r.label_zh, en: r.label_en, tag: '' };
+        const title = isEn() ? (r.label_en || meta.en) : (r.label_zh || meta.zh);
+        const rankBadge = cnt > 0 && idx === 0
+            ? `<span class="tag tag-positive">#1 ${t('最多机会', 'Top Volume')}</span>`
+            : `<span class="mono muted">#${idx + 1}</span>`;
+        return `<tr>
+            <td>${rankBadge}</td>
+            <td><span class="tag ${meta.tag}"><strong>${escapeHtml(title)}</strong></span></td>
+            <td style="min-width:170px;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-variant-numeric:tabular-nums;">
+                    <strong>${cnt} ${t('次', 'hits')}</strong>
+                    <span class="muted">${fmtNum(share, 1)}%</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill ${cnt > 0 ? 'green' : ''}" style="width:${share}%;"></div></div>
+            </td>
+            <td class="num ${cnt > 0 ? 'pos' : 'muted'}">${cnt > 0 ? `+${fmtNum(r.avg_net_edge_bps, 2)} bps` : '—'}</td>
+            <td class="num ${cnt > 0 ? 'pos' : 'muted'}">${cnt > 0 ? `+${fmtNum(r.max_net_edge_bps, 2)} bps` : '—'}</td>
+            <td class="num ${cnt > 0 ? 'pos' : 'muted'}"><strong>${cnt > 0 ? `+$${fmtNum(r.cumulative_expected_profit_usd, 2)}` : '$0.00'}</strong></td>
+            <td class="mono">${r.top_symbol ? escapeHtml(r.top_symbol) : '<span class="muted">—</span>'}</td>
+            <td class="mono muted">${r.last_detected_at_ms ? fmtTime(r.last_detected_at_ms) : '—'}</td>
+        </tr>`;
+    }).join(''));
+}
+
+async function deployObservationMatrix() {
+    try {
+        const res = await apiJson('POST', '/api/admin/strategies/deploy-observation-matrix', {
+            max_usdt_pairs: 24
+        });
+        const rep = res?.report || {};
+        const usdtCnt = (rep.usdt_symbols_activated || []).length;
+        const crossCnt = (rep.cross_and_stable_symbols_activated || []).length;
+        const instCnt = (rep.observation_instances_deployed || []).length;
+        toast(t(
+            `已部署 ${instCnt} 套算法影子观测实例（0 下单），覆盖 ${usdtCnt} 个活跃 USDT 币对 + ${crossCnt} 个交叉/稳定币桥梁对`,
+            `Deployed ${instCnt} ShadowPaper observation algorithms across ${usdtCnt} USDT pairs + ${crossCnt} cross/stable pairs`
+        ));
+        if (latestState) {
+            if (Array.isArray(res.rules)) latestState.rules = res.rules;
+            if (Array.isArray(res.instances)) latestState.instances = res.instances;
+            if (res.subscriptions) latestState.subscriptions = res.subscriptions;
+            renderAdminInstances(latestState.instances || []);
+        }
+    } catch (e) {
+        toast(String(e?.message || e), true);
+    }
+}
+
 function renderAdminInstances(instances) {
+    renderAdminAlgorithmLeaderboard(latestState?.algorithm_stats || []);
     const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a]));
     const rules = latestState?.rules || [];
     setHtml('adm-instances-tbody', instances.map(i => {
@@ -2819,9 +3051,10 @@ function renderAdminInstances(instances) {
                 `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:3px;"><span class="muted" style="font-size:0.75rem;">${t('→ 套利', '→ Target')}</span>${tTags}</div>` +
                 `</div>`;
         } else if (roles.allIds.length) {
+            const rolePrefix = isMultiVenueMeshArchetype(i.archetype) ? t('网格', 'Mesh') : t('单所', 'Venue');
             boundHtml = `<div style="display:flex;flex-wrap:wrap;gap:2px;">` + roles.allIds.map(aid => {
                 const ex = accMap.get(aid)?.exchange?.toUpperCase();
-                return `<span class="tag mono" style="margin:1px 2px;">${t('单所', 'Venue')} ${ex ? `${ex}:${aid}` : aid}</span>`;
+                return `<span class="tag mono" style="margin:1px 2px;">${rolePrefix} ${ex ? `${ex}:${aid}` : aid}</span>`;
             }).join('') + `</div>`;
         } else {
             boundHtml = `<span class="muted">${t('全部启用账户', 'All Active')}</span>`;
@@ -2839,26 +3072,31 @@ function renderAdminInstances(instances) {
         }
 
         const blockedMap = new Map(diag.blockedSymbols.map(b => [b.sym, isEn() ? b.reasonEn : b.reasonZh]));
-        const symsHtml = (i.symbols || []).map(sym => {
+        const allSyms = i.symbols || [];
+        const visibleSyms = allSyms.slice(0, 6);
+        const hiddenCount = Math.max(0, allSyms.length - visibleSyms.length);
+        const symsHtml = visibleSyms.map(sym => {
             const reason = blockedMap.get(sym);
-            if (!reason) return `<span class="mono">${sym}</span>`;
-            return `<span class="tag tag-negative mono" title="${reason}" style="margin:1px 2px;">${sym} (${reason})</span>`;
-        }).join(', ');
+            if (!reason) return `<span class="mono">${escapeHtml(sym)}</span>`;
+            return `<span class="tag tag-negative mono" title="${escapeHtml(reason)}" style="margin:1px 2px;">${escapeHtml(sym)} (${escapeHtml(reason)})</span>`;
+        }).join(', ') + (hiddenCount > 0
+            ? ` <span class="tag tag-cyan mono" title="${escapeHtml(allSyms.join(', '))}">+${hiddenCount} ${t('个币对', 'more')}</span>`
+            : '');
 
         return `<tr>
-            <td><strong>${localizeName(i.name)}</strong><div class="mono muted">${i.instance_id}</div></td>
+            <td><strong>${escapeHtml(localizeName(i.name))}</strong><div class="mono muted">${escapeHtml(i.instance_id)}</div></td>
             <td>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <span>${archLabel(i.archetype)}</span>
-                    <button class="tip-pill-btn" onclick="openStrategyGuideModal('${i.archetype}', '${safeName}')">${t('ⓘ 策略详解', 'ⓘ Strategy Guide')}</button>
+                    <span>${escapeHtml(archLabel(i.archetype))}</span>
+                    <button class="tip-pill-btn" onclick="openStrategyGuideModal('${escapeHtml(i.archetype)}', '${escapeHtml(safeName)}')">${t('ⓘ 策略详解', 'ⓘ Strategy Guide')}</button>
                 </div>
             </td>
-            <td><span class="tag ${stCls}">${stageLabel(i.stage)}</span>${ruleImpactBadge}</td>
+            <td><span class="tag ${stCls}">${escapeHtml(stageLabel(i.stage))}</span>${ruleImpactBadge}</td>
             <td>${boundHtml}</td>
             <td>${symsHtml}</td>
-            <td><span class="tag">${depthLabel(i.depth_tier)}</span></td>
+            <td><span class="tag">${escapeHtml(depthLabel(i.depth_tier))}</span></td>
             <td class="num">$${i.order_notional_usd}</td>
-            <td class="num pos">${i.alpha_decay_50ms_survival_pct}%</td>
+            <td class="num pos"><strong>${Number(i.shadow_signals_count || 0)} ${t('次', 'hits')}</strong> · ${i.alpha_decay_50ms_survival_pct}%</td>
             <td class="num">$${fmtNum(i.realized_pnl_usd, 4)}</td>
             <td>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -4110,10 +4348,14 @@ function onInstArchetypeChange() {
         if (pLbl) pLbl.textContent = t('主交易所账户（一线定价核心 & 星型路由对冲中心盘）：', 'Primary Hub Account (Tier-1 Pricing & Hedge Hub):');
         if (tLbl) tLbl.textContent = t('套利交易所账户（捕捉滞后价差/调仓配对的目标从盘，可多选）：', 'Target Arbitrage Accounts (Paired strictly with Primary Hub):');
         if (hintEl) hintEl.textContent = t('所有跨所双腿交易严格锁定在【主交易所 ↔ 套利交易所】之间星型配对执行，确保每笔交易都有主流大所深度兜底，杜绝多个二线小所之间盲目互打。', 'Every cross-exchange trade pairs Primary Hub <-> Target Venue, preventing risky thin-vs-thin execution between secondary venues.');
+    } else if (isMultiVenueMeshArchetype(arch)) {
+        const sLbl = document.getElementById('inst-single-acc-label');
+        if (sLbl) sLbl.textContent = t('参与跨所对冲网格的交易所账户（请勾选 ≥ 2 家不同交易所账户，系统自动两两组合扫描全网永续价差与资金费率差）：', 'Mesh Execution Accounts (Select >= 2 distinct exchange accounts for all-pairs cross-Perp scanning):');
+        if (hintEl) hintEl.textContent = t('当前为【跨所双永续多所网格策略】：勾选 2~5 家交易所账户后，系统自动对任意两家交易所两两配对扫描永续价差、基差 Z-Score 回归或双向资金费率差，无需预先购买任何山寨币现货。', 'Multi-venue Perp mesh strategy: evaluates all N*(N-1) exchange pairs across your selected accounts using pure USDT margin.');
     } else {
         const sLbl = document.getElementById('inst-single-acc-label');
         if (sLbl) sLbl.textContent = t('运行交易所账户（单所内闭环完成全部买卖腿，不涉及跨所对手盘，可勾选 1 个或多个账户独立运行）：', 'Execution Accounts (All legs close inside the same exchange; select 1 or more accounts):');
-        if (hintEl) hintEl.textContent = t('当前为【单交易所内闭环策略】（同所现货+永续吃资金费率，或同所三币种循环换币）：每笔交易均在同一交易所内部完成，无跨所主从对手盘。', 'Intra-exchange closed-loop strategy (same-venue Spot+Perp Funding Carry or 3-pair Triangular): all legs execute within a single exchange.');
+        if (hintEl) hintEl.textContent = t('当前为【单交易所内闭环策略】（同所现货+永续吃资金费率、同所三币种循环或稳定币桥梁换币）：每笔交易均在同一交易所内部完成，无跨所主从对手盘。', 'Intra-exchange closed-loop strategy (same-venue Spot+Perp Funding Carry, Triangular, or Stablecoin Bridge FX): all legs execute within a single exchange.');
     }
     onPrimaryAccountChange();
 }
