@@ -79,22 +79,24 @@ assert.ok(
     'Missing primary/target account role persistence or deleteInstance handler'
 );
 
-// 5. Must separate Per-Coin Deposit/Withdrawal Matrix from Pair Precision Table & include 5-Exchange Catalog Sync Center + Pair Matrix
+// 币对查询和各交易所同步结果独立切换，默认展示币对列表。
 assert.ok(
     html.includes('id="asset-wallets-tbody"')
         && html.includes('id="filter-catalog-inst"')
-        && html.includes('id="venue-sync-cards-grid"')
+        && html.includes('id="adm-catalog-tab-pairs" aria-selected="true"')
+        && html.includes('id="panel-venue-sync-center" role="tabpanel" aria-labelledby="adm-catalog-tab-sync" tabindex="0" hidden')
+        && html.includes('id="venue-sync-tbody"')
         && html.includes('id="pair-matrix-tbody"')
         && html.includes('id="rule-listing-matrix-bar"'),
-    'Missing Per-Coin Wallet Matrix, 5-Venue Sync Center, or Cross-Venue Pair Matrix'
+    'Missing wallets, sync status tab, or pair matrix'
 );
 assert.ok(
     js.includes('setAssetWalletStatus(')
         && js.includes('renderAssetWalletsTable(')
         && js.includes('quote_deposit_enabled')
-        && js.includes('renderVenueSyncCards(')
+        && js.includes('renderVenueSyncTable(')
         && js.includes('/api/admin/catalog/pairs'),
-    'Missing independent per-coin deposit/withdrawal handlers, venue sync cards, or aggregated pair search'
+    'Missing independent per-coin deposit/withdrawal handlers, venue sync table, or aggregated pair search'
 );
 
 // 6. Must prevent silent duplicate pair/account overwrite on Create and display Layer-1 rule restriction badges on Strategy rows
@@ -308,6 +310,8 @@ const shortcuts = [
     ['手续费率', 'adm-accounts', 'fees'],
     ['行情状态', 'adm-accounts', 'feeds'],
     ['网络测速', 'adm-accounts', 'network'],
+    ['币对列表', 'adm-catalog', 'pairs'],
+    ['同步状态', 'adm-catalog', 'sync'],
     ['登录会话', 'adm-users', 'sessions'],
     ['审计日志', 'adm-system', 'audit'],
     ['模拟演练', 'adm-wizard', 'drills'],
@@ -323,6 +327,29 @@ for (const [term, view, tab] of shortcuts) {
 }
 assert.equal(monitor.findMenuMatches('   ').length, 0);
 assert.equal(monitor.findMenuMatches('未收录的菜单名称').length, 0);
+
+// 每行的长来源、异常信息与同步按钮分别展示，刷新时仅禁用正在同步的交易所。
+const syncTable = { querySelectorAll: () => [] };
+elements['venue-sync-tbody'] = { closest: () => syncTable };
+elements['venue-sync-summary'] = {};
+elements['catalog-global-totals'] = {};
+monitor.renderVenueSyncTable();
+assert.equal(elements['venue-sync-tbody'].innerHTML.match(/<tr>/g).length, 6);
+assert.equal(elements['venue-sync-summary'].textContent, '0/6');
+monitor.venues = [
+    { exchange: 'okx', synced: true, spot_pairs_count: 16, sync_source: 'okx_v5_public+asset_currencies' },
+    { exchange: 'hotcoin', last_error: '超时 <retry>', spot_pairs_count: 20, sync_source: 'hotcoin_rest+perp_ws+currencies' }
+];
+runInNewContext("catalogVenueStatusesCache = venues; _syncingVenues.add('okx')", monitor);
+monitor.renderVenueSyncTable();
+const syncHtml = elements['venue-sync-tbody'].innerHTML;
+assert.equal(elements['venue-sync-summary'].textContent, '1 待处理');
+assert.match(elements['catalog-global-totals'].textContent, /现货 36 对/);
+assert.match(syncHtml, /hotcoin_rest\+perp_ws\+currencies/);
+assert.match(syncHtml, /超时 &lt;retry&gt;/);
+assert.match(syncHtml, /data-exchange="okx" disabled/);
+assert.doesNotMatch(syncHtml, /data-exchange="hotcoin" disabled/);
+runInNewContext('catalogVenueStatusesCache = []; _syncingVenues.clear()', monitor);
 
 // 资金与持仓操作独立于演练，保留原有交易权限和全平确认。
 const wizard = html.split('id="view-adm-wizard"')[1].split('</section>')[0];

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ArbitrageOS Admin Console v4.0 — 独立企业级系统管理与集群调度后台</title>
-    <link rel="stylesheet" href="/styles.css?v=7.1" />
+    <link rel="stylesheet" href="/styles.css?v=7.2" />
 </head>
 <body>
     <!-- ================= v4.0 Enterprise Admin Authentication Gate ================= -->
@@ -742,45 +742,74 @@
                 </section>
 
                 <section id="view-adm-catalog" class="view-pane">
-                    <div id="panel-venue-sync-center" class="panel">
-                        <div class="panel-header">
-                            <div>
-                                <span class="panel-title">6 大交易所上架目录同步状态</span>
-                                <span id="catalog-global-totals" class="panel-meta" style="margin-left:8px;"></span>
+                    <div class="panel catalog-panel">
+                        <div class="records-heading">
+                            <div class="inline-seg record-tabs" role="tablist" aria-label="币对上架目录" onkeydown="moveRecordTab(event)">
+                                <button type="button" role="tab" id="adm-catalog-tab-pairs" aria-selected="true" tabindex="0"
+                                    aria-controls="panel-pair-matrix" onclick="selectDataTab(this)">币对列表</button>
+                                <button type="button" role="tab" id="adm-catalog-tab-sync" aria-selected="false" tabindex="-1"
+                                    aria-controls="panel-venue-sync-center" onclick="selectDataTab(this)">同步状态<span id="venue-sync-summary"></span></button>
                             </div>
-                            <button id="btn-sync-all-venues" type="button" class="btn btn-admin" onclick="syncLiveCatalog('all')">一键同步全部 6 大交易所</button>
+                            <button id="btn-sync-all-venues" type="button" class="btn btn-admin" onclick="syncLiveCatalog('all')">全部同步</button>
                         </div>
-                        <div class="panel-body">
-                            <div id="venue-sync-cards-grid" class="venue-sync-grid"></div>
-                        </div>
-                    </div>
-
-                    <div id="panel-pair-matrix" class="panel">
-                        <div class="toolbar">
-                            <div class="toolbar-left">
-                                <input id="search-pair-matrix" class="search-input" type="search" placeholder="搜索全市场币对或币种，如 PEPE、SUI、LINK、DOGE..." oninput="scheduleCatalogRemoteQuery()" />
-                                <select id="filter-matrix-quote" class="role-select" onchange="scheduleCatalogRemoteQuery()">
-                                    <option value="ALL">全部计价币</option>
-                                    <option value="USDT" selected>仅看 USDT 计价</option>
-                                    <option value="USDC">仅看 USDC 计价</option>
-                                    <option value="BTC">仅看 BTC 计价</option>
-                                    <option value="ETH">仅看 ETH 计价</option>
-                                </select>
-                                <select id="filter-matrix-minv" class="role-select" onchange="scheduleCatalogRemoteQuery()">
-                                    <option value="2" selected>至少 2 家共同上架（可跨所套利）</option>
-                                    <option value="1">全部已上架币对（含单所独占）</option>
-                                    <option value="3">至少 3 家共同上架</option>
-                                </select>
+                        <div id="panel-pair-matrix" role="tabpanel" aria-labelledby="adm-catalog-tab-pairs" tabindex="0">
+                            <div class="toolbar">
+                                <div class="toolbar-left">
+                                    <input id="search-pair-matrix" class="search-input" type="search" aria-label="搜索币对或币种"
+                                        placeholder="搜索币对或币种" oninput="scheduleCatalogRemoteQuery()" />
+                                    <select id="filter-matrix-quote" class="role-select" aria-label="计价币" onchange="scheduleCatalogRemoteQuery()">
+                                        <option value="ALL">全部计价币</option>
+                                        <option value="USDT" selected>USDT</option>
+                                        <option value="USDC">USDC</option>
+                                        <option value="BTC">BTC</option>
+                                        <option value="ETH">ETH</option>
+                                    </select>
+                                    <select id="filter-matrix-minv" class="role-select" aria-label="上架交易所数量" onchange="scheduleCatalogRemoteQuery()">
+                                        <option value="2" selected>至少 2 家上架</option>
+                                        <option value="1">全部上架币对</option>
+                                        <option value="3">至少 3 家上架</option>
+                                    </select>
+                                </div>
+                                <span id="pair-matrix-summary" class="panel-meta" role="status"></span>
                             </div>
-                            <span id="pair-matrix-summary" class="panel-meta">实时检索全市场币对</span>
+                            <div class="panel-body flush table-scroll catalog-table">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>交易币对</th>
+                                            <th>Binance</th>
+                                            <th>OKX</th>
+                                            <th>Bybit</th>
+                                            <th>AstralX</th>
+                                            <th>Hotcoin</th>
+                                            <th>Hyperliquid</th>
+                                            <th>可运行策略</th>
+                                            <th>操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="pair-matrix-tbody"></tbody>
+                                </table>
+                            </div>
                         </div>
-                        <div class="panel-body flush table-scroll">
-                            <table>
-                                <thead>
-                                    <tr><th>交易币对</th><th>Binance</th><th>OKX</th><th>Bybit</th><th>AstralX</th><th>Hotcoin</th><th>Hyperliquid</th><th>可运行策略</th><th>操作</th></tr>
-                                </thead>
-                                <tbody id="pair-matrix-tbody"></tbody>
-                            </table>
+                        <div id="panel-venue-sync-center" role="tabpanel" aria-labelledby="adm-catalog-tab-sync" tabindex="0" hidden>
+                            <div class="panel-body flush table-scroll catalog-table">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>交易所</th>
+                                            <th>状态</th>
+                                            <th class="num">现货币对</th>
+                                            <th class="num">永续币对</th>
+                                            <th class="num">币种数</th>
+                                            <th>同步范围 / 数据源</th>
+                                            <th>最近同步</th>
+                                            <th>操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="venue-sync-tbody"></tbody>
+                                </table>
+                            </div>
+                            <div id="catalog-global-totals" class="panel-meta"></div>
                         </div>
                     </div>
                 </section>
@@ -2198,6 +2227,6 @@
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
     <script src="/strategy-records.js?v=7.1"></script>
-    <script src="/admin.js?v=7.1"></script>
+    <script src="/admin.js?v=7.2"></script>
 </body>
 </html>

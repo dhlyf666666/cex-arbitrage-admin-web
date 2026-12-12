@@ -92,6 +92,9 @@ let _catalogMatrixTimer = null;
 let _catalogWalletTimer = null;
 let _catalogSpecTimer = null;
 let _ruleSuggestTimer = null;
+const CATALOG_VENUES = ['binance', 'okx', 'bybit', 'astralx', 'hotcoin', 'hyperliquid'];
+const CATALOG_PAIR_LIMIT = 120;
+const CATALOG_SEARCH_DELAY_MS = 160;
 const _syncingVenues = new Set();
 let presetsCache = [];
 let usersDirectoryCache = [];
@@ -246,7 +249,10 @@ const ADMIN_MENU_GROUPS = {
             'adm-catalog': {
                 zh: ['币对上架目录', '对比各交易所的现货、永续上架情况，查找共同支持的币对。'],
                 en: ['Listed pairs', 'Compare spot and perpetual listings across exchanges.'],
-                terms: '币对同步矩阵 交易对 查询币种 上币 下架 同步 跨所'
+                tabs: {
+                    pairs: ['币对列表', 'Trading pairs', '币对矩阵 上架矩阵 交易对 查询币种 上币 下架 跨所 共同上架'],
+                    sync: ['同步状态', 'Sync status', '币对同步矩阵 目录同步 交易所同步 单独同步 全部同步 数据源']
+                }
             },
             'adm-rules': {
                 zh: ['币对白名单', '设置可交易的币对、授权账户、允许方向和单笔上限。'],
@@ -2500,6 +2506,7 @@ const STATIC_ATTR_EN = {
     '搜索币对或交易所 (如 ETH、OKX)...': 'Search pair or exchange (e.g. ETH, OKX)...',
     '搜索单一币种或交易所，如 USDT、BTC、BINANCE...': 'Search single coin or exchange (e.g. USDT, BTC, BINANCE)...',
     '搜索币对或交易所，例如 BTC/USDT、ETH/BTC...': 'Search pair or exchange (e.g. BTC/USDT, ETH/BTC)...',
+    '搜索币对或币种': 'Search pairs or assets',
     '搜索币对，例如 BTC 或 ARB...': 'Search pair (e.g. BTC or ARB)...',
     '搜索币对 (如 BTC、ARB、XRP)...': 'Search pair (e.g. BTC, ARB, XRP)...',
     '模拟盘无需填写': 'Leave blank in Paper mode',
@@ -2637,6 +2644,19 @@ const STATIC_TEXT_EN = {
     '永续合约资金费率与年化收益排行': 'Perpetual Funding Rate & Annualized Yield Leaderboard',
     '年化 > 25% 自动高亮提示期现吃息机会': 'Auto-highlights Cash & Carry opportunities > 25% APR',
     '模拟高费率行情 (SOL)': 'Simulate High Funding (SOL)',
+    '币对列表': 'Trading pairs',
+    '同步状态': 'Sync status',
+    '全部同步': 'Sync all',
+    '全部计价币': 'All quotes',
+    '全部上架币对': 'All listings',
+    '至少 2 家上架': '2+ exchanges',
+    '至少 3 家上架': '3+ exchanges',
+    '可运行策略': 'Strategies',
+    '现货币对': 'Spot',
+    '永续币对': 'Perps',
+    '币种数': 'Assets',
+    '同步范围 / 数据源': 'Coverage / source',
+    '最近同步': 'Last sync',
     '交易币对': 'Trading Pair',
     '交易所': 'Exchange',
     '单次资金费率': 'Funding Rate',
@@ -3515,6 +3535,10 @@ function applyLanguage() {
     updateAdminHeader(currentView);
     if (recordsPage) renderStrategyRecords();
     if (strategyPage) renderStrategyPage();
+    if (catalogVenueStatusesCache.length || catalogAggPairsCache.length) {
+        renderVenueSyncTable();
+        renderPairMatrixTable();
+    }
     updateAuthProfileChrome();
     updateWsBadgeText();
     const guideModal = document.getElementById('modal-strategy-guide');
@@ -6099,8 +6123,9 @@ function formatSyncTimeShort(tsMs) {
 /**
  * 统一接收 `/api/admin/catalog` 系列接口返回的数据并刷新同步中心、上架矩阵、单币钱包及精度表。
  * @param {object} catRes 后端目录响应对象
+ * @param {boolean} options.refreshPairs 同步响应不含页面筛选条件，保留原列表并按当前条件重查。
  */
-function ingestCatalogApiResponse(catRes) {
+function ingestCatalogApiResponse(catRes, { refreshPairs = false } = {}) {
     if (!catRes) return;
     if (Array.isArray(catRes.venue_sync_statuses)) {
         catalogVenueStatusesCache = catRes.venue_sync_statuses;
@@ -6113,82 +6138,78 @@ function ingestCatalogApiResponse(catRes) {
             ? catRes.asset_wallets
             : synthesizeWalletsFromSpecs(catalogSpecsCache);
     }
-    if (Array.isArray(catRes.aggregated_pairs)) {
+    catalogTotalsMeta.specs = catRes.total_specs_count ?? catalogSpecsCache.length;
+    catalogTotalsMeta.wallets = catRes.total_wallets_count ?? catalogWalletsCache.length;
+    if (refreshPairs) {
+        scheduleCatalogRemoteQuery();
+    } else if (Array.isArray(catRes.aggregated_pairs)) {
         catalogAggPairsCache = catRes.aggregated_pairs;
+        catalogTotalsMeta.pairs = catRes.total_pairs_count ?? catalogAggPairsCache.length;
     }
-    catalogTotalsMeta = {
-        specs: catRes.total_specs_count ?? catalogSpecsCache.length,
-        wallets: catRes.total_wallets_count ?? catalogWalletsCache.length,
-        pairs: catRes.total_pairs_count ?? catalogAggPairsCache.length
-    };
-    renderVenueSyncCards();
+    renderVenueSyncTable();
     renderPairMatrixTable();
     renderAssetWalletsTable();
     renderCatalogTable();
 }
 
-/**
- * 渲染顶部 5 大交易所币对与币种同步状态卡片网格。
- */
-function renderVenueSyncCards() {
-    const grid = document.getElementById('venue-sync-cards-grid');
-    if (!grid) return;
-    const statuses = catalogVenueStatusesCache.length
-        ? catalogVenueStatusesCache
-        : ['binance', 'okx', 'bybit', 'astralx', 'hotcoin', 'hyperliquid'].map(ex => ({
-            exchange: ex, synced: false, last_sync_ms: 0,
-            spot_pairs_count: 0, perp_pairs_count: 0, coins_count: 0,
-            wallet_auth_synced: false, last_error: null
-        }));
-
-    let spotTotal = 0;
-    let perpTotal = 0;
-    let coinTotal = 0;
-    statuses.forEach(s => {
-        spotTotal += Number(s.spot_pairs_count || 0);
-        perpTotal += Number(s.perp_pairs_count || 0);
-        coinTotal += Number(s.coins_count || 0);
-    });
-    const totEl = document.getElementById('catalog-global-totals');
-    if (totEl) {
-        totEl.textContent = t(
-            `全网累计：现货 ${spotTotal} 对 · 永续 ${perpTotal} 对 · 单币记录 ${coinTotal} 项`,
-            `Total: ${spotTotal} Spot · ${perpTotal} Perp · ${coinTotal} Coin Entries`
-        );
+/** 在同一行展示交易所的目录数量、同步范围和来源，失败时保留上次同步信息。 */
+function venueSyncRow(status) {
+    const exchange = String(status.exchange).toLowerCase();
+    const venue = escapeHtml(exchange);
+    const syncing = _syncingVenues.has(exchange) || _syncingVenues.has('all');
+    let badge = t('内置数据', 'Built-in');
+    let tone = '';
+    if (syncing) {
+        badge = t('同步中', 'Syncing');
+        tone = 'tag-cyan';
+    } else if (status.last_error) {
+        badge = t('待处理', 'Check');
+        tone = 'tag-warning';
+    } else if (status.synced) {
+        badge = t('已同步', 'Synced');
+        tone = 'tag-positive';
     }
 
-    grid.innerHTML = statuses.map(st => {
-        const ex = String(st.exchange || '').toLowerCase();
-        const isSyncing = _syncingVenues.has(ex) || _syncingVenues.has('all');
-        let badgeCls = 'muted';
-        let badgeTxt = t('内置种子', 'Builtin Seed');
-        if (st.last_error) {
-            badgeCls = 'tag-warning';
-            badgeTxt = t('待处理', 'Action Needed');
-        } else if (st.synced) {
-            badgeCls = 'tag-positive';
-            badgeTxt = t('已同步', 'Synced');
-        }
-        const authTxt = st.wallet_auth_synced
-            ? t('实盘充提/公链已同步', 'Live Wallets Synced')
-            : t('公开交易对已同步', 'Public Catalog');
-        const subInfo = st.last_error
-            ? `<span class="warn-text">${escapeAccountText(st.last_error)}</span>`
-            : `<span class="muted">${authTxt} · ${formatSyncTimeShort(st.last_sync_ms)}</span>`;
-        const btnTxt = isSyncing ? t('同步中...', 'Syncing...') : t('单独同步', 'Sync Venue');
-        return `<div class="venue-sync-card">
-            <div class="venue-sync-top">
-                <strong>${ex.toUpperCase()}</strong>
-                <span class="tag ${badgeCls}">${badgeTxt}</span>
-            </div>
-            <div class="venue-sync-counts">${t('现货', 'Spot')} ${st.spot_pairs_count} · ${t('永续', 'Perp')} ${st.perp_pairs_count} · ${t('币种', 'Coins')} ${st.coins_count}</div>
-            <div style="font-size:0.75rem;line-height:1.4;">${subInfo}</div>
-            <div class="venue-sync-foot">
-                <span class="mono muted" style="font-size:0.7rem;">${escapeAccountText(st.sync_source || '')}</span>
-                <button type="button" class="btn btn-xs" ${isSyncing ? 'disabled' : ''} onclick="syncLiveCatalog('${ex}')">${btnTxt}</button>
-            </div>
-        </div>`;
-    }).join('');
+    const coverage = status.wallet_auth_synced
+        ? t('交易对、充提与公链', 'Pairs, wallets & chains')
+        : t('公开交易对', 'Public pairs');
+    const error = status.last_error ? `<small class="warn-text">${escapeHtml(status.last_error)}</small>` : '';
+    const button = syncing ? t('同步中…', 'Syncing…') : t('单独同步', 'Sync');
+    return `<tr>
+        <td class="venue-name"><strong>${escapeHtml(exchange.toUpperCase())}</strong></td>
+        <td class="venue-status"><span class="tag ${tone}">${badge}</span></td>
+        <td class="num">${fmtNum(status.spot_pairs_count, 0)}</td>
+        <td class="num">${fmtNum(status.perp_pairs_count, 0)}</td>
+        <td class="num">${fmtNum(status.coins_count, 0)}</td>
+        <td class="venue-source">${coverage}<small class="mono">${escapeHtml(status.sync_source)}</small>${error}</td>
+        <td class="venue-time">${formatSyncTimeShort(status.last_sync_ms)}</td>
+        <td class="venue-action">
+            <button type="button" class="btn btn-xs btn-tinted" data-exchange="${venue}" ${syncing ? 'disabled' : ''}
+                aria-label="${button} ${venue}" onclick="syncLiveCatalog(this.dataset.exchange)">${button}</button>
+        </td>
+    </tr>`;
+}
+
+/** 用同一批交易所数据更新列表、标签异常数和合计，保留用户当前选中的标签。 */
+function renderVenueSyncTable() {
+    const statuses = catalogVenueStatusesCache.length
+        ? catalogVenueStatusesCache
+        : CATALOG_VENUES.map(exchange => ({ exchange }));
+    const issues = statuses.filter(status => status.last_error).length;
+    const synced = statuses.filter(status => status.synced && !status.last_error).length;
+    const summary = issues ? t(`${issues} 待处理`, `${issues} to check`) : `${synced}/${statuses.length}`;
+    setText('venue-sync-summary', summary);
+    setClass('venue-sync-summary', issues ? 'warn-text' : 'muted');
+
+    const total = key => fmtNum(statuses.reduce((sum, status) => sum + Number(status[key] || 0), 0), 0);
+    const spot = total('spot_pairs_count');
+    const perp = total('perp_pairs_count');
+    const coins = total('coins_count');
+    setText('catalog-global-totals', t(
+        `合计　现货 ${spot} 对 · 永续 ${perp} 对 · 币种记录 ${coins} 条`,
+        `Total　${spot} spot · ${perp} perpetual · ${coins} asset records`
+    ));
+    setLabeledRows('venue-sync-tbody', statuses.map(venueSyncRow).join(''));
 }
 
 /**
@@ -6216,64 +6237,71 @@ function renderPairMatrixTable() {
     const tbody = document.getElementById('pair-matrix-tbody');
     if (!tbody) return;
     const ruleSet = new Set((latestState?.rules || []).map(r => String(r.symbol).toUpperCase()));
-    const sumEl = document.getElementById('pair-matrix-summary');
-    if (sumEl) {
-        sumEl.textContent = t(
-            `匹配 ${catalogTotalsMeta.pairs} 个交易对（展示前 ${catalogAggPairsCache.length} 个）`,
-            `Matched ${catalogTotalsMeta.pairs} pairs (showing ${catalogAggPairsCache.length})`
-        );
-    }
+    const pairs = catalogAggPairsCache.slice(0, CATALOG_PAIR_LIMIT);
+    setText('pair-matrix-summary', t(
+        `显示 ${pairs.length} / ${catalogTotalsMeta.pairs} 个币对`,
+        `Showing ${pairs.length} of ${catalogTotalsMeta.pairs} pairs`
+    ));
 
-    const rowsHtml = catalogAggPairsCache.slice(0, 120).map(item => {
+    const rowsHtml = pairs.map(item => {
         const spotCnt = (item.spot_exchanges || []).length;
         const perpCnt = (item.perp_exchanges || []).length;
         const modes = [];
-        if (spotCnt >= 2) modes.push(`<span class="tag tag-positive">${t(`跨所现货(${spotCnt}所)`, `Spatial(${spotCnt})`)}</span>`);
-        if (spotCnt >= 1 && perpCnt >= 1) modes.push(`<span class="tag tag-cyan">${t('期现套利', 'Funding')}</span>`);
+        if (spotCnt >= 2) {
+            modes.push(`<span class="tag tag-positive">${t(`跨所现货(${spotCnt}所)`, `Spatial(${spotCnt})`)}</span>`);
+        }
+        if (spotCnt >= 1 && perpCnt >= 1) {
+            modes.push(`<span class="tag tag-cyan">${t('期现套利', 'Funding')}</span>`);
+        }
         const modeHtml = modes.length ? modes.join(' ') : `<span class="muted">${t('单所盘口', 'Single Venue')}</span>`;
         const inRules = ruleSet.has(String(item.symbol).toUpperCase());
-        const actBtn = inRules
-            ? `<button type="button" class="btn btn-xs" onclick="openRuleModal('${item.symbol}')">${t('已入规则 · 编辑', 'In Rules · Edit')}</button>`
-            : `<button type="button" class="btn btn-xs btn-tinted" onclick="quickOpenRuleFromCatalog('${item.symbol}')">${t('+ 加入套利币对', '+ Add Pair Rule')}</button>`;
+        const symbol = escapeHtml(item.symbol);
+        const action = inRules ? 'openRuleModal' : 'quickOpenRuleFromCatalog';
+        const label = inRules ? t('编辑规则', 'Edit rule') : t('+ 加入规则', '+ Add rule');
         return `<tr>
-            <td class="mono"><strong>${item.symbol}</strong></td>
-            <td>${formatVenueMatrixCell(item, 'binance')}</td>
-            <td>${formatVenueMatrixCell(item, 'okx')}</td>
-            <td>${formatVenueMatrixCell(item, 'bybit')}</td>
-            <td>${formatVenueMatrixCell(item, 'astralx')}</td>
-            <td>${formatVenueMatrixCell(item, 'hotcoin')}</td>
-            <td>${formatVenueMatrixCell(item, 'hyperliquid')}</td>
-            <td>${modeHtml}</td>
-            <td>${actBtn}</td>
+            <td class="mono"><strong>${symbol}</strong></td>
+            ${CATALOG_VENUES.map(exchange => `<td>${formatVenueMatrixCell(item, exchange)}</td>`).join('')}
+            <td class="pair-strategies">${modeHtml}</td>
+            <td>
+                <button type="button" class="btn btn-xs ${inRules ? '' : 'btn-tinted'}" data-symbol="${symbol}"
+                    onclick="${action}(this.dataset.symbol)">${label}</button>
+            </td>
         </tr>`;
     }).join('');
 
-    setHtml('pair-matrix-tbody', rowsHtml || `<tr><td colspan="9" class="muted">${t('没有符合筛选条件的交易对，可切换计价币或点击上方同步按钮', 'No matching trading pairs found')}</td></tr>`);
+    const empty = t('没有匹配的币对，请调整筛选条件或查看同步状态。', 'No matches. Adjust filters or check sync status.');
+    setLabeledRows('pair-matrix-tbody', rowsHtml || `<tr><td colspan="9" class="muted">${empty}</td></tr>`);
 }
 
-/**
- * 防抖检索跨所交易对上架矩阵接口（`/api/admin/catalog/pairs`），支撑数千个全市场币对毫秒级筛选。
- */
+/** 目录首次加载、重新进入和同步后检索沿用同一组可见筛选条件。 */
+function catalogPairQuery() {
+    return new URLSearchParams({
+        q: document.getElementById('search-pair-matrix').value.trim(),
+        quote: document.getElementById('filter-matrix-quote').value,
+        min_venues: document.getElementById('filter-matrix-minv').value
+    }).toString();
+}
+
+/** 合并连续输入的查询，筛选条件已变化时保留较新的结果。 */
 function scheduleCatalogRemoteQuery() {
     if (_catalogMatrixTimer) clearTimeout(_catalogMatrixTimer);
     _catalogMatrixTimer = setTimeout(async () => {
-        const q = (document.getElementById('search-pair-matrix')?.value || '').trim();
-        const quote = document.getElementById('filter-matrix-quote')?.value || 'ALL';
-        const minV = document.getElementById('filter-matrix-minv')?.value || '2';
-        const qs = new URLSearchParams({ q, quote, min_venues: minV, limit: '150' });
+        const qs = catalogPairQuery();
         try {
-            const res = await apiFetch(`/api/admin/catalog/pairs?${qs.toString()}`);
+            const res = await apiFetch(`/api/admin/catalog/pairs?${qs}&limit=${CATALOG_PAIR_LIMIT}`);
+            if (catalogPairQuery() !== qs) return;
             catalogAggPairsCache = res.aggregated_pairs || [];
             catalogTotalsMeta.pairs = res.total_pairs_count ?? catalogAggPairsCache.length;
             if (Array.isArray(res.venue_sync_statuses)) {
                 catalogVenueStatusesCache = res.venue_sync_statuses;
-                renderVenueSyncCards();
+                renderVenueSyncTable();
             }
             renderPairMatrixTable();
         } catch (e) {
             console.warn('Catalog pair search:', e.message);
+            setText('pair-matrix-summary', t('查询失败，保留上次结果', 'Search failed. Showing previous results.'));
         }
-    }, 160);
+    }, CATALOG_SEARCH_DELAY_MS);
 }
 
 /**
@@ -6547,8 +6575,11 @@ async function refreshAdminExtras(targetView) {
     }
 
     if (loadAll || targetView === 'adm-catalog' || targetView === 'adm-wallets' || targetView === 'adm-precision') {
+        const isCatalog = targetView === 'adm-catalog';
+        const params = isCatalog ? catalogPairQuery() : 'min_venues=2&quote=USDT';
         tasks.push(
-            apiFetch('/api/admin/catalog?min_venues=2&quote=USDT&limit=400').then(catRes => {
+            apiFetch(`/api/admin/catalog?${params}&limit=400`).then(catRes => {
+                if (isCatalog && catalogPairQuery() !== params) return;
                 ingestCatalogApiResponse(catRes);
                 applyRbacUiLocks();
             }).catch(e => console.warn('Catalog refresh:', e.message))
@@ -6718,7 +6749,7 @@ function applyRuleListingMatrixToForm(symbol, autoTickAccounts) {
         bar.innerHTML = `<span class="muted">${t('提示：可在上方输入币名关键字点击候选胶囊，自动校验 6 家交易所现货/永续上架状态。', 'Tip: Type a coin keyword above to check 6-venue Spot/Perp listing availability.')}</span>`;
         return;
     }
-    const pills = ['binance', 'okx', 'bybit', 'astralx', 'hotcoin', 'hyperliquid'].map(ex => {
+    const pills = CATALOG_VENUES.map(ex => {
         const s = info.spotSet.has(ex);
         const p = info.perpSet.has(ex);
         if (s && p) return `<span class="tag tag-positive">${ex.toUpperCase()}: ${t('现✓ 合✓', 'Spot✓ Perp✓')}</span>`;
@@ -7934,7 +7965,7 @@ async function testSavedAccountCredentials(accountId, btnEl) {
 }
 
 /**
- * 手动触发全部 5 大交易所或指定单个交易所的全量币对、下单精度及币种充提同步。
+ * 请求同步全部或指定交易所的目录，完成后恢复按钮状态。
  * @param {string} [exchangeOrAll='all'] `'all'` 或具体交易所标识（如 `'binance'`）
  */
 async function syncLiveCatalog(exchangeOrAll = 'all') {
@@ -7943,13 +7974,13 @@ async function syncLiveCatalog(exchangeOrAll = 'all') {
     const allBtn = document.getElementById('btn-sync-all-venues');
     if (allBtn && target === 'all') {
         allBtn.disabled = true;
-        allBtn.textContent = t('正在同步 6 大交易所...', 'Syncing 6 Exchanges...');
+        allBtn.textContent = t('同步中…', 'Syncing…');
     }
-    renderVenueSyncCards();
+    renderVenueSyncTable();
     try {
         const qs = target !== 'all' ? `?exchange=${encodeURIComponent(target)}` : '';
         const r = await apiFetch(`/api/admin/catalog/sync${qs}`, { method: 'POST' });
-        ingestCatalogApiResponse(r);
+        ingestCatalogApiResponse(r, { refreshPairs: currentView === 'adm-catalog' });
         showToast(r.message || t(`已成功同步 ${r.synced_count} 项币对与币种规格`, `Synced ${r.synced_count} exchange pair & coin specs`));
     } catch (e) {
         showToast(e.message, true);
@@ -7958,9 +7989,9 @@ async function syncLiveCatalog(exchangeOrAll = 'all') {
         _syncingVenues.delete(target);
         if (allBtn && target === 'all') {
             allBtn.disabled = false;
-            allBtn.textContent = t('一键同步全部 6 大交易所', 'Sync All 6 Exchanges');
+            allBtn.textContent = t('全部同步', 'Sync all');
         }
-        renderVenueSyncCards();
+        renderVenueSyncTable();
     }
 }
 
