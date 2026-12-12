@@ -222,4 +222,16 @@ assert.ok(
     'Missing Admin Live Strategy Monitor view, runtime detail modal, or view-scoped WebSocket subscription'
 );
 
+// 14. Exchange Orders, Trade Fills & Live Positions Sync view & manual trigger endpoint
+assert.ok(
+    html.includes('id="view-adm-exchange-ledger"')
+        && html.includes('id="adm-exl-positions-tbody"')
+        && html.includes('id="adm-exl-orders-tbody"')
+        && html.includes('id="adm-exl-trades-tbody"')
+        && js.includes('function renderAdminExchangeLedger(')
+        && js.includes('async function syncExchangeLedgerNow(')
+        && js.includes('/api/admin/exchange-ledger/sync'),
+    'Missing Admin Exchange Orders, Fills & Positions view or manual sync handler'
+);
+
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');

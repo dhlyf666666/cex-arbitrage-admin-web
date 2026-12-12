@@ -140,6 +140,10 @@
                                 <span data-i18n="nav_accounts">交易所账户</span>
                                 <span id="badge-accounts" class="nav-count">0</span>
                             </button>
+                            <button type="button" class="nav-sub-btn" data-view="adm-exchange-ledger" onclick="switchView('adm-exchange-ledger')">
+                                <span data-i18n="nav_exchange_ledger">交易所订单与仓位</span>
+                                <span id="badge-ex-ledger" class="nav-count">0</span>
+                            </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-catalog" onclick="switchView('adm-catalog')">
                                 <span data-i18n="nav_catalog">币对同步矩阵</span>
                             </button>
@@ -461,6 +465,139 @@
                     </details>
                 </section>
 
+                <!-- 2.1b 交易所与币池 -> 交易所订单与仓位（从真实交易所同步回来的委托单、成交明细与合约持仓） -->
+                <section id="view-adm-exchange-ledger" class="view-pane">
+                    <div style="display:flex;flex-direction:column;gap:20px;">
+                        <div class="kpi-strip-4">
+                            <div class="kpi-card">
+                                <div class="kpi-top"><span class="kpi-label">交易所实时合约仓位</span></div>
+                                <div id="adm-exl-pos-cnt" class="kpi-value">0 个</div>
+                                <div id="adm-exl-pos-notional" class="kpi-sub">总名义持仓敞口: $0.00</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-top"><span class="kpi-label">未实现浮动净盈亏</span></div>
+                                <div id="adm-exl-upnl" class="kpi-value">+$0.0000</div>
+                                <div id="adm-exl-sync-time" class="kpi-sub">最近同步时间: --</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-top"><span class="kpi-label">当前挂单 / 历史委托</span></div>
+                                <div id="adm-exl-orders-cnt" class="kpi-value">0 / 0</div>
+                                <div id="adm-exl-accounts-sub" class="kpi-sub">覆盖挂单、成交、撤单与拒单</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-top"><span class="kpi-label">真实成交笔数 / 平仓盈亏</span></div>
+                                <div id="adm-exl-trades-cnt" class="kpi-value">0 笔</div>
+                                <div id="adm-exl-fees-sub" class="kpi-sub">累计手续费: $0.0000</div>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="toolbar">
+                                <div class="toolbar-left" style="flex-wrap:wrap;gap:8px;">
+                                    <div id="adm-exl-seg" class="inline-seg" role="tablist" aria-label="交易所账本模块筛选">
+                                        <button type="button" class="active" data-sec="all" onclick="setAdminLedgerSection('all')">全部模块</button>
+                                        <button type="button" data-sec="positions" onclick="setAdminLedgerSection('positions')">实时仓位</button>
+                                        <button type="button" data-sec="orders" onclick="setAdminLedgerSection('orders')">委托订单</button>
+                                        <button type="button" data-sec="trades" onclick="setAdminLedgerSection('trades')">成交记录</button>
+                                    </div>
+                                    <select id="adm-exl-venue" class="role-select" onchange="onAdminLedgerFilterChange()">
+                                        <option value="all">全部交易所</option>
+                                        <option value="binance">Binance</option>
+                                        <option value="hyperliquid">Hyperliquid</option>
+                                        <option value="okx">OKX</option>
+                                        <option value="bybit">Bybit</option>
+                                        <option value="astralx">AstralX</option>
+                                        <option value="hotcoin">Hotcoin</option>
+                                    </select>
+                                    <select id="adm-exl-order-status" class="role-select" onchange="onAdminLedgerFilterChange()">
+                                        <option value="all">全部订单状态</option>
+                                        <option value="open">仅当前挂单</option>
+                                        <option value="filled">已成交</option>
+                                        <option value="canceled">已撤单 / 拒单</option>
+                                    </select>
+                                    <input id="adm-exl-search" class="search-input" type="search" placeholder="搜索币对或订单号..." oninput="onAdminLedgerFilterChange()" />
+                                </div>
+                                <button id="btn-sync-ex-ledger" type="button" class="btn btn-tinted" onclick="syncExchangeLedgerNow()">立即同步交易所账本</button>
+                            </div>
+                            <div id="adm-exl-status-pills" class="toolbar" style="border-bottom:0;display:flex;flex-wrap:wrap;gap:6px;"></div>
+                        </div>
+
+                        <div id="adm-exl-panel-positions" class="panel">
+                            <div class="panel-header">
+                                <span class="panel-title">交易所实时合约仓位（含机器人与手动建仓）</span>
+                                <span id="adm-exl-pos-meta" class="panel-meta">0 个在途仓位</span>
+                            </div>
+                            <div class="panel-body flush table-scroll">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>交易所 / 账户</th>
+                                            <th>币对 / 保证金模式</th>
+                                            <th>方向 / 杠杆</th>
+                                            <th class="num">持仓数量 (名义价值)</th>
+                                            <th class="num">开仓均价 → 标记价</th>
+                                            <th class="num">强平参考价</th>
+                                            <th class="num">累计资金费</th>
+                                            <th class="num">未实现净盈亏</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adm-exl-positions-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="adm-exl-panel-orders" class="panel">
+                            <div class="panel-header">
+                                <span class="panel-title">交易所委托订单记录（当前挂单 + 历史委托）</span>
+                                <span id="adm-exl-orders-meta" class="panel-meta">0 笔委托单</span>
+                            </div>
+                            <div class="panel-body flush table-scroll">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>更新时间</th>
+                                            <th>交易所 / 市场</th>
+                                            <th>币对</th>
+                                            <th>方向 / 类型</th>
+                                            <th class="num">委托价 / 成交均价</th>
+                                            <th class="num">已成 / 委托数量</th>
+                                            <th class="num">名义金额</th>
+                                            <th>交易所订单号 / 来源</th>
+                                            <th>状态</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adm-exl-orders-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="adm-exl-panel-trades" class="panel">
+                            <div class="panel-header">
+                                <span class="panel-title">交易所真实撮合成交记录</span>
+                                <span id="adm-exl-trades-meta" class="panel-meta">0 笔成交明细</span>
+                            </div>
+                            <div class="panel-body flush table-scroll">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>成交时间</th>
+                                            <th>交易所 / 市场</th>
+                                            <th>币对</th>
+                                            <th>方向 / 角色</th>
+                                            <th class="num">成交价 × 成交数量</th>
+                                            <th class="num">成交金额</th>
+                                            <th class="num">手续费</th>
+                                            <th class="num">交易所平仓盈亏</th>
+                                            <th>成交号 / 订单号</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adm-exl-trades-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
                 <!-- 2.2 交易所与币池 -> 币对同步矩阵 -->
                 <section id="view-adm-catalog" class="view-pane">
                     <div id="panel-venue-sync-center" class="panel">
@@ -641,8 +778,11 @@
 
                         <div class="panel">
                             <div class="panel-header">
-                                <span class="panel-title">实盘对冲持仓明细（双腿实时价格与已收资金费）</span>
-                                <span id="adm-live-pos-meta" class="panel-meta">0 个在途对冲仓位</span>
+                                <div>
+                                    <span class="panel-title">实盘对冲持仓明细（含交易所真实同步合约仓位）</span>
+                                    <span id="adm-live-pos-meta" class="panel-meta" style="margin-left:8px;">0 个在途对冲仓位</span>
+                                </div>
+                                <button type="button" class="btn btn-xs btn-tinted" onclick="switchView('adm-exchange-ledger')">查看全部交易所订单与仓位 →</button>
                             </div>
                             <div class="panel-body flush table-scroll">
                                 <table>
@@ -1787,6 +1927,6 @@
 
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/admin.js?v=6.3"></script>
+    <script src="/admin.js?v=6.4"></script>
 </body>
 </html>
