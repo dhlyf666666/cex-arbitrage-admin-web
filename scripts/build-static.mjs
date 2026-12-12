@@ -33,7 +33,7 @@ const adminApiBase = normalizeApiBaseUrl(rawEnvUrl);
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
 
-for (const asset of ['index.html', 'styles.css', 'admin.js']) {
+for (const asset of ['index.html', 'styles.css', 'strategy-records.js', 'admin.js']) {
     fs.copyFileSync(path.join(ROOT, asset), path.join(DIST, asset));
 }
 

@@ -278,7 +278,57 @@ const monitor = {
         getElementById: id => elements[id]
     }
 };
+const recordsJs = fs.readFileSync(path.join(ROOT, 'strategy-records.js'), 'utf8');
+runInNewContext(recordsJs, monitor);
 runInNewContext(js, monitor);
+
+// 每个业务页面只对应一个导航入口，搜索结果能定位到同页的实际数据标签。
+const navigation = runInNewContext('menuPages', monitor);
+const viewIds = Array.from(html.matchAll(/<section id="view-([^"]+)"/g), match => match[1]);
+assert.equal(navigation.size, viewIds.length);
+for (const view of viewIds) {
+    const page = navigation.get(view);
+    assert.ok(page, view);
+    assert.equal(html.split(`data-view="${view}"`).length, 2, view);
+    const group = html.split(`id="${page.groupId}-pages"`)[1].split('</div>')[0];
+    assert.ok(group.includes(`data-view="${view}"`), view);
+    for (const tab of Object.keys(page.tabs || {})) {
+        if (view.endsWith('-strategy-records')) continue;
+        const selector = view.endsWith('-exchange-ledger') ? `data-sec="${tab}"` : `id="${view}-tab-${tab}"`;
+        assert.ok(html.includes(selector), selector);
+    }
+}
+
+// 搜索回车打开首个匹配结果，页名与某个标签同时命中时直达该标签。
+const shortcuts = [
+    ['回滚', 'adm-strategy-records', 'executions'],
+    ['交易所订单', 'adm-exchange-ledger', 'orders'],
+    ['  Rollback  ', 'adm-strategy-records', 'executions'],
+    ['密钥', 'adm-accounts', ''],
+    ['登录会话', 'adm-users', 'sessions'],
+    ['审计日志', 'adm-system', 'audit'],
+    ['模拟演练', 'adm-wizard', 'drills'],
+    ['模板', 'adm-wizard', 'templates'],
+    ['HLP', 'adm-treasury', 'vault'],
+    ['划转记录', 'adm-treasury', 'history'],
+    ['全部平仓', 'adm-treasury', 'positions']
+];
+for (const [term, view, tab] of shortcuts) {
+    const [first] = monitor.findMenuMatches(term);
+    assert.equal(first.view, view, term);
+    assert.equal(first.tab, tab, term);
+}
+assert.equal(monitor.findMenuMatches('   ').length, 0);
+assert.equal(monitor.findMenuMatches('未收录的菜单名称').length, 0);
+
+// 资金与持仓操作独立于演练，保留原有交易权限和全平确认。
+const wizard = html.split('id="view-adm-wizard"')[1].split('</section>')[0];
+const treasury = html.split('id="adm-treasury-positions"')[1].split('</section>')[0];
+for (const action of ['closeAllPositions', 'sweepDust', 'settleFundingCycle']) {
+    assert.ok(!wizard.includes(action));
+    assert.ok(treasury.includes(`data-perm="strategy_edit" onclick="${action}()"`));
+}
+
 monitor.renderAdminLiveMonitor({
     live_strategies: [
         { instance_id: 'first', name: '策略一', enabled: true },
@@ -302,5 +352,82 @@ monitor.apiFetch = () => assert.fail('取消确认后不应发起请求');
 monitor.showToast = message => assert.fail(message);
 await monitor.toggleInstanceEnabled('first', false);
 assert.match(stopPrompt, /已有持仓将保留/);
+await monitor.closeAllPositions();
+assert.match(stopPrompt, /全部实盘永续持仓/);
+
+// 公开网络在线、配置完整都不能代替真实鉴权。同一交易所的账户各自展示检测结果。
+assert.ok(html.includes('<th>密钥访问</th>'));
+const account = {
+    account_id: 'first', exchange: 'okx', environment: 'mainnet', enabled: true,
+    has_api_key: true, has_api_secret: true, has_passphrase: true, last_health_status: 'ONLINE'
+};
+const access = { authenticated: true, checked_at_ms: Date.now() };
+const accountRows = {};
+elements['accounts-tbody'] = accountRows;
+monitor.renderAccountsTable([
+    { ...account, credential_access: access },
+    { ...account, account_id: 'second', credential_access: { ...access, authenticated: false } }
+]);
+const rows = accountRows.innerHTML.split('<tr>').slice(1);
+assert.equal(rows.length, 2);
+assert.match(rows[0], /tag-positive">正常</);
+assert.match(rows[1], /tag-negative">访问异常</);
+assert.match(rows[1], /ONLINE/);
+assert.match(rows[0], /class="access-checked"/);
+
+// 过期结果、缺失凭证和不参与自动检测的账户不应显示绿色正常。
+for (const [changes, expected] of [
+    [{}, '待验证'],
+    [{ has_api_key: false }, '未配置'],
+    [{ has_passphrase: false }, '配置不全'],
+    [{ enabled: false }, '账户停用'],
+    [{ environment: 'local_paper' }, '无需验证'],
+    [{ credential_access: { ...access, checked_at_ms: Date.now() - 360_000 } }, '待复查']
+]) {
+    const item = { ...account, ...changes };
+    const cell = monitor.renderAccountAccessCell(item, monitor.accountCredentialSetup(item));
+    assert.ok(cell.includes(expected), cell);
+    assert.ok(!cell.includes('tag-positive'));
+}
+
+assert.ok(html.includes('id="view-adm-strategy-records"'));
+assert.ok(html.includes('aria-controls="live-positions"') && html.includes('aria-controls="live-executions"'));
+assert.ok(js.includes('/api/admin/strategy-records'));
+
+// 同一笔共享回报只展示一次；订单号在同一交易所、市场和币对下精确关联。
+const leg = { exchange: 'binance', instrument: 'spot', symbol: 'BTC/USDT', exchange_order_id: '7' };
+const rollback = { exchange: 'okx', instrument: 'perp', symbol: 'ETH/USDT', is_rollback: true };
+const report = { execution_id: 'fill', timestamp_ms: 7, legs: [leg, rollback], status: 'rolled_back' };
+const candidates = [{ detected_at_ms: 42, legs: [leg], net_edge_bps: '6.0' }];
+const shared = { ...leg, order_id: '7', strategy_ids: ['a', 'b', 'c'] };
+const groups = monitor.groupStrategyRecords({
+    strategies: [
+        { instance_id: 'a', recent_executions: [report], min_net_spread_bps: '5.0', recent_candidates: candidates },
+        { instance_id: 'b', recent_executions: [report], min_net_spread_bps: '9.0', recent_candidates: candidates }
+    ],
+    orders: [shared, { ...shared, instrument: 'perp' }],
+    trades: [shared],
+    positions: [{ ...leg, strategy_ids: [] }],
+    hedges: [{ ...shared, short_exchange: 'okx', status: 'open' }, { ...shared, status: 'closed' }],
+    history: [],
+    balances: []
+});
+assert.equal(groups.executions.length, 1);
+assert.equal(groups.trades.length, 1);
+assert.equal(groups.history.length, 1);
+assert.equal(groups.positions.length, 2);
+assert.deepEqual([...groups.trades[0].strategy_ids], ['a', 'b']);
+assert.deepEqual([...groups.orders[1].strategy_ids], ['a', 'b', 'c']);
+assert.equal(groups.candidates[0].status, 'qualified');
+assert.equal(groups.candidates[1].status, 'below');
+const query = monitor.normalizeRecordPair('eth-usdt');
+const filters = { tab: 'executions', venue: 'okx', strategy: 'b', query, status: 'rolled_back' };
+assert.ok(monitor.matchesRecord(groups.executions[0], filters));
+assert.ok(!monitor.matchesRecord(groups.executions[0], { ...filters, venue: 'binance' }));
+assert.ok(!monitor.matchesRecord(groups.executions[0], { ...filters, strategy: 'c' }));
+assert.ok(!monitor.matchesRecord(groups.executions[0], { ...filters, status: 'filled' }));
+assert.ok(monitor.matchesRecord(groups.positions[1], { venue: 'okx', query: 'BTCUSDT' }));
+assert.ok(!monitor.matchesRecord(groups.positions[0], { strategy: 'a' }));
+assert.match(monitor.recordStrategyNames(shared, new Map([['a', '<test>']])), /&lt;test&gt;/);
 
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');

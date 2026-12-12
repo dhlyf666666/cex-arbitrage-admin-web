@@ -13,12 +13,12 @@
     /* Apple 语义背景色 (tokens.md) */
     --bg: #ffffff;
     --bg-2: #f2f2f7;
-    --bg-grouped: #f5f7fa;
+    --bg-grouped: #f2f2f7;
     --bg-cell: #ffffff;
     --bg-elevated: #f2f2f7;
 
     /* Apple 文本与分隔线层级（全部可读文本对比度 >= 4.5:1） */
-    --label: #151e2d;
+    --label: #000000;
     --label-2: rgba(60, 60, 67, 0.73);
     --label-3: rgba(60, 60, 67, 0.3);
     --label-4: rgba(60, 60, 67, 0.18);
@@ -103,7 +103,7 @@
     :root:not([data-theme="light"]) {
         --bg: #000000;
         --bg-2: #1c1c1e;
-        --bg-grouped: #101114;
+        --bg-grouped: #000000;
         --bg-cell: #1c1c1e;
         --bg-elevated: #2c2c2e;
         --label: #ffffff;
@@ -144,7 +144,7 @@
 :root[data-theme="dark"] {
     --bg: #000000;
     --bg-2: #1c1c1e;
-    --bg-grouped: #101114;
+    --bg-grouped: #000000;
     --bg-cell: #1c1c1e;
     --bg-elevated: #2c2c2e;
     --label: #ffffff;
@@ -236,7 +236,7 @@ body {
     padding-bottom: calc(env(safe-area-inset-bottom) + 88px);
 }
 
-/* 窄屏默认抽屉式隐藏侧边栏，可通过顶部菜单按钮滑出查看全部 14 个管理子模块 */
+/* 窄屏可通过顶部菜单按钮展开完整导航。 */
 .sidebar {
     position: fixed;
     top: 0;
@@ -318,12 +318,12 @@ body {
     }
 }
 
-/* 侧边栏品牌区与两级分组导航 (sidebars.md) */
+/* 侧栏品牌和分组导航 */
 .sidebar-brand {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-3) var(--space-6);
+    padding: var(--space-3) var(--space-3) var(--space-4);
 }
 
 .brand-mark {
@@ -440,6 +440,10 @@ body {
     opacity: 1;
 }
 
+.nav-count:empty {
+    display: none;
+}
+
 .nav-count {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
@@ -474,8 +478,7 @@ body {
     gap: 4px;
 }
 
-.sidebar-footer summary,
-.page-help summary {
+.sidebar-footer summary {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -487,13 +490,11 @@ body {
     cursor: pointer;
 }
 
-.sidebar-footer summary::-webkit-details-marker,
-.page-help summary::-webkit-details-marker {
+.sidebar-footer summary::-webkit-details-marker {
     display: none;
 }
 
-.sidebar-footer summary::after,
-.page-help summary::after {
+.sidebar-footer summary::after {
     content: "";
     width: 6px;
     height: 6px;
@@ -503,14 +504,12 @@ body {
     transform: rotate(45deg);
 }
 
-.sidebar-footer[open] summary::after,
-.page-help[open] summary::after {
+.sidebar-footer[open] summary::after {
     transform: rotate(225deg);
     margin-top: 5px;
 }
 
-.sidebar-footer summary:hover,
-.page-help summary:hover {
+.sidebar-footer summary:hover {
     color: var(--accent-text);
 }
 
@@ -640,27 +639,167 @@ body {
     padding: var(--space-6) var(--page-inset) var(--space-2);
 }
 
+.page-heading {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: var(--space-3);
+    row-gap: var(--space-1);
+}
+
+.page-category {
+    font-size: var(--text-subhead);
+    font-weight: 500;
+    color: var(--label-2);
+}
+
+.page-category::after {
+    content: "/";
+    margin-inline-start: var(--space-3);
+}
+
 .admin-page-title {
     font-size: var(--text-title-1);
     line-height: 1.3;
     font-weight: 650;
     letter-spacing: -0.025em;
-    padding-right: 7.5rem;
     overflow-wrap: anywhere;
 }
 
-.page-help summary {
-    position: absolute;
-    right: var(--page-inset);
-    top: var(--space-6);
+.admin-page-desc {
+    margin-top: var(--space-1);
+    color: var(--label-2);
+    font-size: var(--text-subhead);
+    line-height: 1.5;
 }
 
-.admin-page-desc {
-    max-width: 78ch;
-    margin-top: var(--space-2);
+/* 搜索结果沿用侧栏宽度，用第二行标出入口所在的页面。 */
+.sidebar > div {
+    min-width: 0;
+}
+
+.nav-accordion[hidden], .nav-search [hidden], .nav-group.open .nav-hint {
+    display: none;
+}
+
+.nav-search-field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-3);
+    background: var(--fill-2);
+    border-radius: var(--radius-sm);
     color: var(--label-2);
-    font-size: 0.875rem;
-    line-height: 1.6;
+}
+
+.nav-search-field:focus-within {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+}
+
+.nav-search-field svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+}
+
+#nav-query {
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--label);
+    font: inherit;
+    font-size: 1rem;
+    outline: none;
+}
+
+#nav-query::placeholder {
+    color: var(--placeholder);
+}
+
+#nav-matches {
+    margin-top: var(--space-2);
+}
+
+.nav-result {
+    display: grid;
+    gap: var(--space-1);
+    width: 100%;
+    min-height: 44px;
+    text-align: left;
+    padding: var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--label);
+    cursor: pointer;
+    font: 400 var(--text-subhead)/1.4 var(--font);
+    overflow-wrap: anywhere;
+}
+
+.nav-result strong {
+    font-weight: 600;
+}
+
+.nav-result:is(:focus-visible, :hover) {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+}
+
+.nav-result span, .nav-empty, .nav-hint {
+    color: var(--label-2);
+    font: 400 var(--text-caption-1)/1.5 var(--font);
+}
+
+/* 侧栏叠在遮罩上时使用实色底，保证小字号路径和提示的对比度。 */
+.sidebar.mobile-open.glass {
+    background: var(--bg-cell);
+}
+
+.nav-group-btn:hover .nav-hint,
+.nav-result:is(:focus-visible, :hover) span {
+    color: var(--label);
+}
+
+.nav-empty {
+    padding: var(--space-3);
+}
+
+.nav-group-copy, .nav-hint {
+    display: block;
+}
+
+.nav-group-copy, .nav-sub-btn .nav-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.nav-hint {
+    margin-top: 2px;
+}
+
+.nav-group:not(.open) .nav-group-btn {
+    padding-block: var(--space-2);
+}
+
+@media (min-width: 900px) {
+    #nav-query {
+        min-height: 38px;
+        font-size: var(--text-footnote);
+    }
+}
+
+@media (max-width: 32rem) {
+    .page-category {
+        font-size: var(--text-caption-1);
+    }
+
+    .admin-page-desc {
+        font-size: var(--text-footnote);
+    }
 }
 
 /* ---------- 手风琴式两级侧边栏导航 (sidebars.md: 最多两级、按需折叠展开) ---------- */
@@ -1482,6 +1621,29 @@ button.tag {
     font-weight: 700;
     letter-spacing: -0.02em;
     margin-top: 2px;
+}
+
+/* 账户与密钥访问结果相邻，窄屏下首列长名称换行，检查时间保持完整。 */
+#accounts-tbody .account-label {
+    display: block;
+    width: min(10rem, 36vw);
+    overflow-wrap: anywhere;
+    margin-bottom: var(--space-1);
+}
+
+#accounts-tbody .access-checked {
+    display: block;
+    margin-top: var(--space-1);
+    white-space: nowrap;
+    font-size: var(--text-caption-1);
+    font-variant-numeric: tabular-nums;
+    color: var(--label-2);
+}
+
+#accounts-tbody .account-actions {
+    display: flex;
+    gap: var(--space-2);
+    width: max-content;
 }
 
 /* ---------- 高可读性数据表格 ---------- */
@@ -2626,7 +2788,7 @@ tbody tr:hover {
 
 @media (max-width: 899px) {
     .btn-xs, .tip-pill-btn, .inline-seg > button, .sidebar-toggle-btn, .topbar-menu > summary,
-    .check-pill, .page-help summary, .auth-bootstrap-note summary, .sidebar-footer summary, button.tag {
+    .check-pill, .auth-bootstrap-note summary, .sidebar-footer summary, button.tag {
         min-height: 44px;
         min-width: 44px;
     }
@@ -2664,13 +2826,8 @@ tbody tr:hover {
         padding-top: var(--space-4);
     }
 
-    .page-help summary {
-        top: var(--space-2);
-    }
-
     .admin-page-title {
         font-size: var(--text-title-2);
-        padding-right: 5rem;
     }
 
     .panel-stack, .view-pane.active {
@@ -2773,17 +2930,6 @@ tbody tr:hover {
     #view-adm-instances .toolbar .btn {
         font-size: var(--text-footnote);
         padding-inline: var(--space-2);
-    }
-}
-
-@media (max-width: 27rem) {
-    html:lang(en) .admin-page-title {
-        padding-right: 0;
-    }
-
-    html:lang(en) .page-help summary {
-        position: static;
-        width: fit-content;
     }
 }
 
@@ -2948,12 +3094,12 @@ tbody tr:hover {
 }
 
 /* 窄屏下每笔记录自带字段名，长价格和交易所名称可在单元格内换行。 */
-@container (max-width: 40rem) {
-    #strategy-content table, #strategy-content tbody {
+@container (max-width: 60rem) {
+    :is(#strategy-content, #records-content, .live-tables) table, :is(#strategy-content, #records-content, .live-tables) tbody {
         display: block;
     }
 
-    #strategy-content thead {
+    :is(#strategy-content, #records-content, .live-tables) thead {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -2961,18 +3107,18 @@ tbody tr:hover {
         clip-path: inset(50%);
     }
 
-    #strategy-content tr {
+    :is(#strategy-content, #records-content, .live-tables) tr {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
         padding: var(--space-4);
         gap: var(--space-3);
     }
 
-    #strategy-content tr + tr {
+    :is(#strategy-content, #records-content, .live-tables) tr + tr {
         border-top: 1px solid var(--separator);
     }
 
-    #strategy-content td {
+    :is(#strategy-content, #records-content, .live-tables) td {
         min-width: 0;
         padding: 0;
         border: 0;
@@ -2981,14 +3127,15 @@ tbody tr:hover {
         overflow-wrap: anywhere;
     }
 
-    #strategy-content td[data-label]::before {
+    :is(#strategy-content, #records-content, .live-tables) td[data-label]::before {
         content: attr(data-label);
         display: block;
         color: var(--label-2);
         font: 500 var(--text-caption-1)/1.6 var(--font);
     }
 
-    #strategy-content td[colspan], #strategy-content td:has(.btn) {
+    :is(#strategy-content, #records-content, .live-tables) td[colspan],
+    :is(#strategy-content, #records-content, .live-tables) td:has(.btn) {
         grid-column: 1 / -1;
     }
 }
@@ -3006,8 +3153,204 @@ tbody tr:hover {
 }
 
 .live-board-heading {
+    justify-content: flex-start;
     margin-bottom: var(--space-3);
 }
+
+/* 实盘和汇总表共用独立的标签区域，键盘与触控选择都只展示一组数据。 */
+.live-tables, .records-panel {
+    container-type: inline-size;
+}
+
+.page-tabs {
+    align-self: flex-start;
+}
+
+.live-board-heading .btn {
+    margin-left: auto;
+}
+
+[role="tabpanel"][hidden], .records-panel [hidden] {
+    display: none;
+}
+
+.record-tabs > button {
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: var(--text-footnote);
+    padding: var(--space-1) var(--space-3);
+}
+
+.record-tabs > button[aria-selected="true"] {
+    background: var(--segment-selected);
+    color: var(--accent-text);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .14);
+}
+
+.record-tabs span {
+    margin-left: var(--space-1);
+    font-variant-numeric: tabular-nums;
+}
+
+.records-heading, .records-summary, .records-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--panel-inset);
+}
+
+.records-heading {
+    border-bottom: 1px solid var(--separator);
+}
+
+#records-filter-toggle {
+    display: none;
+}
+
+#records-tabs {
+    scroll-margin-top: 6rem;
+    max-width: 100%;
+    min-width: 0;
+}
+
+#records-filters {
+    display: grid;
+    align-items: end;
+    grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) auto;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--panel-inset) 0;
+}
+
+#records-filters label {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    font-size: var(--text-footnote);
+    font-weight: 500;
+}
+
+#records-filters :is(select, input), #records-filters .btn, #records-refresh, .records-pagination .btn {
+    min-width: 0;
+    min-height: 44px;
+}
+
+#records-filters :is(select, input) {
+    width: 100%;
+    text-overflow: ellipsis;
+}
+
+.records-summary, .records-pagination, .records-empty, #records-content small {
+    color: var(--label-2);
+    font-size: var(--text-caption-1);
+    font-variant-numeric: tabular-nums;
+}
+
+.records-summary {
+    padding-block: var(--space-3);
+}
+
+.records-pagination {
+    justify-content: center;
+    gap: var(--space-4);
+}
+
+.records-empty {
+    text-align: center;
+    padding: var(--space-6) var(--space-4);
+    font-size: var(--text-body);
+}
+
+#records-content {
+    max-height: none;
+    border-top: 1px solid var(--separator);
+    font-variant-numeric: tabular-nums;
+}
+
+#records-content small, .live-tables small {
+    display: block;
+    color: var(--label-2);
+    font-size: var(--text-caption-1);
+}
+
+#records-content summary {
+    color: var(--accent-text);
+    cursor: pointer;
+    padding-block: var(--space-3);
+}
+
+#records-content td {
+    overflow-wrap: anywhere;
+}
+
+@container (min-width: 60.01rem) {
+    #records-content :is(td, th) {
+        padding: var(--space-3);
+    }
+
+    #records-content td:not(:nth-child(2)) {
+        white-space: nowrap;
+    }
+
+    #records-content :is(small, td > div) {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    #records-content td:nth-child(2) {
+        min-width: 8rem;
+        max-width: 15rem;
+    }
+}
+
+@container (max-width: 52rem) {
+    #records-filter-toggle:not([hidden]) {
+        display: inline-flex;
+        min-height: 44px;
+    }
+
+    #records-filters:not(.expanded) {
+        display: none;
+    }
+
+    #records-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #records-filters label:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .record-tabs {
+        width: 100%;
+    }
+
+    .record-tabs > button {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: 100%;
+        padding-inline: var(--space-2);
+    }
+}
+
+@container (max-width: 60rem) {
+    #records-content td:has(br, div), .live-tables td:has(br) {
+        grid-column: 1 / -1;
+    }
+
+    .records-heading, .records-summary {
+        padding-block: var(--space-3);
+    }
+
+    #records-filters .btn, .records-pagination .btn {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
+
 
 .live-board-heading .panel-title {
     font-size: var(--text-headline);

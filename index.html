@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ArbitrageOS Admin Console v4.0 — 独立企业级系统管理与集群调度后台</title>
-    <link rel="stylesheet" href="/styles.css?v=6.7" />
+    <link rel="stylesheet" href="/styles.css?v=7.0" />
 </head>
 <body>
     <!-- ================= v4.0 Enterprise Admin Authentication Gate ================= -->
@@ -99,142 +99,218 @@
                     <div class="brand-title">ArbitrageOS <span>Admin</span></div>
                 </div>
 
-                <nav id="nav-admin-menu" class="nav-accordion" aria-label="系统管理两级菜单">
-                    <!-- 一级分组 1：策略与量化 -->
-                    <div id="sgrp-strategies" class="nav-group open has-active">
-                        <button type="button" class="nav-group-btn" aria-expanded="true" onclick="toggleSidebarGroup('sgrp-strategies')">
+                <div class="nav-search" role="search" onkeydown="handleMenuSearchKey(event)">
+                    <label class="nav-search-field">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+                        </svg>
+                        <input type="search" id="nav-query" autocomplete="off" enterkeyhint="search" aria-controls="nav-matches"
+                            aria-label="搜索页面和标签" placeholder="搜索页面，如密钥、回滚" oninput="renderMenuMatches()" />
+                    </label>
+                    <div class="visually-hidden" id="nav-query-status" role="status"></div>
+                    <div id="nav-matches" hidden></div>
+                </div>
+                <nav id="nav-admin-menu" class="nav-accordion" aria-label="管理台页面导航">
+                    <div id="sgrp-monitor" class="nav-group open has-active">
+                        <button type="button" class="nav-group-btn" aria-expanded="true" aria-controls="sgrp-monitor-pages"
+                            onclick="toggleSidebarGroup('sgrp-monitor')">
                             <span class="nav-group-label">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                                <span data-i18n="grp_strategies">策略与量化</span>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M3 12h4l3-8 4 16 3-8h4"/>
+                                </svg>
+                                <span class="nav-group-copy">
+                                    <span class="nav-title">实盘监控</span>
+                                    <span class="nav-hint">策略状态、持仓、订单与成交</span>
+                                </span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
-                        <div class="nav-sublist">
+                        <div class="nav-sublist" id="sgrp-monitor-pages">
                             <button type="button" class="nav-sub-btn active" aria-current="page" data-view="adm-live-monitor" onclick="switchView('adm-live-monitor')">
-                                <span data-i18n="nav_live_monitor">实盘运行看板</span>
+                                <span class="nav-title">实盘运行看板</span>
                                 <span id="badge-live-instances" class="nav-count">0</span>
                             </button>
+                            <button type="button" class="nav-sub-btn" data-view="adm-strategy-records" onclick="switchView('adm-strategy-records')">
+                                <span class="nav-title">全部策略明细</span>
+                            </button>
+                            <button type="button" class="nav-sub-btn" data-view="adm-exchange-ledger" onclick="switchView('adm-exchange-ledger')">
+                                <span class="nav-title">交易所账本</span>
+                                <span id="badge-ex-ledger" class="nav-count"></span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="sgrp-strategies" class="nav-group">
+                        <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="sgrp-strategies-pages"
+                            onclick="toggleSidebarGroup('sgrp-strategies')">
+                            <span class="nav-group-label">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                                </svg>
+                                <span class="nav-group-copy">
+                                    <span class="nav-title">策略管理与评估</span>
+                                    <span class="nav-hint">策略配置、信号表现、回测</span>
+                                </span>
+                            </span>
+                            <span class="nav-group-chevron" aria-hidden="true">▸</span>
+                        </button>
+                        <div class="nav-sublist" id="sgrp-strategies-pages">
                             <button type="button" class="nav-sub-btn" data-view="adm-instances" onclick="switchView('adm-instances')">
-                                <span data-i18n="nav_instances">策略列表</span>
+                                <span class="nav-title">策略列表</span>
                                 <span id="badge-instances" class="nav-count">0</span>
                             </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-leaderboard" onclick="switchView('adm-leaderboard')">
-                                <span data-i18n="nav_leaderboard">算法对比榜</span>
+                                <span class="nav-title">算法信号排行</span>
                             </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-quant-ml" onclick="switchView('adm-quant-ml')">
-                                <span data-i18n="nav_quant_ml">AI 模型与验真</span>
-                            </button>
-                            <button type="button" class="nav-sub-btn" data-view="adm-rules" onclick="switchView('adm-rules')">
-                                <span data-i18n="nav_rules">币对白名单</span>
+                                <span class="nav-title">量化模型表现</span>
                             </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-backtest" onclick="switchView('adm-backtest')">
-                                <span data-i18n="nav_backtest">历史回测</span>
+                                <span class="nav-title">历史回测</span>
+                            </button>
+                            <button type="button" class="nav-sub-btn" data-view="adm-wizard" onclick="switchView('adm-wizard')">
+                                <span class="nav-title">模拟演练与模板</span>
                             </button>
                         </div>
                     </div>
-
-                    <!-- 一级分组 2：交易所与币池 -->
                     <div id="sgrp-exchanges" class="nav-group">
-                        <button type="button" class="nav-group-btn" aria-expanded="false" onclick="toggleSidebarGroup('sgrp-exchanges')">
+                        <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="sgrp-exchanges-pages"
+                            onclick="toggleSidebarGroup('sgrp-exchanges')">
                             <span class="nav-group-label">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>
-                                <span data-i18n="grp_exchanges">交易所与币池</span>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>
+                                </svg>
+                                <span class="nav-group-copy">
+                                    <span class="nav-title">交易所与币对</span>
+                                    <span class="nav-hint">账户密钥、币对规则、行情订阅</span>
+                                </span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
-                        <div class="nav-sublist">
+                        <div class="nav-sublist" id="sgrp-exchanges-pages">
                             <button type="button" class="nav-sub-btn" data-view="adm-accounts" onclick="switchView('adm-accounts')">
-                                <span data-i18n="nav_accounts">交易所账户</span>
+                                <span class="nav-title">交易所账户与密钥</span>
                                 <span id="badge-accounts" class="nav-count">0</span>
                             </button>
-                            <button type="button" class="nav-sub-btn" data-view="adm-exchange-ledger" onclick="switchView('adm-exchange-ledger')">
-                                <span data-i18n="nav_exchange_ledger">交易所订单与仓位</span>
-                                <span id="badge-ex-ledger" class="nav-count">0</span>
-                            </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-catalog" onclick="switchView('adm-catalog')">
-                                <span data-i18n="nav_catalog">币对同步矩阵</span>
+                                <span class="nav-title">币对上架目录</span>
                             </button>
-                            <button type="button" class="nav-sub-btn" data-view="adm-wallets" onclick="switchView('adm-wallets')">
-                                <span data-i18n="nav_wallets">单币充提开关</span>
+                            <button type="button" class="nav-sub-btn" data-view="adm-rules" onclick="switchView('adm-rules')">
+                                <span class="nav-title">币对白名单</span>
                             </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-precision" onclick="switchView('adm-precision')">
-                                <span data-i18n="nav_precision">交易精度查询</span>
+                                <span class="nav-title">交易精度查询</span>
+                            </button>
+                            <button type="button" class="nav-sub-btn" data-view="adm-subscriptions" onclick="switchView('adm-subscriptions')">
+                                <span class="nav-title">行情订阅</span>
                             </button>
                         </div>
                     </div>
-
-                    <!-- 一级分组 3：资金与对冲 -->
                     <div id="sgrp-capital" class="nav-group">
-                        <button type="button" class="nav-group-btn" aria-expanded="false" onclick="toggleSidebarGroup('sgrp-capital')">
+                        <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="sgrp-capital-pages"
+                            onclick="toggleSidebarGroup('sgrp-capital')">
                             <span class="nav-group-label">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5-5 5 5"/><path d="M17 14l-5 5-5-5"/></svg>
-                                <span data-i18n="grp_capital">资金与对冲</span>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M7 10l5-5 5 5"/><path d="M17 14l-5 5-5-5"/>
+                                </svg>
+                                <span class="nav-group-copy">
+                                    <span class="nav-title">资金与对冲</span>
+                                    <span class="nav-hint">充提、划转、持仓操作、对冲</span>
+                                </span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
-                        <div class="nav-sublist">
+                        <div class="nav-sublist" id="sgrp-capital-pages">
+                            <button type="button" class="nav-sub-btn" data-view="adm-wallets" onclick="switchView('adm-wallets')">
+                                <span class="nav-title">币种充提状态</span>
+                            </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-treasury" onclick="switchView('adm-treasury')">
-                                <span data-i18n="nav_treasury">跨所资金划转</span>
+                                <span class="nav-title">资金与持仓操作</span>
                             </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-hedge" onclick="switchView('adm-hedge')">
-                                <span data-i18n="nav_hedge">现货底仓对冲</span>
+                                <span class="nav-title">现货底仓对冲</span>
                             </button>
                         </div>
                     </div>
-
-                    <!-- 一级分组 4：风控与通知 -->
                     <div id="sgrp-risk" class="nav-group">
-                        <button type="button" class="nav-group-btn" aria-expanded="false" onclick="toggleSidebarGroup('sgrp-risk')">
+                        <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="sgrp-risk-pages"
+                            onclick="toggleSidebarGroup('sgrp-risk')">
                             <span class="nav-group-label">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                                <span data-i18n="grp_risk">风控与通知</span>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                </svg>
+                                <span class="nav-group-copy">
+                                    <span class="nav-title">风控与通知</span>
+                                    <span class="nav-hint">交易限额、紧急隔离、告警渠道</span>
+                                </span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
-                        <div class="nav-sublist">
+                        <div class="nav-sublist" id="sgrp-risk-pages">
                             <button type="button" class="nav-sub-btn" data-view="adm-risk" onclick="switchView('adm-risk')">
-                                <span data-i18n="nav_risk">日常风控限额</span>
+                                <span class="nav-title">日常交易限额</span>
                             </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-ceiling" onclick="switchView('adm-ceiling')">
-                                <span data-i18n="nav_ceiling">最高安全红线</span>
+                                <span class="nav-title">风控上限与隔离</span>
                             </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-alerts" onclick="switchView('adm-alerts')">
-                                <span data-i18n="nav_alerts">消息告警通知</span>
+                                <span class="nav-title">告警通知设置</span>
                             </button>
                         </div>
                     </div>
-
-                    <!-- 一级分组 5：系统与运维 -->
-                    <div id="sgrp-system" class="nav-group">
-                        <button type="button" class="nav-group-btn" aria-expanded="false" onclick="toggleSidebarGroup('sgrp-system')">
+                    <div id="sgrp-nodes" class="nav-group">
+                        <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="sgrp-nodes-pages"
+                            onclick="toggleSidebarGroup('sgrp-nodes')">
                             <span class="nav-group-label">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/></svg>
-                                <span data-i18n="grp_system">系统与运维</span>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.5M7 17h.5"/>
+                                </svg>
+                                <span class="nav-group-copy">
+                                    <span class="nav-title">节点与性能</span>
+                                    <span class="nav-hint">节点延迟、策略分配、压测</span>
+                                </span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
-                        <div class="nav-sublist">
+                        <div class="nav-sublist" id="sgrp-nodes-pages">
                             <button type="button" class="nav-sub-btn" data-view="adm-fleet" onclick="switchView('adm-fleet')">
-                                <span data-i18n="nav_fleet">执行节点状态</span>
+                                <span class="nav-title">执行节点状态</span>
                                 <span id="badge-adm-workers" class="nav-count">0</span>
                             </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-placement" onclick="switchView('adm-placement')">
-                                <span data-i18n="nav_placement">策略节点分配</span>
-                            </button>
-                            <button type="button" class="nav-sub-btn" data-view="adm-subscriptions" onclick="switchView('adm-subscriptions')">
-                                <span data-i18n="nav_subscriptions">行情订阅设置</span>
+                                <span class="nav-title">策略节点分配</span>
                             </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-cluster" onclick="switchView('adm-cluster')">
-                                <span data-i18n="nav_cluster">分片与压测</span>
+                                <span class="nav-title">计算分片与压测</span>
                             </button>
+                        </div>
+                    </div>
+                    <div id="sgrp-system" class="nav-group">
+                        <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="sgrp-system-pages"
+                            onclick="toggleSidebarGroup('sgrp-system')">
+                            <span class="nav-group-label">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/>
+                                </svg>
+                                <span class="nav-group-copy">
+                                    <span class="nav-title">系统管理</span>
+                                    <span class="nav-hint">登录权限、配置快照、操作审计</span>
+                                </span>
+                            </span>
+                            <span class="nav-group-chevron" aria-hidden="true">▸</span>
+                        </button>
+                        <div class="nav-sublist" id="sgrp-system-pages">
                             <button type="button" class="nav-sub-btn" data-view="adm-users" onclick="switchView('adm-users')">
-                                <span data-i18n="nav_users">账号与权限</span>
+                                <span class="nav-title">用户与权限</span>
                             </button>
                             <button type="button" class="nav-sub-btn" data-view="adm-system" onclick="switchView('adm-system')">
-                                <span data-i18n="nav_system">备份与审计</span>
-                            </button>
-                            <button type="button" class="nav-sub-btn" data-view="adm-wizard" onclick="switchView('adm-wizard')">
-                                <span data-i18n="nav_wizard">模拟演练台</span>
+                                <span class="nav-title">配置与审计</span>
                             </button>
                         </div>
                     </div>
@@ -288,12 +364,11 @@
             </header>
 
             <div id="admin-breadcrumb-bar" class="admin-page-header">
-                <div id="adm-breadcrumb-path" class="visually-hidden">策略与量化 / 实盘运行看板</div>
-                <h1 id="adm-page-title" class="admin-page-title">实盘运行看板</h1>
-                <details class="page-help">
-                    <summary>页面说明</summary>
-                    <p id="adm-page-desc" class="admin-page-desc">实时查看当前运行中的正式实盘与小额试跑策略：节点与交易所延迟、双所余额、盘口差价距开单门槛进度及每一笔真实成交。</p>
-                </details>
+                <div class="page-heading">
+                    <span id="adm-breadcrumb-path" class="page-category">实盘监控</span>
+                    <h1 id="adm-page-title" class="admin-page-title" tabindex="-1">实盘运行看板</h1>
+                </div>
+                <p id="adm-page-desc" class="admin-page-desc">查看实盘和小额试跑策略的运行状态、节点延迟和开单进度。</p>
             </div>
 
             <div id="cb-banner" class="banner" role="alert">
@@ -318,8 +393,15 @@
                 </section>
 
                 <section id="view-adm-wizard" class="view-pane">
-                    <!-- v4.0 Executive Cluster Status & Paper-Mode Operations Bar -->
-                    <div class="panel">
+                    <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="模拟演练与模板" onkeydown="moveRecordTab(event)">
+                        <button type="button" role="tab" id="adm-wizard-tab-drills" aria-selected="true" tabindex="0"
+                            aria-controls="adm-wizard-drills" onclick="selectDataTab(this)">模拟演练</button>
+                        <button type="button" role="tab" id="adm-wizard-tab-templates" aria-selected="false" tabindex="-1"
+                            aria-controls="adm-wizard-templates" onclick="selectDataTab(this)">策略模板</button>
+                        <button type="button" role="tab" id="adm-wizard-tab-guide" aria-selected="false" tabindex="-1"
+                            aria-controls="adm-wizard-guide" onclick="selectDataTab(this)">配置引导</button>
+                    </div>
+                    <div class="panel" id="adm-wizard-drills" role="tabpanel" aria-labelledby="adm-wizard-tab-drills" tabindex="0">
                         <div class="panel-header">
                             <span class="panel-title">集群概况</span>
                         </div>
@@ -354,57 +436,45 @@
                                 <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="injectScenario('frozen_wallet_trap')">测试假差价拦截</button>
                             </div>
                         </div>
-                        <div class="toolbar">
-                            <span class="panel-title">资金与持仓</span>
-                            <div class="topbar-controls">
-                                <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="settleFundingCycle()">结算一次资金费</button>
-                                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeAllPositions()">一键全部平仓</button>
-                                <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="sweepDust()">一键归集碎币</button>
-                            </div>
-                        </div>
                     </div>
 
-                    <div class="grid-3">
-                        <div class="step-card">
-                            <div>
-                                <span class="tag tag-cyan">第 1 步 · 配置交易所账号</span>
-                                <h3>添加 Binance / OKX / Bybit / AstralX / Hotcoin 账户</h3>
-                                <p class="muted">设置您使用的是模拟盘还是实盘 API Key、普通账户还是统一保证金账户 (UTA)，以及您的手续费折扣。</p>
-                            </div>
-                            <button type="button" class="btn btn-admin" onclick="switchView('adm-accounts')">去配置交易所账户 →</button>
-                        </div>
-                        <div class="step-card">
-                            <div>
-                                <span class="tag tag-cyan">第 2 步 · 选择套利币对与深度</span>
-                                <h3>决定只跑哪些币、用哪些交易所</h3>
-                                <p class="muted">比如设置 BTC 只用一档极速行情、ARB 山寨币只在币安和 Bybit 之间跑并用 20 档深度防滑点。没开启的币自动不订阅。</p>
-                            </div>
-                            <button type="button" class="btn btn-tinted" onclick="switchView('adm-rules')">去设置套利币对 →</button>
-                        </div>
-                        <div class="step-card">
-                            <div>
-                                <span class="tag tag-cyan">第 3 步 · 选择并启动套利策略</span>
-                                <h3>开启搬砖 / 吃资金费率 / 三角套利</h3>
-                                <p class="muted">支持一键套用成熟模板。建议新策略先选「模拟试跑（只算收益不真下单）」，观察赚钱后再切「正式运行」。</p>
-                            </div>
-                            <button type="button" class="btn btn-tinted" onclick="switchView('adm-instances')">去管理套利策略 →</button>
-                        </div>
-                    </div>
-
-                    <div class="panel">
-                        <div class="panel-header">
-                            <span class="panel-title">常用套利方案模板（点击即可一键添加到您的策略列表中）</span>
-                        </div>
+                    <div class="panel" id="adm-wizard-templates" role="tabpanel" aria-labelledby="adm-wizard-tab-templates" tabindex="0" hidden>
                         <div class="panel-body"><div id="presets-grid" class="grid-2"></div></div>
+                    </div>
+
+                    <div class="grid-3" id="adm-wizard-guide" role="tabpanel" aria-labelledby="adm-wizard-tab-guide" tabindex="0" hidden>
+                        <div class="step-card">
+                            <div>
+                                <span class="tag tag-cyan">第 1 步</span>
+                                <h3>连接交易所</h3>
+                                <p class="muted">配置账户和 API 密钥，核对访问结果和手续费。</p>
+                            </div>
+                            <button type="button" class="btn btn-tinted" onclick="switchView('adm-accounts')">交易所账户与密钥 →</button>
+                        </div>
+                        <div class="step-card">
+                            <div>
+                                <span class="tag tag-cyan">第 2 步</span>
+                                <h3>选择币对</h3>
+                                <p class="muted">指定每个币对可用的交易所账户、交易方向和单笔上限。</p>
+                            </div>
+                            <button type="button" class="btn btn-tinted" onclick="switchView('adm-rules')">币对白名单 →</button>
+                        </div>
+                        <div class="step-card">
+                            <div>
+                                <span class="tag tag-cyan">第 3 步</span>
+                                <h3>配置策略</h3>
+                                <p class="muted">选择策略和运行模式，核对参数后再启动。</p>
+                            </div>
+                            <button type="button" class="btn btn-tinted" onclick="switchView('adm-instances')">策略列表 →</button>
+                        </div>
                     </div>
                 </section>
 
-                <!-- 2.1 交易所与行情 -> 交易所账户管理 -->
                 <section id="view-adm-accounts" class="view-pane">
                     <div class="panel">
                         <div class="toolbar">
                             <div class="toolbar-left" style="flex-wrap:wrap;gap:10px;">
-                                <select id="filter-acc-ex" class="role-select" onchange="renderAccountsTable(latestState?.accounts || [])">
+                                <select id="filter-acc-ex" class="role-select" onchange="renderActiveView(latestState || {}, true)">
                                     <option value="all">全部交易所</option>
                                     <option value="binance">仅看 Binance (币安)</option>
                                     <option value="okx">仅看 OKX (欧易)</option>
@@ -420,7 +490,20 @@
                         <div class="panel-body flush table-scroll">
                             <table>
                                 <thead>
-                                    <tr><th>账户标识</th><th>账户名称 / 交易所</th><th>当前环境</th><th>密钥状态</th><th>账户模式</th><th>手续费优惠说明</th><th class="num">现货手续费 (挂单/吃单)</th><th class="num">合约吃单费</th><th>推荐地区</th><th>网络与时间同步</th><th>操作</th></tr>
+                                    <tr>
+                                        <th>账户名称 / 交易所</th>
+                                        <th>密钥访问</th>
+                                        <th>账户标识</th>
+                                        <th>当前环境</th>
+                                        <th>密钥配置</th>
+                                        <th>账户模式</th>
+                                        <th>手续费优惠说明</th>
+                                        <th class="num">现货手续费 (挂单/吃单)</th>
+                                        <th class="num">合约吃单费</th>
+                                        <th>推荐地区</th>
+                                        <th>网络与时间同步</th>
+                                        <th>操作</th>
+                                    </tr>
                                 </thead>
                                 <tbody id="accounts-tbody"></tbody>
                             </table>
@@ -428,7 +511,6 @@
                     </div>
                 </section>
 
-                <!-- 2.2 交易所与行情 -> 行情深度与订阅 -->
                 <section id="view-adm-subscriptions" class="view-pane">
                     <div class="panel">
                         <div class="panel-header"><span class="panel-title">第一步：选择全局默认盘口行情深度（点击卡片选择）</span></div>
@@ -499,7 +581,6 @@
                     </details>
                 </section>
 
-                <!-- 2.1b 交易所与币池 -> 交易所订单与仓位（从真实交易所同步回来的委托单、成交明细与合约持仓） -->
                 <section id="view-adm-exchange-ledger" class="view-pane">
                     <div class="panel-stack">
                         <div class="kpi-strip-4">
@@ -529,8 +610,8 @@
                             <div class="toolbar">
                                 <div class="toolbar-left" style="flex-wrap:wrap;gap:8px;">
                                     <div id="adm-exl-seg" class="inline-seg" role="group" aria-label="交易所账本模块筛选">
-                                        <button type="button" class="active" data-sec="all" aria-pressed="true" onclick="setAdminLedgerSection('all')">全部模块</button>
-                                        <button type="button" data-sec="positions" aria-pressed="false" onclick="setAdminLedgerSection('positions')">实时仓位</button>
+                                        <button type="button" data-sec="all" aria-pressed="false" onclick="setAdminLedgerSection('all')">全部模块</button>
+                                        <button type="button" class="active" data-sec="positions" aria-pressed="true" onclick="setAdminLedgerSection('positions')">实时仓位</button>
                                         <button type="button" data-sec="orders" aria-pressed="false" onclick="setAdminLedgerSection('orders')">委托订单</button>
                                         <button type="button" data-sec="trades" aria-pressed="false" onclick="setAdminLedgerSection('trades')">成交记录</button>
                                     </div>
@@ -632,7 +713,6 @@
                     </div>
                 </section>
 
-                <!-- 2.2 交易所与币池 -> 币对同步矩阵 -->
                 <section id="view-adm-catalog" class="view-pane">
                     <div id="panel-venue-sync-center" class="panel">
                         <div class="panel-header">
@@ -677,7 +757,6 @@
                     </div>
                 </section>
 
-                <!-- 2.3 交易所与币池 -> 单币充提开关（独立单页） -->
                 <section id="view-adm-wallets" class="view-pane">
                     <div id="panel-asset-wallets" class="panel">
                         <div class="toolbar">
@@ -713,7 +792,6 @@
                     </div>
                 </section>
 
-                <!-- 2.4 交易所与币池 -> 交易精度查询（独立单页） -->
                 <section id="view-adm-precision" class="view-pane">
                     <div class="panel">
                         <div class="toolbar">
@@ -754,7 +832,6 @@
                     </div>
                 </section>
 
-                <!-- 3.1 套利规则与策略 -> 套利币对管理 -->
                 <section id="view-adm-rules" class="view-pane">
                     <div class="panel">
                         <div class="toolbar">
@@ -779,7 +856,6 @@
                     </div>
                 </section>
 
-                <!-- 1.0 策略与量化 -> 实盘运行看板（默认首屏：直观看清每套实盘策略的节点、差价进度、双所资金与成交流水） -->
                 <section id="view-adm-live-monitor" class="view-pane active">
                     <div class="panel-stack">
                         <div class="kpi-strip-4">
@@ -811,23 +887,31 @@
                             <div class="live-board-heading">
                                 <h2 class="panel-title">策略监控</h2>
                                 <span id="adm-lm-mode-tag" class="tag"></span>
+                                <button type="button" class="btn btn-tinted" onclick="switchView('adm-strategy-records')">全部策略明细 →</button>
                             </div>
                             <div id="adm-live-cards-grid" class="live-strat-grid"></div>
                         </div>
 
-                        <div class="panel">
+                        <div class="panel live-tables">
                             <div class="panel-header">
-                                <div>
-                                    <span class="panel-title">对冲持仓</span>
-                                    <span id="adm-live-pos-meta" class="panel-meta" style="margin-left:8px;">0 个在途对冲仓位</span>
+                                <div class="inline-seg record-tabs" role="tablist" aria-label="实盘明细" onkeydown="moveRecordTab(event)">
+                                    <button type="button" id="live-tab-positions" role="tab" aria-selected="true" tabindex="0"
+                                        aria-controls="live-positions" onclick="selectDataTab(this)">
+                                        对冲持仓 <span id="adm-live-pos-meta">0</span>
+                                    </button>
+                                    <button type="button" id="live-tab-executions" role="tab" aria-selected="false" tabindex="-1"
+                                        aria-controls="live-executions" onclick="selectDataTab(this)">
+                                        成交与回滚 <span id="adm-live-exec-meta">0</span>
+                                    </button>
                                 </div>
                                 <button type="button" class="btn btn-xs btn-tinted" onclick="switchView('adm-exchange-ledger')">交易所账本 →</button>
                             </div>
-                            <div class="panel-body flush table-scroll">
+                            <div class="panel-body flush table-scroll" id="live-positions" role="tabpanel"
+                                aria-labelledby="live-tab-positions" tabindex="0">
                                 <table>
                                     <thead>
                                         <tr>
-                                            <th>持仓币对 / 策略</th>
+                                            <th>持仓币对 / 交易所</th>
                                             <th>多头腿 (交易所 / 开仓价 → 现价)</th>
                                             <th>空头腿 (交易所 / 开仓价 → 现价)</th>
                                             <th class="num">名义本金</th>
@@ -839,17 +923,8 @@
                                     <tbody id="adm-live-positions-tbody"></tbody>
                                 </table>
                             </div>
-                        </div>
-
-                        <details class="apple-disclosure">
-                            <summary class="apple-disclosure-summary">
-                                <span class="apple-disclosure-title-wrap">
-                                    <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
-                                    成交与回滚
-                                </span>
-                                <span id="adm-live-exec-meta" class="panel-meta"></span>
-                            </summary>
-                            <div class="panel-body flush table-scroll">
+                            <div class="panel-body flush table-scroll" id="live-executions" role="tabpanel"
+                                aria-labelledby="live-tab-executions" tabindex="0" hidden>
                                 <table>
                                     <thead>
                                         <tr>
@@ -865,15 +940,45 @@
                                     <tbody id="adm-live-execs-tbody"></tbody>
                                 </table>
                             </div>
-                        </details>
+                        </div>
                     </div>
                 </section>
 
-                <!-- 1.1 策略与量化 -> 策略列表（实盘策略自动置顶，支持任意策略一键查看实况） -->
+                <section id="view-adm-strategy-records" class="view-pane">
+                    <div class="panel records-panel">
+                        <div class="records-heading">
+                            <div id="records-tabs" class="inline-seg record-tabs" role="tablist" aria-label="策略明细" onkeydown="moveRecordTab(event)"></div>
+                            <button id="records-filter-toggle" type="button" class="btn" aria-controls="records-filters"
+                                aria-expanded="false" onclick="toggleRecordFilters()">筛选</button>
+                            <button id="records-refresh" type="button" class="btn btn-tinted" onclick="refreshStrategyRecords()">刷新</button>
+                        </div>
+                        <form id="records-filters" role="search" onsubmit="event.preventDefault()" oninput="filterStrategyRecords()">
+                            <label><span>策略</span><select id="records-strategy" class="role-select"></select></label>
+                            <label><span>交易所</span><select id="records-venue" class="role-select"></select></label>
+                            <label><span id="records-query-label">币对</span><input id="records-query" class="search-input" type="search" autocomplete="off" /></label>
+                            <label><span id="records-status-label">状态</span><select id="records-status" class="role-select"></select></label>
+                            <button type="button" class="btn" onclick="clearRecordFilters()">重置筛选</button>
+                        </form>
+                        <div class="records-summary">
+                            <span id="records-total" role="status"></span>
+                            <span id="records-time"></span>
+                        </div>
+                        <div id="records-content" role="tabpanel" tabindex="0" class="table-scroll"></div>
+                        <div class="records-pagination" id="records-pages" hidden>
+                            <button class="btn" type="button" id="records-prev" onclick="pageStrategyRecords(-1)">上一页</button>
+                            <span id="records-index"></span>
+                            <button class="btn" type="button" id="records-next" onclick="pageStrategyRecords(1)">下一页</button>
+                        </div>
+                    </div>
+                </section>
+
                 <section id="view-adm-instances" class="view-pane">
                     <div class="panel">
                         <div class="toolbar">
-                            <button type="button" class="btn btn-tinted" onclick="switchView('adm-live-monitor')">实盘运行看板 →</button>
+                            <div class="toolbar-left">
+                                <button type="button" class="btn btn-tinted" onclick="switchView('adm-strategy-records')">全部策略明细 →</button>
+                                <button type="button" class="btn" onclick="switchView('adm-live-monitor')">实盘运行看板 →</button>
+                            </div>
                             <div class="topbar-controls">
                                 <button type="button" class="btn" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 策略原理</button>
                                 <button type="button" class="btn btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">部署 14 套影子策略</button>
@@ -884,7 +989,6 @@
                     </div>
                 </section>
 
-                <!-- 1.2 策略与量化 -> 算法对比榜（独立单页） -->
                 <section id="view-adm-leaderboard" class="view-pane">
                     <div class="panel" id="adm-algo-leaderboard-panel">
                         <div class="toolbar">
@@ -916,7 +1020,6 @@
                     </div>
                 </section>
 
-                <!-- 1.3 策略与量化 -> AI 模型与验真（独立单页） -->
                 <section id="view-adm-quant-ml" class="view-pane">
                     <div id="adm-quant-feature-panel" style="display:flex;flex-direction:column;gap:20px;">
                         <div class="kpi-strip-4">
@@ -973,7 +1076,6 @@
                     </div>
                 </section>
 
-                <!-- 1.5 策略与量化 -> 历史回测 -->
                 <section id="view-adm-backtest" class="view-pane">
                     <div class="panel">
                         <div class="panel-body">
@@ -1024,9 +1126,18 @@
                     </div>
                 </section>
 
-                <!-- 4.1 资金与对冲管理 -> 跨所资金与划转 -->
                 <section id="view-adm-treasury" class="view-pane">
-                    <div class="panel">
+                    <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="资金与持仓操作" onkeydown="moveRecordTab(event)">
+                        <button type="button" role="tab" id="adm-treasury-tab-transfer" aria-selected="true" tabindex="0"
+                            aria-controls="adm-treasury-transfer" onclick="selectDataTab(this)">资金划转</button>
+                        <button type="button" role="tab" id="adm-treasury-tab-history" aria-selected="false" tabindex="-1"
+                            aria-controls="adm-treasury-history" onclick="selectDataTab(this)">划转记录</button>
+                        <button type="button" role="tab" id="adm-treasury-tab-vault" aria-selected="false" tabindex="-1"
+                            aria-controls="panel-hlp-vault" onclick="selectDataTab(this)">HLP 金库</button>
+                        <button type="button" role="tab" id="adm-treasury-tab-positions" aria-selected="false" tabindex="-1"
+                            aria-controls="adm-treasury-positions" onclick="selectDataTab(this)">持仓与结算</button>
+                    </div>
+                    <div class="panel" id="adm-treasury-transfer" role="tabpanel" aria-labelledby="adm-treasury-tab-transfer" tabindex="0">
                         <div class="panel-header"><span class="panel-title">发起跨交易所资金调拨</span></div>
                         <div class="panel-body">
                             <div class="form-grid">
@@ -1074,7 +1185,7 @@
                         </div>
                     </div>
 
-                    <div class="panel" id="panel-hlp-vault">
+                    <div class="panel" id="panel-hlp-vault" role="tabpanel" aria-labelledby="adm-treasury-tab-vault" tabindex="0" hidden>
                         <div class="panel-header">
                             <div>
                                 <span class="panel-title">Hyperliquid 官方做市金库 (HLP Vault · 被动做市清算分红)</span>
@@ -1152,7 +1263,7 @@
                         </div>
                     </div>
 
-                    <div class="panel">
+                    <div class="panel" id="adm-treasury-history" role="tabpanel" aria-labelledby="adm-treasury-tab-history" tabindex="0" hidden>
                         <div class="panel-header">
                             <span class="panel-title">跨所划转在途记录与账户余额核对</span>
                             <button class="btn btn-xs" onclick="runLedgerReconcile()">核对本地账本与交易所余额是否一致</button>
@@ -1164,9 +1275,29 @@
                             </table>
                         </div>
                     </div>
+
+                    <div class="panel-stack" id="adm-treasury-positions" role="tabpanel" aria-labelledby="adm-treasury-tab-positions" tabindex="0" hidden>
+                        <div class="panel">
+                            <div class="toolbar">
+                                <span class="panel-title">资金费与碎币</span>
+                                <div class="topbar-controls">
+                                    <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="settleFundingCycle()">结算一次资金费</button>
+                                    <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="sweepDust()">一键归集碎币</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel">
+                            <div class="toolbar">
+                                <div>
+                                    <h3 class="panel-title">全部永续仓位平仓</h3>
+                                    <p class="muted">实盘模式会按市价平掉 Binance 和 Hyperliquid 的全部永续仓位。所有模式都会归档本地持仓。</p>
+                                </div>
+                                <button type="button" class="btn btn-danger" data-perm="strategy_edit" onclick="closeAllPositions()">一键全部平仓</button>
+                            </div>
+                        </div>
+                    </div>
                 </section>
 
-                <!-- 4.2 资金与对冲管理 -> 现货底仓保值对冲 -->
                 <section id="view-adm-hedge" class="view-pane">
                     <div class="panel">
                         <div class="panel-header">
@@ -1185,7 +1316,6 @@
                     </div>
                 </section>
 
-                <!-- 4.1 风控与通知 -> 日常风控限额（独立单页） -->
                 <section id="view-adm-risk" class="view-pane">
                     <div class="panel">
                         <div class="panel-body">
@@ -1230,7 +1360,6 @@
                     </div>
                 </section>
 
-                <!-- 4.2 风控与通知 -> 最高安全红线（独立单页） -->
                 <section id="view-adm-ceiling" class="view-pane">
                     <div class="panel">
                         <div class="toolbar">
@@ -1282,7 +1411,6 @@
                     </div>
                 </section>
 
-                <!-- 5.2 风控与消息通知 -> 消息通知设置 -->
                 <section id="view-adm-alerts" class="view-pane">
                     <div class="panel">
                         <div class="panel-header">
@@ -1320,7 +1448,6 @@
                     </div>
                 </section>
 
-                <!-- 5.1 系统与运维 -> 执行节点状态（独立单页） -->
                 <section id="view-adm-fleet" class="view-pane">
                     <div class="panel">
                         <div class="toolbar">
@@ -1345,9 +1472,14 @@
                     </div>
                 </section>
 
-                <!-- 5.2 系统与运维 -> 策略节点分配（独立单页） -->
                 <section id="view-adm-placement" class="view-pane">
-                    <div class="panel">
+                    <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="节点分配 / 迁移记录" onkeydown="moveRecordTab(event)">
+                        <button type="button" role="tab" id="adm-placement-tab-assign" aria-selected="true" tabindex="0"
+                            aria-controls="adm-placement-assign" onclick="selectDataTab(this)">节点分配</button>
+                        <button type="button" role="tab" id="adm-placement-tab-migrations" aria-selected="false" tabindex="-1"
+                            aria-controls="adm-placement-migrations" onclick="selectDataTab(this)">迁移记录</button>
+                    </div>
+                    <div class="panel" id="adm-placement-assign" role="tabpanel" aria-labelledby="adm-placement-tab-assign" tabindex="0">
                         <div class="toolbar">
                             <span class="panel-meta">支持将策略固定到指定机器，或按「离目标交易所延迟最低 / 负载最轻」自动分配</span>
                         </div>
@@ -1360,30 +1492,28 @@
                             </table>
                         </div>
                     </div>
-
-                    <details class="apple-disclosure">
-                        <summary class="apple-disclosure-summary">
-                            <span class="apple-disclosure-title-wrap">
-                                <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
-                                <span>查看历史故障漂移与热迁移审计记录</span>
-                            </span>
-                        </summary>
-                        <div class="apple-disclosure-inner">
-                            <div class="panel-body flush table-scroll">
-                                <table>
-                                    <thead>
-                                        <tr><th>时间</th><th>策略实例</th><th>迁出节点 → 接管节点</th><th class="num">新 Fencing Epoch</th><th>触发原因</th></tr>
-                                    </thead>
-                                    <tbody id="adm-fleet-failovers-tbody"></tbody>
-                                </table>
-                            </div>
+                    <div class="panel" id="adm-placement-migrations" role="tabpanel" aria-labelledby="adm-placement-tab-migrations" tabindex="0" hidden>
+                        <div class="panel-body flush table-scroll">
+                            <table>
+                                <thead>
+                                    <tr><th>时间</th><th>策略实例</th><th>迁出节点 → 接管节点</th><th class="num">新 Fencing Epoch</th><th>触发原因</th></tr>
+                                </thead>
+                                <tbody id="adm-fleet-failovers-tbody"></tbody>
+                            </table>
                         </div>
-                    </details>
+                    </div>
                 </section>
 
-                <!-- 5.4 系统与运维 -> 分片与压测 -->
                 <section id="view-adm-cluster" class="view-pane">
-                    <div class="grid-2">
+                    <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="分片与压测 / 策略沙箱 / 分片队列" onkeydown="moveRecordTab(event)">
+                        <button type="button" role="tab" id="adm-cluster-tab-controls" aria-selected="true" tabindex="0"
+                            aria-controls="adm-cluster-controls" onclick="selectDataTab(this)">分片与压测</button>
+                        <button type="button" role="tab" id="adm-cluster-tab-sandboxes" aria-selected="false" tabindex="-1"
+                            aria-controls="adm-cluster-sandboxes" onclick="selectDataTab(this)">策略沙箱</button>
+                        <button type="button" role="tab" id="adm-cluster-tab-shards" aria-selected="false" tabindex="-1"
+                            aria-controls="adm-cluster-shards" onclick="selectDataTab(this)">分片队列</button>
+                    </div>
+                    <div class="grid-2" id="adm-cluster-controls" role="tabpanel" aria-labelledby="adm-cluster-tab-controls" tabindex="0">
                         <div class="panel">
                             <div class="panel-header"><span class="panel-title">在线弹性调整策略计算分片数</span></div>
                             <div class="panel-body">
@@ -1438,38 +1568,55 @@
                             </div>
                         </div>
                     </div>
-
-                    <details class="apple-disclosure">
-                        <summary class="apple-disclosure-summary">
-                            <span class="apple-disclosure-title-wrap">
-                                <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
-                                <span>展开策略隔离沙箱与各分片队列监控明细</span>
-                            </span>
-                        </summary>
-                        <div class="apple-disclosure-inner">
-                            <div class="panel-body flush table-scroll">
-                                <table>
-                                    <thead>
-                                        <tr><th>策略沙箱 ID</th><th>策略引擎名称</th><th>运行状态</th><th class="num">累计安全执行</th><th class="num">捕获崩溃次数</th><th class="num">超时告警</th><th class="num">单次耗时 (当前 / 峰值 / 预算)</th><th>最近异常信息</th><th>容灾演练与操作</th></tr>
-                                    </thead>
-                                    <tbody id="adm-sandboxes-tbody"></tbody>
-                                </table>
-                            </div>
-                            <div class="panel-body flush table-scroll" style="border-top:0.5px solid var(--separator);">
-                                <table>
-                                    <thead>
-                                        <tr><th>分片 ID</th><th class="num">负责币对数</th><th class="num">当前待处理队列</th><th class="num">累计排空批次</th><th class="num">累计评估行情</th><th class="num">自动合并丢弃过时旧行情</th><th class="num">最近单批耗时</th><th class="num">历史峰值耗时</th></tr>
-                                    </thead>
-                                    <tbody id="adm-shards-tbody"></tbody>
-                                </table>
-                            </div>
+                    <div class="panel" id="adm-cluster-sandboxes" role="tabpanel" aria-labelledby="adm-cluster-tab-sandboxes" tabindex="0" hidden>
+                        <div class="panel-body flush table-scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>策略沙箱 ID</th>
+                                        <th>策略引擎名称</th>
+                                        <th>运行状态</th>
+                                        <th class="num">累计安全执行</th>
+                                        <th class="num">捕获崩溃次数</th>
+                                        <th class="num">超时告警</th>
+                                        <th class="num">单次耗时 (当前 / 峰值 / 预算)</th>
+                                        <th>最近异常信息</th>
+                                        <th>容灾演练与操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adm-sandboxes-tbody"></tbody>
+                            </table>
                         </div>
-                    </details>
+                    </div>
+                    <div class="panel" id="adm-cluster-shards" role="tabpanel" aria-labelledby="adm-cluster-tab-shards" tabindex="0" hidden>
+                        <div class="panel-body flush table-scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>分片 ID</th>
+                                        <th class="num">负责币对数</th>
+                                        <th class="num">当前待处理队列</th>
+                                        <th class="num">累计排空批次</th>
+                                        <th class="num">累计评估行情</th>
+                                        <th class="num">自动合并丢弃过时旧行情</th>
+                                        <th class="num">最近单批耗时</th>
+                                        <th class="num">历史峰值耗时</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adm-shards-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
                 </section>
 
-                <!-- 5.5 系统与运维 -> 账号与权限（去噪后单页单主表） -->
                 <section id="view-adm-users" class="view-pane">
-                    <div class="panel">
+                    <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="系统账号 / 在线会话" onkeydown="moveRecordTab(event)">
+                        <button type="button" role="tab" id="adm-users-tab-accounts" aria-selected="true" tabindex="0"
+                            aria-controls="adm-users-accounts" onclick="selectDataTab(this)">系统账号</button>
+                        <button type="button" role="tab" id="adm-users-tab-sessions" aria-selected="false" tabindex="-1"
+                            aria-controls="adm-users-sessions" onclick="selectDataTab(this)">在线会话</button>
+                    </div>
+                    <div class="panel" id="adm-users-accounts" role="tabpanel" aria-labelledby="adm-users-tab-accounts" tabindex="0">
                         <div class="toolbar">
                             <div class="toolbar-left">
                                 <span class="panel-meta">支持超级管理员、风控总监、交易操作员与只读观察员四级角色隔离</span>
@@ -1483,29 +1630,27 @@
                             </table>
                         </div>
                     </div>
-
-                    <details class="apple-disclosure">
-                        <summary class="apple-disclosure-summary">
-                            <span class="apple-disclosure-title-wrap">
-                                <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
-                                <span>查看当前在线登录会话（支持强制下线）</span>
-                            </span>
-                            <button type="button" class="btn btn-xs" onclick="event.stopPropagation();refreshAdminExtras('adm-users')">刷新会话</button>
-                        </summary>
-                        <div class="apple-disclosure-inner">
-                            <div class="panel-body flush table-scroll">
-                                <table>
-                                    <thead><tr><th>会话 ID</th><th>登录账号</th><th>角色</th><th>登录门户</th><th>登录时间</th><th>过期时间</th><th>操作</th></tr></thead>
-                                    <tbody id="sessions-tbody"></tbody>
-                                </table>
-                            </div>
+                    <div class="panel" id="adm-users-sessions" role="tabpanel" aria-labelledby="adm-users-tab-sessions" tabindex="0" hidden>
+                        <div class="toolbar">
+                            <button type="button" class="btn btn-xs" onclick="refreshAdminExtras('adm-users')">刷新会话</button>
                         </div>
-                    </details>
+                        <div class="panel-body flush table-scroll">
+                            <table>
+                                <thead><tr><th>会话 ID</th><th>登录账号</th><th>角色</th><th>登录门户</th><th>登录时间</th><th>过期时间</th><th>操作</th></tr></thead>
+                                <tbody id="sessions-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
                 </section>
 
-                <!-- 5.6 系统与运维 -> 备份与审计 -->
                 <section id="view-adm-system" class="view-pane">
-                    <div class="panel">
+                    <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="配置快照 / 审计日志" onkeydown="moveRecordTab(event)">
+                        <button type="button" role="tab" id="adm-system-tab-versions" aria-selected="true" tabindex="0"
+                            aria-controls="adm-system-versions" onclick="selectDataTab(this)">配置快照</button>
+                        <button type="button" role="tab" id="adm-system-tab-audit" aria-selected="false" tabindex="-1"
+                            aria-controls="adm-system-audit" onclick="selectDataTab(this)">审计日志</button>
+                    </div>
+                    <div class="panel" id="adm-system-versions" role="tabpanel" aria-labelledby="adm-system-tab-versions" tabindex="0">
                         <div class="toolbar">
                             <div class="toolbar-left">
                                 <span class="panel-title">配置历史快照</span>
@@ -1520,23 +1665,14 @@
                             </table>
                         </div>
                     </div>
-
-                    <details class="apple-disclosure">
-                        <summary class="apple-disclosure-summary">
-                            <span class="apple-disclosure-title-wrap">
-                                <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
-                                <span>查看后台操作审计日志</span>
-                            </span>
-                        </summary>
-                        <div class="apple-disclosure-inner">
-                            <div class="panel-body flush table-scroll">
-                                <table>
-                                    <thead><tr><th>时间</th><th>操作人</th><th>配置版本</th><th>所属菜单</th><th>操作动作</th><th>详细变更记录</th></tr></thead>
-                                    <tbody id="audit-tbody"></tbody>
-                                </table>
-                            </div>
+                    <div class="panel" id="adm-system-audit" role="tabpanel" aria-labelledby="adm-system-tab-audit" tabindex="0" hidden>
+                        <div class="panel-body flush table-scroll">
+                            <table>
+                                <thead><tr><th>时间</th><th>操作人</th><th>配置版本</th><th>所属菜单</th><th>操作动作</th><th>详细变更记录</th></tr></thead>
+                                <tbody id="audit-tbody"></tbody>
+                            </table>
                         </div>
-                    </details>
+                    </div>
                 </section>
             </main>
         </div>
@@ -2037,6 +2173,7 @@
 
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/admin.js?v=6.7"></script>
+    <script src="/strategy-records.js?v=7.0"></script>
+    <script src="/admin.js?v=7.0"></script>
 </body>
 </html>

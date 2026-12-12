@@ -155,297 +155,233 @@ function configureApiGatewayPrompt() {
     }
 }
 
-/**
- * 管理后台两级手风琴侧边栏分组映射表：用于根据目标视图自动展开所属一级菜单并折叠其余分组。
- */
+// 页面名称、用途和检索词集中维护，侧栏、页头和详情页返回按钮使用同一套名称。
 const ADMIN_MENU_GROUPS = {
-    'sgrp-strategies': ['adm-live-monitor', 'adm-instances', 'adm-leaderboard', 'adm-quant-ml', 'adm-rules', 'adm-backtest'],
-    'sgrp-exchanges': ['adm-accounts', 'adm-exchange-ledger', 'adm-catalog', 'adm-wallets', 'adm-precision'],
-    'sgrp-capital': ['adm-treasury', 'adm-hedge'],
-    'sgrp-risk': ['adm-risk', 'adm-ceiling', 'adm-alerts'],
-    'sgrp-system': ['adm-fleet', 'adm-placement', 'adm-subscriptions', 'adm-cluster', 'adm-users', 'adm-system', 'adm-wizard']
+    'sgrp-monitor': {
+        zh: ['实盘监控', '策略状态、持仓、订单与成交'],
+        en: ['Live monitoring', 'Strategies, positions and fills'],
+        pages: {
+            'adm-live-monitor': {
+                zh: ['实盘运行看板', '查看实盘和小额试跑策略的运行状态、节点延迟和开单进度。'],
+                en: ['Live strategy monitor', 'Check live and trial strategies, worker latency and distance to the entry threshold.'],
+                terms: '实盘监控 实盘策略实况 运行中 停机 卡片 策略详情 价差 套利 rtt live'
+            },
+            'adm-strategy-records': {
+                zh: ['全部策略明细', '按策略、交易所和币对筛选持仓、订单、成交与候选差价。'],
+                en: ['All strategy records', 'Filter positions, orders, executions and spreads by strategy, exchange or pair.'],
+                terms: '全部策略 汇总 策略总览 执行记录 影子策略 跨策略 交易明细',
+                tabs: {
+                    positions: ['当前持仓', 'Positions', '对冲持仓 在途仓位 策略持仓 当前仓位 open positions'],
+                    executions: ['成交与回滚', 'Executions', '回滚失败 策略成交 成交流水 交易记录 执行记录 双腿成交 rollback fills'],
+                    history: ['仓位历史', 'Position history', '已平仓 历史持仓 历史仓位 平仓记录 closed'],
+                    orders: ['委托订单', 'Orders', '策略订单 历史订单 挂单 撤单'],
+                    trades: ['交易所成交', 'Exchange fills', '成交记录 成交号 撮合 交易明细 trades'],
+                    candidates: ['候选差价', 'Candidate spreads', '候选价差 触发条件 开单门槛'],
+                    balances: ['现货余额', 'Spot balances', '账户余额 币种余额 现货持仓 钱包 可用资金']
+                }
+            },
+            'adm-exchange-ledger': {
+                zh: ['交易所账本', '核对交易所同步的合约仓位、委托订单和逐笔成交。'],
+                en: ['Exchange ledger', 'Reconcile positions, orders and individual fills reported by the exchanges.'],
+                terms: '交易所订单与仓位 交易所持仓 账户持仓 真实仓位 对账 挂单 成交号 exchange ledger',
+                tabs: {
+                    positions: ['实时仓位', 'Positions', '交易所持仓 账户持仓 合约持仓 实盘仓位'],
+                    orders: ['委托订单', 'Orders', '交易所订单 挂单 撤单 历史订单 订单号 委托单'],
+                    trades: ['成交记录', 'Fills', '交易所成交 交易流水 撮合成交 成交号 trades']
+                }
+            },
+        }
+    },
+    'sgrp-strategies': {
+        zh: ['策略管理与评估', '策略配置、信号表现、回测'],
+        en: ['Strategy management', 'Setup, signals and backtests'],
+        pages: {
+            'adm-instances': {
+                zh: ['策略列表', '新建、配置或启停策略，打开单套策略查看运行详情。'],
+                en: ['Strategy list', 'Create, configure, start or stop strategies and inspect individual results.'],
+                terms: '策略管理 策略编辑 新建策略 影子策略 策略详情 停止策略 启动策略 新增策略'
+            },
+            'adm-leaderboard': {
+                zh: ['算法信号排行', '按捕获机会数比较算法，查看平均差价和累计理论收益。'],
+                en: ['Algorithm rankings', 'Compare signal counts, average spreads and estimated profit by algorithm.'],
+                terms: '算法对比榜 排名 排行榜 信号次数 机会占比 leaderboard'
+            },
+            'adm-quant-ml': {
+                zh: ['量化模型表现', '查看模型训练状态、模拟信号到期后的胜率和扣费收益。'],
+                en: ['Model performance', 'Check model training, simulated win rate and returns after fees at expiry.'],
+                terms: 'AI 验真 模型训练 量化验真 GBDT 样本 特征 预测'
+            },
+            'adm-backtest': {
+                zh: ['历史回测', '输入延迟和手续费假设，比较不同条件下的策略回测结果。'],
+                en: ['Backtests', 'Compare simulated strategy returns under different latency and fee assumptions.'],
+                terms: '模拟收益 历史收益 手续费率'
+            },
+            'adm-wizard': {
+                zh: ['模拟演练与模板', '在模拟盘演练成交和异常回滚，或用模板创建策略。'],
+                en: ['Paper trading & templates', 'Test fills and rollbacks in paper mode or create strategies from templates.'],
+                terms: '沙盘 模拟盘 模板配置',
+                tabs: {
+                    drills: ['模拟演练', 'Simulations', '模拟演练台 插针 故障 异常回滚 paper'],
+                    templates: ['策略模板', 'Strategy templates', '常用套利方案 从模板添加 预设'],
+                    guide: ['配置引导', 'Setup guide', '新手 设置向导 配置步骤 入门']
+                }
+            },
+        }
+    },
+    'sgrp-exchanges': {
+        zh: ['交易所与币对', '账户密钥、币对规则、行情订阅'],
+        en: ['Exchanges & pairs', 'API keys, pairs and feeds'],
+        pages: {
+            'adm-accounts': {
+                zh: ['交易所账户与密钥', '查看 API 密钥访问结果和检查时间，单独核对网络延迟。'],
+                en: ['Exchange accounts & keys', 'Check API key access and verification time separately from network latency.'],
+                terms: '交易所账户 密钥访问 API Key 秘钥 联通 连通性 连接 测试密钥 鉴权 权限 验证 网络测速 绑定账户'
+            },
+            'adm-catalog': {
+                zh: ['币对上架目录', '对比各交易所的现货、永续上架情况，查找共同支持的币对。'],
+                en: ['Listed pairs', 'Compare spot and perpetual listings across exchanges.'],
+                terms: '币对同步矩阵 交易对 查询币种 上币 下架 同步 跨所'
+            },
+            'adm-rules': {
+                zh: ['币对白名单', '设置可交易的币对、授权账户、允许方向和单笔上限。'],
+                en: ['Pair permissions', 'Set allowed pairs, accounts, trade directions and order limits.'],
+                terms: '币池 币对规则 黑名单 路径 下单金额 交易对 开关'
+            },
+            'adm-precision': {
+                zh: ['交易精度查询', '查询最小报价变动、最小下单量和合约面值。'],
+                en: ['Trading precision', 'Find tick sizes, minimum quantities and contract values.'],
+                terms: '币对精度 数量精度 价格精度 步长 tick lot'
+            },
+            'adm-subscriptions': {
+                zh: ['行情订阅', '设置默认盘口深度和连接上限，查看当前订阅的币对和频道。'],
+                en: ['Market data subscriptions', 'Set book depth and connection limits, then inspect active subscriptions.'],
+                terms: '行情订阅设置 WS WebSocket 深度 频道 盘口订阅 行情连接'
+            },
+        }
+    },
+    'sgrp-capital': {
+        zh: ['资金与对冲', '充提、划转、持仓操作、对冲'],
+        en: ['Funds & hedging', 'Transfers, positions and hedges'],
+        pages: {
+            'adm-wallets': {
+                zh: ['币种充提状态', '按交易所核对和调整各币种的充值、提现开关。'],
+                en: ['Deposits & withdrawals', 'Review and control deposit and withdrawal availability by asset and exchange.'],
+                terms: '单币充提开关 充币 提币 停提 钱包 停充'
+            },
+            'adm-treasury': {
+                zh: ['资金与持仓操作', '核对划转和金库记录，处理资金费、碎币和持仓。'],
+                en: ['Funds & positions', 'Review transfers and HLP activity, settle funding, sweep dust or close all positions.'],
+                terms: '资金划转与金库 跨所资金与划转',
+                tabs: {
+                    transfer: ['资金划转', 'Transfer', '跨所资金划转 调拨 转账 资金调度'],
+                    history: ['划转记录', 'Transfer history', '在途资金 余额核对 账本核对 对账'],
+                    vault: ['HLP 金库', 'HLP vault', 'Hyperliquid 金库存入 赎回 HLP 划转审计记录'],
+                    positions: ['持仓与结算', 'Positions & settlement', '一键全部平仓 持仓操作 全平 结算资金费 归集碎币 碎币归集']
+                }
+            },
+            'adm-hedge': {
+                zh: ['现货底仓对冲', '对比各币种现货库存、永续空单和未覆盖敞口。'],
+                en: ['Spot inventory hedge', 'Compare spot balances with perpetual shorts and remaining exposure.'],
+                terms: '保值 对冲空单 裸露 风险 现货持仓 现货敞口'
+            },
+        }
+    },
+    'sgrp-risk': {
+        zh: ['风控与通知', '交易限额、紧急隔离、告警渠道'],
+        en: ['Risk & alerts', 'Limits, isolation and alerts'],
+        pages: {
+            'adm-risk': {
+                zh: ['日常交易限额', '设置单笔金额、总敞口、单日亏损和下单冷却时间。'],
+                en: ['Trading limits', 'Set order size, exposure, daily loss and order cooldown limits.'],
+                terms: '日常风控限额 止损 风控参数 每日 亏损停机'
+            },
+            'adm-ceiling': {
+                zh: ['风控上限与隔离', '设置全局资金上限、异常价差拦截和单个交易所的紧急隔离。'],
+                en: ['Risk ceilings & isolation', 'Configure global ceilings, spread checks and emergency exchange isolation.'],
+                terms: '安全红线 最高安全红线 熔断 假差价 风控总监 风险上限'
+            },
+            'adm-alerts': {
+                zh: ['告警通知设置', '配置飞书、Telegram 和 Slack 的告警接收渠道。'],
+                en: ['Alert channels', 'Configure alert delivery to Feishu, Telegram and Slack.'],
+                terms: '消息告警通知 webhook 推送 通知机器人 报警'
+            },
+        }
+    },
+    'sgrp-nodes': {
+        zh: ['节点与性能', '节点延迟、策略分配、压测'],
+        en: ['Workers & performance', 'Latency, routing and load tests'],
+        pages: {
+            'adm-fleet': {
+                zh: ['执行节点状态', '查看各执行节点的在线状态、交易所延迟、负载和承载策略。'],
+                en: ['Worker status', 'Check worker availability, exchange latency, load and assigned strategies.'],
+                terms: '在线 心跳 机房 租约 cpu rtt ping worker 服务器 延迟 执行节点集群'
+            },
+            'adm-placement': {
+                zh: ['策略节点分配', '查看策略运行在哪台机器，调整节点分配并追踪迁移记录。'],
+                en: ['Strategy placement', 'Review strategy assignments, choose workers and trace migrations.'],
+                terms: '故障转移 接管 调度 热迁移 自动漂移',
+                tabs: {
+                    assign: ['节点分配', 'Assignments', '调度'],
+                    migrations: ['迁移记录', 'Migrations', '故障转移 漂移 接管']
+                }
+            },
+            'adm-cluster': {
+                zh: ['计算分片与压测', '调整计算分片，查看队列积压、策略沙箱耗时和压测结果。'],
+                en: ['Shards & load tests', 'Inspect queues and strategy timing, adjust shards and run load tests.'],
+                terms: '分片并发 吞吐 并发测试 运行时 性能',
+                tabs: {
+                    controls: ['分片与压测', 'Settings & tests', '高并发 调整分片'],
+                    sandboxes: ['策略沙箱', 'Sandboxes', '故障隔离 崩溃'],
+                    shards: ['分片队列', 'Shard queues', '积压 吞吐']
+                }
+            },
+        }
+    },
+    'sgrp-system': {
+        zh: ['系统管理', '登录权限、配置快照、操作审计'],
+        en: ['Administration', 'Access, backups and audit'],
+        pages: {
+            'adm-users': {
+                zh: ['用户与权限', '管理系统登录账号、角色权限和在线会话。'],
+                en: ['Users & access', 'Manage user accounts, roles and signed-in sessions.'],
+                terms: '账号与权限 账号与角色权限 登录账号 系统账号 管理员 密码 2FA GA 二次认证 强制下线',
+                tabs: {
+                    accounts: ['系统账号', 'Users', '角色 权限'],
+                    sessions: ['在线会话', 'Sessions', '登录会话 强制下线 在线用户']
+                }
+            },
+            'adm-system': {
+                zh: ['配置与审计', '查看和恢复配置快照，按时间追溯后台操作。'],
+                en: ['Configuration & audit', 'Review or restore configuration snapshots and inspect administrator actions.'],
+                terms: '备份与审计 版本 恢复出厂 配置回滚 操作日志',
+                tabs: {
+                    versions: ['配置快照', 'Snapshots', '恢复 配置历史 备份'],
+                    audit: ['审计日志', 'Audit log', '操作记录 操作日志 后台操作']
+                }
+            },
+        }
+    },
 };
 
-/**
- * 根据子视图标识反查其所属的一级侧边栏分组 DOM ID。
- * @param {string} viewId 子视图标识
- * @returns {string} 一级分组 DOM ID
- */
-function resolveAdminGroupForView(viewId) {
-    for (const [groupId, views] of Object.entries(ADMIN_MENU_GROUPS)) {
-        if (views.includes(viewId)) {
-            return groupId;
-        }
+// 反向索引保证每个页面只有一条导航路径。
+const menuPages = new Map();
+for (const [groupId, group] of Object.entries(ADMIN_MENU_GROUPS)) {
+    for (const [view, page] of Object.entries(group.pages)) {
+        menuPages.set(view, { ...page, groupId });
     }
-    return 'sgrp-strategies';
 }
 
-const ADMIN_PAGE_META = {
-    'adm-live-monitor': {
-        path: '策略与量化 / 实盘运行看板',
-        title: '实盘运行看板',
-        desc: '实时查看运行中的正式实盘与小额试跑策略：节点与双所延迟、实盘资金余额、盘口差价距开单门槛进度及真实成交流水。'
-    },
-    'adm-instances': {
-        path: '策略与量化 / 策略列表',
-        title: '策略列表',
-        desc: '管理运行中的套利与量化策略实例，支持主从交易所三维绑定与试跑升级。'
-    },
-    'adm-leaderboard': {
-        path: '策略与量化 / 算法对比榜',
-        title: '算法对比榜',
-        desc: '按真实盘口扣除双边手续费后的净赚钱信号次数，同台对比全部 14 套套利与量化算法。'
-    },
-    'adm-quant-ml': {
-        path: '策略与量化 / AI 模型与验真',
-        title: 'AI 模型与到期验真',
-        desc: '查看纯 Rust 服务端 GBDT 自动训练门禁、列式 Parquet 特征样本库与 15 分钟真实扣费到期收益。'
-    },
-    'adm-rules': {
-        path: '策略与量化 / 币对白名单',
-        title: '币对白名单',
-        desc: '管控允许参与交易与行情订阅的币对、授权账户、行情深度与单笔金额上限。'
-    },
-    'adm-backtest': {
-        path: '策略与量化 / 历史回测',
-        title: '历史回测',
-        desc: '输入服务器到交易所实测延迟与手续费率，测算策略扣费后的真实净收益。'
-    },
-    'adm-accounts': {
-        path: '交易所与币池 / 交易所账户',
-        title: '交易所账户',
-        desc: '配置 6 大交易所账号、VIP 费率、AES-256 加密密钥与热连接延迟校准。'
-    },
-    'adm-exchange-ledger': {
-        path: '交易所与币池 / 交易所订单与仓位',
-        title: '交易所订单与仓位',
-        desc: '实时同步各实盘交易所账户的真实合约持仓、当前挂单、历史委托订单与每一笔撮合成交明细。'
-    },
-    'adm-catalog': {
-        path: '交易所与币池 / 币对同步矩阵',
-        title: '币对同步矩阵',
-        desc: '一键同步 6 大交易所现货与永续合约上架目录，快速检索可跨所套利币对。'
-    },
-    'adm-wallets': {
-        path: '交易所与币池 / 单币充提开关',
-        title: '单币充提开关',
-        desc: '按交易所与单一币种独立管控充币和提币状态，自动拦截停提假差价陷阱。'
-    },
-    'adm-precision': {
-        path: '交易所与币池 / 交易精度查询',
-        title: '交易精度查询',
-        desc: '检索各交易所现货与永续币对的最小价格步长、最小下单量与合约面值。'
-    },
-    'adm-treasury': {
-        path: '资金与对冲 / 跨所资金划转',
-        title: '跨所资金划转',
-        desc: '自动匹配低费率开放公链调拨跨所资金，提币在途资产全程纳入净值保护。'
-    },
-    'adm-hedge': {
-        path: '资金与对冲 / 现货底仓对冲',
-        title: '现货底仓对冲',
-        desc: '以等量 1 倍永续空单锁定跨所现货底仓美元价值，剥离单边币价波动。'
-    },
-    'adm-risk': {
-        path: '风控与通知 / 日常风控限额',
-        title: '日常风控限额',
-        desc: '配置单笔最大金额、合约总敞口、单日亏损自动停机线与发单冷却间隔。'
-    },
-    'adm-ceiling': {
-        path: '风控与通知 / 最高安全红线',
-        title: '最高安全红线',
-        desc: '由风控总监设定不可突破的资金红线、假差价拦截阈值与单交易所紧急隔离。'
-    },
-    'adm-alerts': {
-        path: '风控与通知 / 消息告警通知',
-        title: '消息告警通知',
-        desc: '配置飞书、Telegram 与 Slack 机器人，发生回滚或风控停机时即时推送。'
-    },
-    'adm-fleet': {
-        path: '系统与运维 / 执行节点状态',
-        title: '执行节点状态',
-        desc: '监控在线 arb-worker 节点心跳、租约代次、各交易所热连接 RTT 与资源负载。'
-    },
-    'adm-placement': {
-        path: '系统与运维 / 策略节点分配',
-        title: '策略节点分配',
-        desc: '将策略分配至延迟最低或指定执行节点，支持零停机热迁移与宕机自动接管。'
-    },
-    'adm-subscriptions': {
-        path: '系统与运维 / 行情订阅设置',
-        title: '行情订阅设置',
-        desc: '配置全局默认盘口深度与单连接订阅上限，未启用币对自动退订节省带宽。'
-    },
-    'adm-cluster': {
-        path: '系统与运维 / 分片与压测',
-        title: '分片并发与压测',
-        desc: '在线调整多核一致性哈希分片数，实测高频行情洪峰吞吐与沙箱隔离耗时。'
-    },
-    'adm-users': {
-        path: '系统与运维 / 账号与权限',
-        title: '账号与角色权限',
-        desc: '管理后台与观测台登录账号，按四级岗位角色隔离操作与密钥访问权限。'
-    },
-    'adm-system': {
-        path: '系统与运维 / 备份与审计',
-        title: '配置备份与审计',
-        desc: '随时一键回滚历史配置快照，全量追溯每一次后台参数修改记录。'
-    },
-    'adm-wizard': {
-        path: '系统与运维 / 模拟演练台',
-        title: '模拟演练与模板',
-        desc: '在模拟盘环境演练跨所套利、插针狙击与单边异常回滚，或一键套用预设模板。'
-    }
-};
-
-const ADMIN_PAGE_META_EN = {
-    'adm-live-monitor': {
-        path: 'Strategies & Quant / Live Monitor',
-        title: 'Live Strategy Monitor',
-        desc: 'Real-time diagnostics for active ProductionLive and CanaryLive strategies: worker RTT, wallet balances, spread proximity to trigger threshold, and live fills.'
-    },
-    'adm-instances': {
-        path: 'Strategies & Quant / Strategy List',
-        title: 'Strategy List',
-        desc: 'Manage active arbitrage and quant instances with primary-target venue binding.'
-    },
-    'adm-leaderboard': {
-        path: 'Strategies & Quant / Leaderboard',
-        title: 'Algorithm Leaderboard',
-        desc: 'Compare all 14 arbitrage and quant algorithms ranked by post-fee profitable signals.'
-    },
-    'adm-quant-ml': {
-        path: 'Strategies & Quant / AI Model & Markout',
-        title: 'AI Model & Markout',
-        desc: 'Monitor pure-Rust GBDT walk-forward OOS gates, Parquet feature files, and 15m post-fee markout.'
-    },
-    'adm-rules': {
-        path: 'Strategies & Quant / Pair Whitelist',
-        title: 'Pair Whitelist',
-        desc: 'Control permitted trading pairs, authorized accounts, book depth, and per-order caps.'
-    },
-    'adm-backtest': {
-        path: 'Strategies & Quant / Backtest',
-        title: 'Historical Backtest',
-        desc: 'Simulate exchange RTT latency and fee schedules to estimate post-decay net returns.'
-    },
-    'adm-accounts': {
-        path: 'Exchanges & Pairs / Exchange Accounts',
-        title: 'Exchange Accounts',
-        desc: 'Configure exchange accounts, VIP fee tiers, AES-256 API keys, and warm RTT probes.'
-    },
-    'adm-exchange-ledger': {
-        path: 'Exchanges & Pairs / Orders & Positions',
-        title: 'Exchange Orders, Fills & Positions',
-        desc: 'Real-time synchronized open and historical orders, trade fills, and live futures positions from exchanges.'
-    },
-    'adm-catalog': {
-        path: 'Exchanges & Pairs / Pair Sync Matrix',
-        title: 'Pair Sync Matrix',
-        desc: 'Sync Spot and Perpetual listings across 5 venues and discover cross-venue pairs.'
-    },
-    'adm-wallets': {
-        path: 'Exchanges & Pairs / Wallet Switches',
-        title: 'Coin Deposit & Withdraw',
-        desc: 'Toggle per-coin deposit and withdrawal status by venue to block frozen-wallet traps.'
-    },
-    'adm-precision': {
-        path: 'Exchanges & Pairs / Pair Precision',
-        title: 'Tick & Lot Precision',
-        desc: 'Inspect tick size, lot step, contract multiplier, and minimum notional across venues.'
-    },
-    'adm-treasury': {
-        path: 'Capital & Hedge / Cross-Venue Transfers',
-        title: 'Cross-Venue Transfers',
-        desc: 'Rebalance funds over low-fee chains with in-flight NAV drawdown protection.'
-    },
-    'adm-hedge': {
-        path: 'Capital & Hedge / Spot Beta Hedge',
-        title: 'Spot Inventory Hedge',
-        desc: 'Neutralize spot working inventory price swings using matching 1x Perpetual shorts.'
-    },
-    'adm-risk': {
-        path: 'Risk & Alerts / Daily Risk Limits',
-        title: 'Operational Risk Limits',
-        desc: 'Set per-order limits, total exposure caps, daily drawdown stops, and route cooldowns.'
-    },
-    'adm-ceiling': {
-        path: 'Risk & Alerts / Master Ceilings',
-        title: 'Master Safety Ceilings',
-        desc: 'Enforce RiskOfficer hard ceilings, fake-spread filters, and emergency venue isolation.'
-    },
-    'adm-alerts': {
-        path: 'Risk & Alerts / Webhook Alerts',
-        title: 'Webhook Alerts',
-        desc: 'Send instant Feishu, Telegram, and Slack notifications on rollbacks or circuit trips.'
-    },
-    'adm-fleet': {
-        path: 'System & Ops / Worker Nodes',
-        title: 'Execution Worker Nodes',
-        desc: 'Monitor arb-worker heartbeats, fencing lease epochs, warm venue RTT, and CPU/RAM load.'
-    },
-    'adm-placement': {
-        path: 'System & Ops / Strategy Placement',
-        title: 'Strategy Placement',
-        desc: 'Pin strategies to specific workers or auto-schedule by lowest venue RTT affinity.'
-    },
-    'adm-subscriptions': {
-        path: 'System & Ops / Market Subscriptions',
-        title: 'Market Subscriptions',
-        desc: 'Configure default orderbook depth and shard topic limits with automatic idle pruning.'
-    },
-    'adm-cluster': {
-        path: 'System & Ops / Shards & Benchmark',
-        title: 'Shards & Stress Lab',
-        desc: 'Resize consistent-hash worker shards online and run burst throughput benchmarks.'
-    },
-    'adm-users': {
-        path: 'System & Ops / Accounts & RBAC',
-        title: 'Accounts & RBAC',
-        desc: 'Manage operator and auditor accounts across four physically enforced role tiers.'
-    },
-    'adm-system': {
-        path: 'System & Ops / Backups & Audit',
-        title: 'Backups & Audit Trail',
-        desc: 'Restore historical configuration snapshots and inspect immutable operator logs.'
-    },
-    'adm-wizard': {
-        path: 'System & Ops / Paper Drill Lab',
-        title: 'Paper Drill & Templates',
-        desc: 'Inject paper-mode arbitrage and rollback drills or deploy preset strategy templates.'
-    }
-};
+/** 按当前语言返回目标页面的分组、标题和观测范围。 */
+function getMenuPage(view) {
+    const page = menuPages.get(view);
+    const language = isEn() ? 'en' : 'zh';
+    const [title, description] = page[language];
+    const [category] = ADMIN_MENU_GROUPS[page.groupId][language];
+    return { category, title, description };
+}
 
 const I18N = {
     zh: {
-        grp_strategies: '策略与量化',
-        grp_exchanges: '交易所与币池',
-        grp_capital: '资金与对冲',
-        grp_risk: '风控与通知',
-        grp_system: '系统与运维',
-        nav_live_monitor: '实盘运行看板',
-        nav_instances: '策略列表',
-        nav_leaderboard: '算法对比榜',
-        nav_quant_ml: 'AI 模型与验真',
-        nav_rules: '币对白名单',
-        nav_backtest: '历史回测',
-        nav_accounts: '交易所账户',
-        nav_exchange_ledger: '交易所订单与仓位',
-        nav_catalog: '币对同步矩阵',
-        nav_wallets: '单币充提开关',
-        nav_precision: '交易精度查询',
-        nav_treasury: '跨所资金划转',
-        nav_hedge: '现货底仓对冲',
-        nav_risk: '日常风控限额',
-        nav_ceiling: '最高安全红线',
-        nav_alerts: '消息告警通知',
-        nav_fleet: '执行节点状态',
-        nav_placement: '策略节点分配',
-        nav_subscriptions: '行情订阅设置',
-        nav_cluster: '分片与压测',
-        nav_users: '账号与权限',
-        nav_system: '备份与审计',
-        nav_wizard: '模拟演练台',
         mhub_strategies: '实盘',
         mhub_exchanges: '账户',
         mhub_risk: '风控',
@@ -453,34 +389,6 @@ const I18N = {
         mhub_menu: '全部菜单'
     },
     en: {
-        grp_strategies: 'Strategies & Quant',
-        grp_exchanges: 'Exchanges & Pairs',
-        grp_capital: 'Capital & Hedge',
-        grp_risk: 'Risk & Alerts',
-        grp_system: 'System & Ops',
-        nav_live_monitor: 'Live Monitor',
-        nav_instances: 'Strategy List',
-        nav_leaderboard: 'Leaderboard',
-        nav_quant_ml: 'AI Model & Markout',
-        nav_rules: 'Pair Whitelist',
-        nav_backtest: 'Backtest',
-        nav_accounts: 'Exchange Accounts',
-        nav_exchange_ledger: 'Orders & Positions',
-        nav_catalog: 'Pair Sync Matrix',
-        nav_wallets: 'Wallet Switches',
-        nav_precision: 'Pair Precision',
-        nav_treasury: 'Transfers',
-        nav_hedge: 'Spot Hedge',
-        nav_risk: 'Daily Risk Limits',
-        nav_ceiling: 'Master Ceilings',
-        nav_alerts: 'Webhook Alerts',
-        nav_fleet: 'Worker Nodes',
-        nav_placement: 'Strategy Placement',
-        nav_subscriptions: 'Subscriptions',
-        nav_cluster: 'Shards & Lab',
-        nav_users: 'Accounts & RBAC',
-        nav_system: 'Backups & Audit',
-        nav_wizard: 'Paper Drill Lab',
         mhub_strategies: 'Live',
         mhub_exchanges: 'Accounts',
         mhub_risk: 'Risk',
@@ -747,7 +655,7 @@ const STRATEGY_GUIDES = {
         example: `中心化交易所（CEX）的爆仓与真实持仓变化有延迟黑盒，而 <strong>Hyperliquid 所有仓位与强平都在 L1 链上实时透明广播</strong>：<br/>
 • <strong>形态 1（连环强平出清反弹）</strong>：<code>SOL</code> 1 分钟急砸 -30 bps，同时系统监测到 Hyperliquid 链上 <strong>OI 1 分钟骤降 -1.8%</strong>（高倍多头已被彻底强平出清），且 L2 买盘前 5 档重新垫厚吸收余压，立即反向做多吃强平超调回归！<br/>
 • <strong>形态 2（极端杠杆拥挤衰竭）</strong>：1 小时资金费率飙至 <strong>+2.5 bps/h（年化 &gt;210%）</strong>、预言机正溢价高企且 5m OI 急速膨胀后开始拐头跌破，顺势捕捉多头踩踏回落。<br/>
-• <strong>跨资产扩展</strong>：同步支持 <code>PAXG/USDT</code>（7×24h 链上黄金）与 <code>HYPE/USDT</code> 跨 CEX 价差、1 小时资金费套利及【资金与划转】页官方 HLP 金库被动做市分红。`,
+• <strong>跨资产扩展</strong>：同步支持 <code>PAXG/USDT</code>（7×24h 链上黄金）与 <code>HYPE/USDT</code> 跨 CEX 价差、1 小时资金费套利及【资金与持仓操作】页官方 HLP 金库被动做市分红。`,
         prepAndParams: `• <strong>资金准备</strong>：Hyperliquid 账户充值 <strong>Arbitrum USDC</strong>（系统自动按实时 <code>USDC/USDT</code> 盘口汇率折算跨所价差，防稳定币汇差误报），建议绑定 <strong>API Agent 交易子私钥</strong>。<br/>• <strong>建议参数</strong>：最低扣费净利 <strong>6.0 ~ 10.0 bps</strong>，深度选 <strong>20 档 (L2Top20)</strong>。`,
         pitfalls: `• 必须等链上 OI 实质骤降（强平已完成）且 L2 盘口逆向挂单吸收确认后才入场，绝不在 OI 尚未出清的下跌中继盲目接刀。`
     }
@@ -1407,6 +1315,8 @@ function roleDisplayLabel(role) {
 let pendingTotpChallenge = null;
 
 function showLoginGate(errorMsg = '') {
+    if (currentView === 'adm-strategy-records') closeStrategyRecords();
+    resetMenuSearch();
     if (strategyPage) leaveStrategyPage();
     wsPausedByVisibility = false;
     if (wsVisibilityHibernateTimer) {
@@ -1448,6 +1358,7 @@ function enterAuthenticatedShell(userObj, permsObj) {
 
     document.getElementById('auth-login-screen')?.classList.add('hidden');
     document.getElementById('app-shell')?.classList.remove('hidden');
+    if (currentView === 'adm-strategy-records') openStrategyRecords();
     updateAuthProfileChrome();
     applyRbacUiLocks();
 }
@@ -2446,6 +2357,7 @@ function openMobileSidebar() {
  * 在窄屏 (<900px) 下收起抽屉式管理侧边栏导航。
  */
 function closeMobileSidebar() {
+    resetMenuSearch();
     const sb = document.getElementById('app-sidebar');
     const scrim = document.getElementById('sidebar-scrim');
     if (sb) sb.classList.remove('mobile-open');
@@ -2816,21 +2728,18 @@ const STATIC_TEXT_EN = {
     '级别': 'Severity',
     '事件标题': 'Alert Title',
     '详细说明': 'Details',
-    '第 1 步 · 配置交易所账号': 'Step 1 · Exchange Accounts',
-    '添加 Binance / OKX / Bybit / AstralX / Hotcoin 账户': 'Bind Binance / OKX / Bybit / AstralX / Hotcoin Vault',
-    '添加 Binance / OKX / Bybit / AstralX 账户': 'Bind Binance / OKX / Bybit / AstralX Vault',
-    '添加 Binance / OKX / Bybit 账户': 'Bind Binance / OKX / Bybit Vault',
-    '设置您使用的是模拟盘还是实盘 API Key、普通账户还是统一保证金账户 (UTA)，以及您的手续费折扣。': 'Configure Paper/Testnet/Mainnet mode, Classic vs. Unified Trading Account (UTA), and VIP fee tiers.',
-    '去配置交易所账户 →': 'Configure Accounts →',
-    '第 2 步 · 选择套利币对与深度': 'Step 2 · Pairs & Market Depth',
-    '决定只跑哪些币、用哪些交易所': 'Choose Active Pairs, Venues & Depth',
-    '比如设置 BTC 只用一档极速行情、ARB 山寨币只在币安和 Bybit 之间跑并用 20 档深度防滑点。没开启的币自动不订阅。': 'e.g., Run BTC on BBO fast feed and ARB across Binance/Bybit on L2 Top-20 depth. Idle pairs auto-unsubscribe.',
-    '去设置套利币对 →': 'Configure Pair Rules →',
-    '第 3 步 · 选择并启动套利策略': 'Step 3 · Launch Arbitrage Strategies',
-    '开启搬砖 / 吃资金费率 / 三角套利': 'Stage Spatial / Funding / Triangular Bots',
-    '支持一键套用成熟模板。建议新策略先选「模拟试跑（只算收益不真下单）」，观察赚钱后再切「正式运行」。': 'Instantiate institutional presets in 1 click. Start in Shadow Paper mode before promoting to Production Live.',
-    '去管理套利策略 →': 'Manage Strategies →',
-    '常用套利方案模板（点击即可一键添加到您的策略列表中）': 'Institutional Strategy Preset Marketplace (1-Click Instantiate)',
+    '第 1 步': 'Step 1',
+    '连接交易所': 'Connect an exchange',
+    '配置账户和 API 密钥，核对访问结果和手续费。': 'Set up an account and API keys, then check access and fees.',
+    '交易所账户与密钥 →': 'Exchange accounts & keys →',
+    '第 2 步': 'Step 2',
+    '选择币对': 'Choose trading pairs',
+    '指定每个币对可用的交易所账户、交易方向和单笔上限。': 'Select the accounts, trade directions and order limit for each pair.',
+    '币对白名单 →': 'Pair permissions →',
+    '第 3 步': 'Step 3',
+    '配置策略': 'Set up a strategy',
+    '选择策略和运行模式，核对参数后再启动。': 'Choose a strategy and mode, then review the settings before starting.',
+    '策略列表 →': 'Strategy list →',
     '全部交易所': 'All Exchanges',
     '仅看 Binance (币安)': 'Binance Only',
     '仅看 OKX (欧易)': 'OKX Only',
@@ -2841,6 +2750,8 @@ const STATIC_TEXT_EN = {
     '账户标识': 'Account ID',
     '账户名称 / 交易所': 'Label / Exchange',
     '当前环境': 'Environment',
+    '密钥配置': 'Key setup',
+    '密钥访问': 'Key access',
     '账户模式': 'Margin Mode',
     '手续费优惠说明': 'Fee Tier & Token Discount',
     '现货手续费 (挂单/吃单)': 'Spot Fee (Maker/Taker)',
@@ -3232,8 +3143,21 @@ Object.assign(STATIC_TEXT_EN, {
     '单向禁止交易路径': 'Blocked trading directions',
     '集群概况': 'Cluster overview',
     '模拟演练': 'Simulations',
-    '资金与持仓': 'Capital and positions',
-    '页面说明': 'About this page',
+    '模拟演练与模板': 'Paper trading & templates',
+    '策略模板': 'Strategy templates',
+    '配置引导': 'Setup guide',
+    '资金与持仓操作': 'Funds & positions',
+    '资金划转': 'Transfer',
+    '划转记录': 'Transfer history',
+    'HLP 金库': 'HLP vault',
+    '持仓与结算': 'Positions & settlement',
+    '资金费与碎币': 'Funding and dust',
+    '结算一次资金费': 'Settle one funding cycle',
+    '一键归集碎币': 'Sweep dust',
+    '全部永续仓位平仓': 'Close all perpetual positions',
+    '实盘模式会按市价平掉 Binance 和 Hyperliquid 的全部永续仓位。所有模式都会归档本地持仓。':
+        'Live mode submits market orders to close all perpetual positions on Binance and Hyperliquid. All modes archive local positions.',
+    '一键全部平仓': 'Close all positions',
     '系统状态': 'System status',
     '策略管理与集群调度': 'Strategy and cluster management',
     '全部模块': 'All',
@@ -3252,6 +3176,21 @@ Object.assign(STATIC_TEXT_EN, {
     '实盘账户可用资金': 'Live account balance',
     '对冲持仓': 'Hedged positions',
     '成交与回滚': 'Fills and rollbacks',
+    '节点分配': 'Assignments',
+    '迁移记录': 'Migrations',
+    '分片与压测': 'Settings & tests',
+    '策略沙箱': 'Sandboxes',
+    '分片队列': 'Shard queues',
+    '系统账号': 'Users',
+    '在线会话': 'Sessions',
+    '配置快照': 'Snapshots',
+    '审计日志': 'Audit log',
+    '全部策略明细': 'All strategy records',
+    '全部策略明细 →': 'All strategy records →',
+    '刷新': 'Refresh',
+    '上一页': 'Previous',
+    '下一页': 'Next',
+    '持仓币对 / 交易所': 'Pair / Exchange',
     '交易所账本 →': 'Exchange ledger →',
     '策略监控': 'Strategy monitor',
     '独立系统管理与调度后台': 'Standalone Admin & Fleet Console',
@@ -3319,16 +3258,135 @@ function toggleSidebarGroup(groupId) {
     });
 }
 
-/**
- * 更新当前单任务页面的面包屑路径、主标题与一句话职责说明。
- * @param {string} viewId 当前激活的子视图标识
- */
+
+/** 统一更新分组、页面名称和搜索说明，保留当前展开状态和数字角标。 */
+function localizeNavigation() {
+    const language = isEn() ? 'en' : 'zh';
+    for (const [id, group] of Object.entries(ADMIN_MENU_GROUPS)) {
+        const element = document.getElementById(id);
+        const [label, hint] = group[language];
+        setText(element.querySelector('.nav-group-btn .nav-title'), label);
+        setText(element.querySelector('.nav-hint'), hint);
+        for (const button of element.querySelectorAll('.nav-sub-btn')) {
+            const page = group.pages[button.dataset.view];
+            setText(button.querySelector('.nav-title'), page[language][0]);
+        }
+    }
+    const field = document.getElementById('nav-query');
+    field.placeholder = t('搜索页面，如密钥、回滚', 'Search pages, e.g. API keys');
+    field.setAttribute('aria-label', t('搜索页面和标签', 'Search pages and tabs'));
+    renderMenuMatches();
+}
+
+/** 优先展示名称和标签命中的入口，再按原名称、分组与页面用途补充结果。 */
+function findMenuMatches(query) {
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const direct = [];
+    const related = [];
+    const matches = labels => {
+        const text = labels.join(' ').toLowerCase();
+        return words.every(word => text.includes(word));
+    };
+    for (const [view, page] of menuPages) {
+        const titles = [page.zh[0], page.en[0]];
+        const group = ADMIN_MENU_GROUPS[page.groupId];
+        const item = { view, tab: '', ...getMenuPage(view) };
+        const tabs = Object.entries(page.tabs || {});
+        const sectionMatch = tabs.some(([, labels]) => matches(labels));
+        const titleMatch = matches(titles);
+        if (titleMatch && !sectionMatch) {
+            direct.push(item);
+            continue;
+        }
+        let tabFound = false;
+        for (const [tab, labels] of tabs) {
+            // 页名也含检索词时，只列出自身命中的标签，确保回车能直达对应明细。
+            const subject = titleMatch ? labels : [...titles, ...labels];
+            if (!matches(subject)) continue;
+            const title = t(labels[0], labels[1]);
+            direct.push({ view, tab, title, description: item.category + ' / ' + item.title });
+            tabFound = true;
+        }
+        if (tabFound) continue;
+        if (matches([...titles, page.terms, page.zh[1], page.en[1], group.zh[0], group.en[0]])) related.push(item);
+    }
+    return direct.concat(related);
+}
+
+/** 在侧栏原位显示匹配项。检索文本只在本地用于筛选页面。 */
+function renderMenuMatches() {
+    const query = document.getElementById('nav-query').value.trim();
+    const results = document.getElementById('nav-matches');
+    document.getElementById('nav-admin-menu').hidden = Boolean(query);
+    results.hidden = !query;
+    if (!query) {
+        setHtml(results, '');
+        setText('nav-query-status', '');
+        return;
+    }
+    const items = findMenuMatches(query);
+    setText('nav-query-status', t(`找到 ${items.length} 个入口`, `${items.length} matches`));
+    const html = items.map(item => `
+        <button type="button" class="nav-result" data-target="${item.view}" data-tab="${item.tab}" onclick="openMenuMatch(this)">
+            <strong>${escapeHtml(item.title)}</strong>
+            <span>${escapeHtml(item.description)}</span>
+        </button>`).join('');
+    const empty = t('没找到对应页面，试试更短的关键词。', 'No matches. Try a shorter keyword.');
+    setHtml(results, html || `<p class="nav-empty">${empty}</p>`);
+}
+
+/** 清空搜索并恢复完整菜单。 */
+function resetMenuSearch() {
+    const field = document.getElementById('nav-query');
+    if (!field.value) return;
+    field.value = '';
+    renderMenuMatches();
+}
+
+/** 方向键切换结果，回车跳转，退出键先清空输入再关闭抽屉。 */
+function handleMenuSearchKey(event) {
+    if (event.isComposing) return;
+    const field = document.getElementById('nav-query');
+    const buttons = Array.from(document.querySelectorAll('#nav-matches button'));
+    const index = buttons.indexOf(event.target);
+    if (event.key === 'Escape' && field.value) {
+        event.stopPropagation();
+        event.preventDefault();
+        resetMenuSearch();
+        field.focus();
+    } else if (event.key === 'Enter' && event.target === field) {
+        event.preventDefault();
+        buttons[0]?.click();
+    } else if (event.key === 'ArrowDown' && buttons.length) {
+        event.preventDefault();
+        buttons[Math.min(index + 1, buttons.length - 1)].focus();
+    } else if (event.key === 'ArrowUp' && index >= 0) {
+        event.preventDefault();
+        (buttons[index - 1] || field).focus();
+    }
+}
+
+/** 跳转到目标页面和数据标签，沿用原有订阅和权限判断。 */
+function openMenuMatch(button) {
+    const { target, tab } = button.dataset;
+    switchView(target);
+    if (tab && target === 'adm-strategy-records') {
+        changeStrategyRecordTab(tab);
+    } else if (tab && target === 'adm-exchange-ledger') {
+        setAdminLedgerSection(tab);
+    } else if (tab) {
+        selectDataTab(document.getElementById(`${target}-tab-${tab}`));
+    }
+    document.getElementById('adm-page-title').focus({ preventScroll: true });
+}
+
+/** 更新页头的所属分组、标题和当前观测范围。 */
 function updateAdminHeader(viewId) {
-    const meta = (isEn() ? ADMIN_PAGE_META_EN : ADMIN_PAGE_META)[viewId] || ADMIN_PAGE_META[viewId];
-    if (!meta) return;
-    setText('adm-breadcrumb-path', meta.path);
-    setText('adm-page-title', meta.title);
-    setText('adm-page-desc', meta.desc);
+    const page = getMenuPage(viewId);
+    setText('adm-breadcrumb-path', page.category);
+    setText('adm-page-title', page.title);
+    setText('adm-page-desc', page.description);
 }
 
 const ADMIN_EXTRAS_VIEWS = new Set([
@@ -3349,9 +3407,9 @@ const ADMIN_EXTRAS_VIEWS = new Set([
  */
 function switchView(viewId) {
     if (strategyPage) leaveStrategyPage();
+    if (currentView === 'adm-strategy-records') closeStrategyRecords();
     currentView = viewId;
-    document.querySelector('.page-help').open = false;
-    const activeGroup = resolveAdminGroupForView(viewId);
+    const activeGroup = menuPages.get(viewId).groupId;
 
     document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
     const target = document.getElementById(`view-${viewId}`);
@@ -3390,6 +3448,7 @@ function switchView(viewId) {
     window.scrollTo(0, 0);
     updateAdminHeader(viewId);
     sendWsViewSubscription(viewId);
+    if (currentView === 'adm-strategy-records') openStrategyRecords();
     ensureLatestStateParsed();
     if (latestState) {
         renderActiveView(latestState, true);
@@ -3437,8 +3496,10 @@ function applyLanguage() {
         if (dict[k]) el.textContent = dict[k];
     });
     applyStaticDomTranslation();
+    localizeNavigation();
     applyAppearance();
     updateAdminHeader(currentView);
+    if (recordsPage) renderStrategyRecords();
     if (strategyPage) renderStrategyPage();
     updateAuthProfileChrome();
     updateWsBadgeText();
@@ -3583,19 +3644,17 @@ function renderGlobalChrome(s) {
         const liveCnt = s.instances.filter(i => i.stage === 'production_live' || i.stage === 'canary_live').length;
         setText('badge-live-instances', liveCnt);
     }
+    // 账本角标固定显示当前挂单数，避免把历史成交量误读为未完成订单。
     if (s.exchange_ledger) {
-        const activeCount = Number(s.exchange_ledger.open_positions_count || 0) + Number(s.exchange_ledger.open_orders_count || 0);
-        setText('badge-ex-ledger', activeCount > 0 ? activeCount : Number(s.exchange_ledger.total_trades_count || 0));
+        const orders = s.exchange_ledger.open_orders_count;
+        const label = orders == null ? '' : t(`${orders} 挂单`, `${orders} open`);
+        setText('badge-ex-ledger', label);
     }
     if (s.fleet) {
         setText('badge-adm-workers', s.fleet.online_workers_count);
     }
 
     // Executive overview KPIs on view-adm-wizard
-    if (s.exchange_ledger) {
-        const activeCount = Number(s.exchange_ledger.open_positions_count || 0) + Number(s.exchange_ledger.open_orders_count || 0);
-        setText('badge-ex-ledger', activeCount > 0 ? activeCount : Number(s.exchange_ledger.total_trades_count || 0));
-    }
     if (s.fleet) {
         const onlineWorkers = s.fleet.online_workers_count ?? 0;
         setText('adm-ov-workers', t(`${onlineWorkers} 台在线`, `${onlineWorkers} Online`));
@@ -3804,23 +3863,30 @@ function triggerAutoAccountDiagnosticsIfNeeded(accounts) {
 }
 
 /**
- * 生成账户表格中的「密钥状态」列 HTML，回显脱敏 API Key 与各交易所所需字段完整度。
- * @param {object} a 交易所账户对象
- * @returns {string}
+ * 根据账户快照识别已保存的凭证字段，配置列和访问列共用同一套完整性判断。
+ * @param {object} a 交易所账户
+ * @returns {object} 脱敏标识及必填凭证的配置状态
  */
-function renderAccountCredentialCell(a) {
+function accountCredentialSetup(a) {
     const masked = String(a.api_key_masked || '').trim();
-    const hasKey = Boolean(a.has_api_key || masked);
+    const hasKey = a.has_api_key ?? Boolean(masked);
+    const hasSec = a.has_api_secret ?? Boolean(masked);
+    const hasPass = a.has_passphrase ?? Boolean(masked);
+    const secretReady = a.exchange === 'astralx' || hasSec;
+    const passReady = a.exchange !== 'okx' || hasPass;
+    return { masked, hasKey, isComplete: hasKey && secretReady && passReady };
+}
+
+/**
+ * 生成密钥配置列，展示已保存的脱敏标识、缺失字段与提币警告。
+ * @param {object} a 交易所账户
+ * @param {object} setup 已保存的凭证配置
+ * @returns {string} 配置列内容
+ */
+function renderAccountCredentialCell(a, setup) {
+    const { masked, hasKey, isComplete } = setup;
     if (!hasKey) {
         return `<span class="tag muted">${t('未配密钥', 'No API Key')}</span>`;
-    }
-    const hasSec = a.has_api_secret ?? Boolean(masked);
-    const hasPass = a.has_passphrase ?? (a.exchange === 'okx' && Boolean(masked));
-    let isComplete = hasKey && hasSec;
-    if (a.exchange === 'astralx') {
-        isComplete = hasKey;
-    } else if (a.exchange === 'okx') {
-        isComplete = hasKey && hasSec && hasPass;
     }
     const safeMask = escapeAccountText(masked || '******');
     const warnBadge = isComplete
@@ -3829,32 +3895,51 @@ function renderAccountCredentialCell(a) {
     const withdrawWarnBadge = a.withdraw_permission_warning
         ? ` <span class="tag tag-warning">${t('⚠ 已开提币权限', '⚠ Withdraw On')}</span>`
         : '';
-    const subNote = a.exchange === 'astralx'
-        ? `<div class="muted" style="font-size:0.75rem;margin-top:2px;">${t('单 Key 已就绪', 'Single-Key Ready')}</div>`
-        : (a.exchange === 'hyperliquid' && isComplete
-            ? `<div class="muted" style="font-size:0.75rem;margin-top:2px;">${t('EIP-712 离线签名就绪', 'EIP-712 Signer Ready')}</div>`
-            : '');
-    return `<span class="tag tag-positive mono">${t('已配', 'Saved')} · ${safeMask}</span>${warnBadge}${withdrawWarnBadge}${subNote}`;
+    return `<span class="tag mono">${t('已配', 'Saved')} · ${safeMask}</span>${warnBadge}${withdrawWarnBadge}`;
+}
+
+// 正常巡检约两分钟一次。错过两个完整周期后留出网络耗时，避免展示过期的绿色状态。
+const KEY_ACCESS_STALE_MS = 5 * 60 * 1000;
+
+/**
+ * 展示本账户最近一次已保存密钥的实际访问结果与本地检查时间。
+ * @param {object} a 交易所账户
+ * @param {object} setup 已保存的凭证配置
+ * @returns {string} 访问状态标签及时间
+ */
+function renderAccountAccessCell(a, setup) {
+    if (a.environment === 'local_paper') return `<span class="tag">${t('无需验证', 'Not required')}</span>`;
+    if (!setup.hasKey) return `<span class="tag">${t('未配置', 'Not set')}</span>`;
+    if (!setup.isComplete) return `<span class="tag tag-warning">${t('配置不全', 'Incomplete')}</span>`;
+    if (a.enabled === false) return `<span class="tag">${t('账户停用', 'Disabled')}</span>`;
+
+    const access = a.credential_access;
+    const checkedAt = access?.checked_at_ms;
+    if (!Number.isFinite(checkedAt) || typeof access.authenticated !== 'boolean') {
+        return `<span class="tag">${t('待验证', 'Not checked')}</span>`;
+    }
+    let tone = access.authenticated ? 'tag-positive' : 'tag-negative';
+    let label = access.authenticated ? t('正常', 'OK') : t('访问异常', 'Failed');
+    if (Date.now() - checkedAt > KEY_ACCESS_STALE_MS) {
+        tone = 'tag-warning';
+        label = t('待复查', 'Stale');
+    }
+    return `<span class="tag ${tone}">${label}</span>
+        <time class="access-checked" title="${new Date(checkedAt).toLocaleString()}">${fmtTime(checkedAt)}</time>`;
 }
 
 /**
- * 渲染交易所账户行的连通性与密钥鉴权状态列（区分公开测速状态与私钥签名校验结果）。
- * @param {object} a 交易所账户对象
- * @returns {string}
+ * 网络列仅保留测速与时钟信息，过滤旧版账户中曾写入该字段的密钥测试摘要。
+ * @param {object} a 交易所账户
+ * @returns {string} 网络诊断说明
  */
 function renderAccountHealthCell(a) {
-    const raw = String(a?.last_health_status || '').trim();
-    if (raw.startsWith('AUTH_OK')) {
-        const detail = raw.replace(/^AUTH_OK\s*/, '');
-        return `<span class="tag tag-positive">${t('✓ 密钥正常', '✓ Auth OK')}</span><div class="mono muted" style="font-size:0.75rem;margin-top:3px;">${escapeHtml(detail)}</div>`;
-    }
-    if (raw.startsWith('AUTH_ERR')) {
-        const detail = raw.replace(/^AUTH_ERR\s*/, '');
-        return `<span class="tag tag-negative">${t('✕ 鉴权异常', '✕ Auth Failed')}</span><div class="mono muted" style="font-size:0.75rem;margin-top:3px;">${escapeHtml(detail)}</div>`;
-    }
-    return `<span class="mono muted">${escapeHtml(raw)}</span>`;
+    const raw = String(a.last_health_status || '').trim();
+    const network = raw && !raw.startsWith('AUTH_') ? raw : t('未测速', 'Not probed');
+    return `<span class="mono muted">${escapeHtml(network)}</span>`;
 }
 
+/** 按当前交易所筛选账户，更新各行密钥访问状态并触发未完成的网络测速。 */
 function renderAccountsTable(accounts) {
     triggerAutoAccountDiagnosticsIfNeeded(accounts);
     const filterEx = document.getElementById('filter-acc-ex')?.value || 'all';
@@ -3866,11 +3951,16 @@ function renderAccountsTable(accounts) {
     setHtml('accounts-tbody', filtered.map(a => {
         const reg = resolveAccountRegionView(a);
         const safeId = escapeHtml(a.account_id);
+        const setup = accountCredentialSetup(a);
         return `<tr>
+        <td>
+            <strong class="account-label">${escapeHtml(localizeName(a.label))}</strong>
+            <span class="tag tag-cyan">${escapeHtml(String(a.exchange).toUpperCase())}</span>
+        </td>
+        <td>${renderAccountAccessCell(a, setup)}</td>
         <td class="mono"><strong>${safeId}</strong></td>
-        <td><strong>${escapeHtml(localizeName(a.label))}</strong> <span class="tag tag-cyan">${escapeHtml(String(a.exchange || '').toUpperCase())}</span></td>
         <td><span class="tag ${a.environment === 'mainnet' ? 'tag-warning' : 'tag-positive'}">${escapeHtml(envNames[a.environment] || a.environment)}</span></td>
-        <td>${renderAccountCredentialCell(a)}</td>
+        <td>${renderAccountCredentialCell(a, setup)}</td>
         <td>${a.margin_mode === 'unified_trading_account' ? `<span class="tag tag-cyan">${t('统一账户 UTA', 'Unified UTA')}</span>` : `<span class="tag">${t('普通分仓', 'Classic Split')}</span>`}</td>
         <td>${escapeHtml(a.vip_tier)} · ${a.platform_token_fee_discount ? `<span class="pos">${t('平台币抵扣', 'Token Fee Discount')}</span>` : `<span class="warn-text">${t('扣币自动多买补齐', 'Auto Base Gross-Up')}</span>`}</td>
         <td class="num">${a.spot_maker_bps} / ${a.spot_taker_bps} bps</td>
@@ -3887,10 +3977,11 @@ function renderAccountsTable(accounts) {
         </td>
         <td>${renderAccountHealthCell(a)}</td>
         <td>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button class="btn btn-xs" onclick="openAccountModal('${safeId}')">${t('编辑', 'Edit')}</button>
-                <button class="btn btn-xs" data-perm="super_admin" onclick="testSavedAccountCredentials('${safeId}', this)">${t('测试密钥', 'Test Keys')}</button>
-                <button class="btn btn-xs" onclick="diagnoseAccount('${safeId}')">${t('测速校准', 'NTP Probe')}</button>
+            <div class="account-actions">
+                <button class="btn btn-xs" data-id="${safeId}" onclick="openAccountModal(this.dataset.id)">${t('编辑', 'Edit')}</button>
+                <button class="btn btn-xs" data-perm="super_admin" data-id="${safeId}"
+                    onclick="testSavedAccountCredentials(this.dataset.id, this)">${t('测试密钥', 'Test Keys')}</button>
+                <button class="btn btn-xs" data-id="${safeId}" onclick="diagnoseAccount(this.dataset.id)">${t('测速校准', 'NTP Probe')}</button>
             </div>
         </td>
     </tr>`;
@@ -4685,7 +4776,7 @@ function renderAdminLivePositionsTable(positions, wallets, exchangeLedger) {
     const rows = openPos.map(p => {
         const net = Number(p.net_pnl_usd || 0);
         return `<tr>
-            <td><strong>${escapeHtml(p.symbol)}</strong><div class="muted" style="font-size:0.75rem;">${escapeHtml(String(p.exchange).toUpperCase())}</div></td>
+            <td>${recordMarket(p)}</td>
             <td class="mono">$${fmtNum(p.entry_spot_price, 4)} → $${fmtNum(p.current_spot_price, 4)}</td>
             <td class="mono">$${fmtNum(p.entry_perp_price, 4)} → $${fmtNum(p.current_perp_price, 4)}</td>
             <td class="num mono">$${fmtNum(p.notional_usd, 2)}</td>
@@ -4730,10 +4821,9 @@ function renderAdminLivePositionsTable(positions, wallets, exchangeLedger) {
         }
     }
 
-    setText('adm-live-pos-meta', t(`${rows.length} 个在途仓位`, `${rows.length} Active Position(s)`));
-    setHtml('adm-live-positions-tbody', rows.join('') ||
-        `<tr><td colspan="7" class="muted">${t('当前空仓待命：实盘策略仅在双所扣费净差价 ≥ 开单门槛时才会瞬时双腿建仓。', 'Flat & standing by: orders fire only when dual-venue post-fee spread clears the trigger threshold.')}</td></tr>`
-    );
+    setText('adm-live-pos-meta', String(rows.length));
+    const empty = t('当前没有在途仓位', 'No open positions');
+    setLiveRecordRows('adm-live-positions-tbody', rows.join('') || `<tr><td colspan="7" class="muted">${empty}</td></tr>`);
     return rows.length;
 }
 
@@ -4769,8 +4859,8 @@ function renderAdminLiveExecutionsTable(liveList, exchangeLedger) {
     merged.sort((a, b) => b.ts - a.ts);
 
     const visibleRows = merged.slice(0, 25);
-    setText('adm-live-exec-meta', t(`最近 ${visibleRows.length} 笔`, `Last ${visibleRows.length} records`));
-    setHtml('adm-live-execs-tbody', visibleRows.map(row => {
+    setText('adm-live-exec-meta', t(`最近 ${visibleRows.length}`, `Last ${visibleRows.length}`));
+    setLiveRecordRows('adm-live-execs-tbody', visibleRows.map(row => {
         if (row.kind === 'venue_trade') {
             const tr = row.trade;
             const pnl = Number(tr.realized_pnl_usd || 0);
@@ -4800,10 +4890,17 @@ function renderAdminLiveExecutionsTable(liveList, exchangeLedger) {
     }).join('') || `<tr><td colspan="7" class="muted">${t('暂无实盘成交记录', 'No live executions yet — watch live spread proximity to the trigger bar in the cards above.')}</td></tr>`);
 }
 
-let adminLedgerSection = 'all';
+// 策略汇总只在打开或手动刷新时读取完整快照，翻页期间保持顺序稳定。
+const strategyRecordSource = {
+    tabs: menuPages.get('adm-strategy-records').tabs,
+    request: () => apiFetch('/api/admin/strategy-records', { cache: 'no-store' }),
+    orderStatus: classifyLedgerOrderStatus
+};
+
+let adminLedgerSection = 'positions';
 
 /**
- * 切换管理台「交易所订单与仓位」页内的分段聚焦模块（全部 / 实时仓位 / 委托订单 / 成交记录）。
+ * 切换管理台「交易所账本」页内的分段聚焦模块（全部 / 实时仓位 / 委托订单 / 成交记录）。
  * @param {string} sec 模块标识
  */
 function setAdminLedgerSection(sec) {
@@ -4875,7 +4972,7 @@ function classifyLedgerOrderStatus(rawStatus) {
 }
 
 /**
- * 渲染管理台「交易所订单与仓位」专页的 4 项汇总 KPI、各账户同步健康状态与仓位/订单/成交三张表。
+ * 渲染管理台「交易所账本」专页的 4 项汇总 KPI、各账户同步健康状态与仓位/订单/成交三张表。
  * @param {object} s 全局状态快照
  */
 function renderAdminExchangeLedger(s) {
@@ -5136,7 +5233,7 @@ function navigateStrategyHistory(event) {
 
 /** 根据来源页设置返回按钮，切换语言时保留导航路径。 */
 function updateStrategyBackLabel() {
-    const source = (isEn() ? ADMIN_PAGE_META_EN : ADMIN_PAGE_META)[currentView];
+    const source = getMenuPage(currentView);
     setText('strategy-back', t('← 返回' + source.title, '← Back to ' + source.title));
 }
 
@@ -5378,24 +5475,26 @@ function renderStrategySection(detail, ledger) {
         ['trades', t('成交', 'Fills'), fills],
         ['candidates', t('候选差价', 'Spreads'), detail.recent_candidates?.length || 0]
     ];
+    if (ledger.uses_spot) {
+        groups.splice(1, 0, ['balances', t('现货余额', 'Spot balances'), ledger.spot_balances?.length || 0]);
+    } else if (strategyPage.tab === 'balances') {
+        strategyPage.tab = 'overview';
+    }
     const tab = strategyPage.tab;
     setHtml('strategy-tabs', groups.map(([key, label, count]) => `
         <button type="button" aria-pressed="${tab === key}" onclick="setInstanceDetailTab('${key}')">
             ${label} <span>${count}</span>
         </button>`).join(''));
-    const content = tab === 'overview'
-        ? renderSingleLiveStrategyCard(detail, true)
-            + buildStrategyOpenPositionsPanelHtml(detail.instance_id, ledger)
-            + buildStrategySpotBalancesPanelHtml(detail.instance_id, ledger)
-        : buildStrategyDetailHistoryTabHtml(detail, ledger, tab);
+    let content;
+    if (tab === 'overview') {
+        content = renderSingleLiveStrategyCard(detail, true) + buildStrategyOpenPositionsPanelHtml(detail.instance_id, ledger);
+    } else if (tab === 'balances') {
+        content = buildStrategySpotBalancesPanelHtml(detail.instance_id, ledger);
+    } else {
+        content = buildStrategyDetailHistoryTabHtml(detail, ledger, tab);
+    }
     if (setHtml('strategy-content', content)) {
-        // 窄屏将每笔记录分行显示，字段名直接取自当前语言的表头。
-        for (const table of document.querySelectorAll('#strategy-content table')) {
-            const headers = table.querySelectorAll('th');
-            for (const cell of table.querySelectorAll('td:not([colspan])')) {
-                cell.dataset.label = headers[cell.cellIndex].textContent;
-            }
-        }
+        for (const table of document.querySelectorAll('#strategy-content table')) labelRecordCells(table);
     }
     applyRbacUiLocks();
 }
@@ -6645,6 +6744,7 @@ function selectSuggestedRuleSymbol(symbol) {
     onRuleSymbolInput(true);
 }
 
+/** 根据币对输入更新上架信息和已有规则提示，点击候选项时跳过远程联想。 */
 function onRuleSymbolInput(skipRemoteSuggest) {
     const banner = document.getElementById('rule-dup-banner');
     const sym = (document.getElementById('rule-sym')?.value || '').trim().toUpperCase();
@@ -6690,9 +6790,21 @@ function onRuleSymbolInput(skipRemoteSuggest) {
         return;
     }
     banner.classList.remove('hidden');
-    banner.innerHTML = isEn()
-        ? `<strong>⚠️ Pair <code>${sym}</code> already exists in Trading Pair Rules!</strong><br/>Each trading pair has <strong>1 global whitelist &amp; guardrail row</strong> here (adding the same pair will not create a second row). To run multiple different exchange/strategy combinations on <code>${sym}</code>, create multiple instances in <strong>[Strategy Management]</strong>:<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><button type="button" class="btn btn-xs btn-primary" onclick="jumpToCreateStrategyForSymbol('${sym}')">+ Create Another Strategy for ${sym} &rarr;</button><button type="button" class="btn btn-xs" onclick="openRuleModal('${sym}')">Switch to Edit Existing ${sym} Rule</button></div>`
-        : `<strong>⚠️ 交易币对 <code>${sym}</code> 已存在于当前列表中！</strong><br/>【套利币对管理】以币对为唯一主键，<strong>每个币对全局只维护 1 条白名单与风控护栏规则</strong>（不能新增两条相同的币对）。如果您希望同一个 <code>${sym}</code> 跑多套不同的交易所或策略参数，请前往【套利策略管理】新建多条策略：<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><button type="button" class="btn btn-xs btn-primary" onclick="jumpToCreateStrategyForSymbol('${sym}')">+ 去为 ${sym} 新建多套独立策略 &rarr;</button><button type="button" class="btn btn-xs" onclick="openRuleModal('${sym}')">切换为编辑现有的 ${sym} 规则</button></div>`;
+    const symbol = escapeHtml(sym);
+    const rules = getMenuPage('adm-rules').title;
+    const strategies = getMenuPage('adm-instances').title;
+    banner.innerHTML = `
+        <strong>${t(`${symbol} 已在「${rules}」中。`, `${symbol} already appears in ${rules}.`)}</strong>
+        <p>${t(`每个币对共用一条规则。要使用不同参数，可在「${strategies}」中新增策略。`,
+            `Each pair has one rule. Add a strategy with different settings in ${strategies}.`)}</p>
+        <div class="topbar-controls">
+            <button type="button" class="btn btn-xs btn-primary" data-symbol="${symbol}" onclick="jumpToCreateStrategyForSymbol(this.dataset.symbol)">
+                ${t('新建策略', 'New strategy')}
+            </button>
+            <button type="button" class="btn btn-xs" data-symbol="${symbol}" onclick="openRuleModal(this.dataset.symbol)">
+                ${t('编辑已有规则', 'Edit existing rule')}
+            </button>
+        </div>`;
 }
 
 function jumpToCreateStrategyForSymbol(symbol) {
@@ -6761,8 +6873,8 @@ async function saveRoutingRule() {
         if (!editingRuleOriginalSymbol && (latestState?.rules || []).some(r => String(r.symbol).toUpperCase() === sym)) {
             onRuleSymbolInput();
             throw new Error(t(
-                `${sym} 已存在！【套利币对管理】每个币对只需 1 条全局规则；若需同币跑多套策略请点弹窗内的「去为 ${sym} 新建多套独立策略」`,
-                `${sym} already exists! Each pair has 1 global rule here — create multiple strategy bots in [Strategy Management].`
+                `${sym} 已在币对白名单中。可编辑已有规则，或进入策略列表新增策略。`,
+                `${sym} already has a rule. Edit it or add a strategy in Strategy list.`
             ));
         }
         const spotAccs = Array.from(document.querySelectorAll('input[name="rule-spot-acc"]:checked')).map(el => el.value);
