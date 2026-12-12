@@ -210,17 +210,19 @@ assert.ok(
     'TOTP QR generator must be 100% local SVG without leaking secrets to external QR image services'
 );
 
-// 13. View-scoped on-demand WebSocket subscription & dedicated Live Strategy Monitor + runtime drill-down modal
+// 13. 实盘运行看板和策略详情均在工作区显示。
 assert.ok(
     html.includes('id="view-adm-live-monitor"')
         && html.includes('id="adm-live-cards-grid"')
-        && html.includes('id="modal-instance-detail"')
+        && html.includes('<section id="strategy-detail"')
+        && html.includes('id="strategy-back"')
+        && !html.includes('id="modal-instance-detail"')
         && js.includes('function renderAdminLiveMonitor(')
-        && js.includes('async function openInstanceRuntimeModal(')
+        && js.includes('function openStrategyPage(')
         && js.includes('function sendWsViewSubscription(')
         && js.includes("op: 'subscribe'")
         && js.includes('incoming._partial'),
-    'Missing Admin Live Strategy Monitor view, runtime detail modal, or view-scoped WebSocket subscription'
+    'Missing live strategy monitor, detail page or view-scoped WebSocket subscription'
 );
 
 // 14. Exchange Orders, Trade Fills & Live Positions Sync view & manual trigger endpoint
@@ -284,10 +286,21 @@ monitor.renderAdminLiveMonitor({
     ]
 });
 assert.equal(counter.textContent, '1 / 2 运行中');
-assert.equal(cards.innerHTML.match(/openInstanceRuntimeModal\(/g).length, 2);
+assert.equal(cards.innerHTML.match(/openStrategyPage\(/g).length, 2);
 assert.match(cards.innerHTML, /<details data-strategy="second">/);
 assert.equal(cards.innerHTML.match(/toggleInstanceEnabled\(/g).length, 2);
 assert.match(cards.innerHTML, /role="alert"/);
 assert.match(cards.innerHTML, /解除保护并启动/);
+
+// 取消停止确认后，应留在原页面且不发起交易请求。
+let stopPrompt;
+monitor.confirm = message => {
+    stopPrompt = message;
+    return false;
+};
+monitor.apiFetch = () => assert.fail('取消确认后不应发起请求');
+monitor.showToast = message => assert.fail(message);
+await monitor.toggleInstanceEnabled('first', false);
+assert.match(stopPrompt, /已有持仓将保留/);
 
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');

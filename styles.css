@@ -2850,6 +2850,149 @@ tbody tr:hover {
 }
 
 /* ---------- 实盘运行看板与单策略实况穿透卡片 (内容承载层：纯标准实色，严禁毛玻璃) ---------- */
+/* 详情页复用工作区的页面滚动，长表格只在横向超出时独立滚动。 */
+.strategy-page {
+    container-type: inline-size;
+    gap: var(--space-4);
+}
+
+.strategy-page .table-scroll {
+    max-height: none;
+}
+
+.strategy-path, .strategy-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.strategy-heading h1 {
+    font-size: var(--text-title-1);
+    line-height: 1.3;
+    letter-spacing: -0.025em;
+    font-weight: 650;
+    min-width: 0;
+}
+
+#strategy-back {
+    background: transparent;
+    color: var(--accent-text);
+    padding-inline: 0;
+}
+
+#strategy-tabs {
+    align-self: flex-start;
+}
+
+#strategy-tabs:empty, #strategy-content:empty {
+    display: none;
+}
+
+@container (min-width: 52rem) {
+    .strategy-page .live-strat-card {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .strategy-page .live-diagnostics {
+        grid-area: 1 / 2 / span 3;
+        align-content: center;
+        border-left: 1px solid var(--separator);
+        padding: 0 0 0 var(--space-5);
+    }
+}
+
+@container (max-width: 36rem) {
+    .strategy-heading h1 {
+        font-size: var(--text-title-2);
+    }
+
+    #strategy-tabs {
+        width: 100%;
+    }
+}
+
+#strategy-status:empty {
+    display: none;
+}
+
+#strategy-status {
+    color: var(--signal-neg-text);
+}
+
+#strategy-actions .btn {
+    white-space: normal;
+    padding-block: var(--space-1);
+}
+
+#strategy-tabs button span {
+    font-variant-numeric: tabular-nums;
+    margin-left: var(--space-1);
+    color: var(--label-2);
+}
+
+@container (max-width: 36rem) {
+    #strategy-tabs button span {
+        display: none;
+    }
+
+    #strategy-actions {
+        width: 100%;
+    }
+
+    #strategy-actions .btn {
+        flex: 1 1 auto;
+    }
+}
+
+/* 窄屏下每笔记录自带字段名，长价格和交易所名称可在单元格内换行。 */
+@container (max-width: 40rem) {
+    #strategy-content table, #strategy-content tbody {
+        display: block;
+    }
+
+    #strategy-content thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    #strategy-content tr {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+        padding: var(--space-4);
+        gap: var(--space-3);
+    }
+
+    #strategy-content tr + tr {
+        border-top: 1px solid var(--separator);
+    }
+
+    #strategy-content td {
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        white-space: normal;
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
+    #strategy-content td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        color: var(--label-2);
+        font: 500 var(--text-caption-1)/1.6 var(--font);
+    }
+
+    #strategy-content td[colspan], #strategy-content td:has(.btn) {
+        grid-column: 1 / -1;
+    }
+}
+
 .live-board {
     container-type: inline-size;
 }

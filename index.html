@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ArbitrageOS Admin Console v4.0 — 独立企业级系统管理与集群调度后台</title>
-    <link rel="stylesheet" href="/styles.css?v=6.6" />
+    <link rel="stylesheet" href="/styles.css?v=6.7" />
 </head>
 <body>
     <!-- ================= v4.0 Enterprise Admin Authentication Gate ================= -->
@@ -302,6 +302,21 @@
             </div>
 
             <main class="workspace">
+                <!-- 策略详情使用工作区全宽，页面滚动和侧边导航均保持可用。 -->
+                <section id="strategy-detail" class="strategy-page panel-stack hidden" aria-labelledby="strategy-title">
+                    <div class="strategy-path">
+                        <button type="button" id="strategy-back" class="btn btn-xs" onclick="history.back()">← 返回</button>
+                        <button type="button" id="strategy-refresh" class="btn btn-xs btn-tinted" onclick="refreshStrategyPage()">刷新</button>
+                    </div>
+                    <header class="strategy-heading">
+                        <h1 id="strategy-title" tabindex="-1">策略详情</h1>
+                        <div id="strategy-actions" class="live-actions"></div>
+                    </header>
+                    <p id="strategy-status" class="muted" role="status"></p>
+                    <div id="strategy-tabs" class="inline-seg" role="group" aria-labelledby="strategy-title"></div>
+                    <div id="strategy-content" class="panel-stack"></div>
+                </section>
+
                 <section id="view-adm-wizard" class="view-pane">
                     <!-- v4.0 Executive Cluster Status & Paper-Mode Operations Bar -->
                     <div class="panel">
@@ -2020,19 +2035,8 @@
         </div>
     </div>
 
-    <!-- ================= 弹窗 8：单策略运行详情（启停止损 / 当前仓位 / 仓位历史 / 历史订单 / 历史成交 / 现货余额与卖出） ================= -->
-    <div id="modal-instance-detail" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-inst-detail-title">
-        <div class="modal-card" style="max-width:1080px;">
-            <div class="modal-header glass">
-                <span id="modal-inst-detail-title">策略详情与实盘仓位管理</span>
-                <button type="button" class="btn btn-xs" onclick="closeModal('modal-instance-detail')" aria-label="关闭策略详情弹窗">关闭</button>
-            </div>
-            <div id="modal-inst-detail-body" class="modal-body" style="display:flex;flex-direction:column;gap:16px;"></div>
-        </div>
-    </div>
-
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/admin.js?v=6.6"></script>
+    <script src="/admin.js?v=6.7"></script>
 </body>
 </html>

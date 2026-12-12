@@ -1407,6 +1407,7 @@ function roleDisplayLabel(role) {
 let pendingTotpChallenge = null;
 
 function showLoginGate(errorMsg = '') {
+    if (strategyPage) leaveStrategyPage();
     wsPausedByVisibility = false;
     if (wsVisibilityHibernateTimer) {
         clearTimeout(wsVisibilityHibernateTimer);
@@ -3347,6 +3348,7 @@ const ADMIN_EXTRAS_VIEWS = new Set([
  * @param {string} viewId 目标子视图标识
  */
 function switchView(viewId) {
+    if (strategyPage) leaveStrategyPage();
     currentView = viewId;
     document.querySelector('.page-help').open = false;
     const activeGroup = resolveAdminGroupForView(viewId);
@@ -3437,6 +3439,7 @@ function applyLanguage() {
     applyStaticDomTranslation();
     applyAppearance();
     updateAdminHeader(currentView);
+    if (strategyPage) renderStrategyPage();
     updateAuthProfileChrome();
     updateWsBadgeText();
     const guideModal = document.getElementById('modal-strategy-guide');
@@ -4603,10 +4606,10 @@ function isStrategyRunning(lv) {
 /**
  * 生成实盘策略摘要。列表保留运行状态和门槛，展开后显示节点延迟、资金配额与候选价差。
  * @param {object} lv 实盘策略快照
- * @param {boolean} inModal 详情窗口直接显示诊断内容
+ * @param {boolean} inDetail 详情页直接显示诊断内容
  * @returns {string} 策略运行卡片 HTML
  */
-function renderSingleLiveStrategyCard(lv, inModal = false) {
+function renderSingleLiveStrategyCard(lv, inDetail = false) {
     const safeId = escapeHtml(lv.instance_id);
     const pnl = Number(lv.realized_pnl_usd || 0);
     const prox = describeLiveTriggerProximity(lv);
@@ -4631,15 +4634,13 @@ function renderSingleLiveStrategyCard(lv, inModal = false) {
             <span>${t('监控币对', 'Pairs')} <b>${lv.symbols_count}</b></span>
         </div>
         ${stopped ? '' : `<p class="live-proximity-hint">${escapeHtml(prox.hintText)}</p>`}
-        ${inModal ? '' : renderLiveCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
-        ${inModal
-            ? `<button type="button" class="btn btn-xs" data-id="${safeId}" onclick="openInstanceModal(this.dataset.id)">${t('调整参数', 'Edit')}</button>`
-            : renderLiveManagementActions(lv)}
+        ${inDetail ? '' : renderLiveCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
+        ${inDetail ? '' : renderLiveManagementActions(lv)}
     </div>`;
     return `<article class="live-strat-card">
         <div class="live-strat-head">
             <div>
-                <h3 class="live-strat-title">${escapeHtml(localizeName(lv.name))}</h3>
+                <h3 class="live-strat-title">${inDetail ? t('运行概况', 'Summary') : escapeHtml(localizeName(lv.name))}</h3>
                 <div class="live-stage">
                     <span class="${stopped ? 'neg' : 'pos'}">${status}</span>
                     <span>${escapeHtml(stage)}</span>${warning}
@@ -4657,14 +4658,14 @@ function renderSingleLiveStrategyCard(lv, inModal = false) {
             <div class="live-prog-track"><div class="live-prog-fill ${prox.ready ? 'ready' : ''}" style="width:${prox.pct.toFixed(1)}%"></div></div>
         </div>
         ${buildLiveLossGuardSectionHtml(lv)}
-        ${inModal ? info : `<div class="live-footer">
+        ${inDetail ? info : `<div class="live-footer">
             <details data-strategy="${safeId}">
                 <summary>${t('行情与操作', 'Data & actions')}</summary>
                 ${info}
             </details>
             <div class="live-actions">
                 ${renderStrategyToggle(lv)}
-                <button type="button" class="btn btn-xs btn-tinted" data-id="${safeId}" onclick="openInstanceRuntimeModal(this.dataset.id)">
+                <button type="button" class="btn btn-xs btn-tinted strategy-link" data-id="${safeId}" onclick="openStrategyPage(this.dataset.id)">
                     ${t('策略详情', 'Details')}
                 </button>
             </div>
@@ -5077,8 +5078,67 @@ function renderAdminLiveMonitor(s) {
     renderAdminLiveExecutionsTable(liveList, s.exchange_ledger);
 }
 
-let activeInstanceDetailCache = null;
-let activeInstanceDetailTab = 'overview';
+// 详情沿用来源页的数据订阅。历史记录只保存导航信息，不写入持仓或交易数据。
+let strategyPage = null;
+
+/**
+ * 在工作区展示策略详情，记录当前列表位置，便于浏览器后退时恢复。
+ * @param {string} instanceId 目标策略实例
+ * @param {boolean} fromHistory 由浏览器前进进入时复用现有记录
+ */
+function openStrategyPage(instanceId, fromHistory = false) {
+    if (!fromHistory) {
+        history.pushState({ strategyId: instanceId, source: currentView }, '');
+    }
+    strategyPage = { instanceId, scrollY: window.scrollY, tab: 'overview' };
+    document.getElementById('view-' + currentView).classList.add('hidden');
+    document.getElementById('admin-breadcrumb-bar').classList.add('hidden');
+    document.getElementById('strategy-detail').classList.remove('hidden');
+    window.scrollTo(0, 0);
+    refreshStrategyPage();
+    document.getElementById('strategy-title').focus({ preventScroll: true });
+}
+
+/** 切换菜单或退出登录时清理详情内容，移除当前历史记录中的策略标识。 */
+function leaveStrategyPage() {
+    strategyPage = null;
+    if (history.state?.strategyId) history.replaceState(null, '');
+    document.getElementById('strategy-detail').classList.add('hidden');
+    document.getElementById('admin-breadcrumb-bar').classList.remove('hidden');
+    document.getElementById('view-' + currentView).classList.remove('hidden');
+    setText('strategy-title', '');
+    setText('strategy-status', '');
+    setHtml('strategy-actions', '');
+    setHtml('strategy-tabs', '');
+    setHtml('strategy-content', '');
+}
+
+/**
+ * 后退时将焦点放回同一策略的详情入口，前进时按当前会话重新读取详情。
+ * @param {PopStateEvent} event 浏览器历史导航事件
+ */
+function navigateStrategyHistory(event) {
+    if (document.getElementById('app-shell').classList.contains('hidden')) return;
+    const target = event.state;
+    if (target?.strategyId) {
+        if (currentView !== target.source) switchView(target.source);
+        openStrategyPage(target.strategyId, true);
+    } else if (strategyPage) {
+        const { instanceId, scrollY } = strategyPage;
+        leaveStrategyPage();
+        const source = document.getElementById('view-' + currentView);
+        const links = source.querySelectorAll('.strategy-link');
+        const origin = Array.from(links).find(link => link.dataset.id === instanceId);
+        origin?.focus({ preventScroll: true });
+        window.scrollTo(0, scrollY);
+    }
+}
+
+/** 根据来源页设置返回按钮，切换语言时保留导航路径。 */
+function updateStrategyBackLabel() {
+    const source = (isEn() ? ADMIN_PAGE_META_EN : ADMIN_PAGE_META)[currentView];
+    setText('strategy-back', t('← 返回' + source.title, '← Back to ' + source.title));
+}
 
 /**
  * 同步策略操作接口返回的最新策略列表、钱包余额与交易所账本到前端内存态并刷新当前视图。
@@ -5093,14 +5153,9 @@ function applyInstanceMutationResponse(res) {
         if (res.exchange_ledger) latestState.exchange_ledger = res.exchange_ledger;
         renderDashboard(latestState, true);
     }
-    if (res.detail && activeInstanceDetailCache?.detail?.instance_id === res.detail.instance_id) {
-        activeInstanceDetailCache = res;
-        const modal = document.getElementById('modal-instance-detail');
-        if (modal && modal.classList.contains('open')) {
-            setText('modal-inst-detail-title', `${localizeName(res.detail.name)} (${res.detail.instance_id})`);
-            setHtml('modal-inst-detail-body', buildInstanceRuntimeModalHtml(res));
-            applyRbacUiLocks();
-        }
+    if (strategyPage && res.detail?.instance_id === strategyPage.instanceId) {
+        strategyPage = { ...strategyPage, snapshot: res, loading: false, error: '' };
+        renderStrategyPage();
     }
 }
 
@@ -5114,8 +5169,8 @@ async function toggleInstanceEnabled(instanceId, enabled) {
     const title = localizeName(inst?.name || instanceId);
     if (!enabled) {
         const msg = t(
-            `确认立即停止策略【${title}】吗？\n（停止后执行节点将立即释放该策略租约并不再下新单；已有持仓如需平掉可点击「一键平仓」或「止损停跑并全平」。）`,
-            `Stop strategy "${title}" immediately? Workers will halt new order entry for this strategy.`
+            `确认停止策略【${title}】？停止后不再下新单，已有持仓将保留。`,
+            `Stop "${title}"? New orders will stop. Existing positions will remain open.`
         );
         if (!confirm(msg)) return;
     } else if (inst?.loss_guard_tripped) {
@@ -5250,44 +5305,103 @@ async function sellInstanceSpot(instanceId, exchange = null, asset = null) {
 }
 
 /**
- * 切换策略详情弹窗内的分段标签页（当前持仓与概览 / 仓位历史 / 历史订单 / 历史成交 / 候选差价）。
- * @param {string} tab 标签键值
+ * 获取当前策略的运行快照与账本。离开详情或完成交易操作后，旧请求不能覆盖新页面。
+ */
+async function refreshStrategyPage() {
+    const page = strategyPage;
+    page.loading = true;
+    page.error = '';
+    renderStrategyPage();
+    try {
+        const res = await apiFetch(`/api/admin/instances/${encodeURIComponent(page.instanceId)}/runtime`);
+        if (res.detail?.instance_id !== page.instanceId) {
+            throw new Error(t('未找到该策略的运行数据', 'Strategy data unavailable'));
+        }
+        page.snapshot = res;
+    } catch (error) {
+        page.error = error.message;
+    } finally {
+        page.loading = false;
+        if (strategyPage === page) renderStrategyPage();
+    }
+}
+
+/** 同步详情页标题、刷新状态和权限，加载失败时保留返回及重试入口。 */
+function renderStrategyPage() {
+    const page = strategyPage;
+    updateStrategyBackLabel();
+    const refresh = document.getElementById('strategy-refresh');
+    refresh.disabled = page.loading;
+    refresh.textContent = page.loading ? t('刷新中…', 'Refreshing…') : t('刷新', 'Refresh');
+    const error = page.error ? t('同步失败，请刷新重试。', 'Sync failed. Retry refresh. ') + page.error : '';
+    setText('strategy-status', error);
+    const detail = page.snapshot?.detail;
+    setText('strategy-title', detail ? localizeName(detail.name) : t('策略详情', 'Strategy details'));
+    if (!detail) return;
+
+    const ledger = page.snapshot.strategy_ledger;
+    const usesSpot = ledger?.uses_spot ?? detail.uses_spot ?? isSpotStrategyArchetype(detail.archetype);
+    const unwind = usesSpot ? t('停机并平仓、卖出现货', 'Stop, close & sell spot') : t('停机并平仓', 'Stop & close all');
+    const id = escapeHtml(page.instanceId);
+    setHtml('strategy-actions', `
+        <button type="button" class="btn btn-xs" data-id="${id}" onclick="openInstanceModal(this.dataset.id)">
+            ${t('调整参数', 'Edit')}
+        </button>
+        ${renderStrategyToggle(detail)}
+        <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" data-id="${id}"
+            onclick="stopAndUnwindInstance(this.dataset.id, ${usesSpot})">${unwind}</button>`);
+    renderStrategySection(detail, ledger || { uses_spot: usesSpot });
+}
+
+/**
+ * 切换策略账本分组，保留当前策略和刷新状态。
+ * @param {string} tab 详情分组标识
  */
 function setInstanceDetailTab(tab) {
-    activeInstanceDetailTab = tab;
-    if (activeInstanceDetailCache) {
-        setHtml('modal-inst-detail-body', buildInstanceRuntimeModalHtml(activeInstanceDetailCache));
-        applyRbacUiLocks();
-    }
+    strategyPage.tab = tab;
+    renderStrategyPage();
+    document.querySelector('#strategy-tabs [aria-pressed="true"]').focus({ preventScroll: true });
 }
 
 /**
- * 打开任意单套策略的完整策略详情 Sheet 弹窗（含启停、止损平仓、当前仓位、仓位历史、历史订单、历史成交与现货余额卖出）。
- * @param {string} instanceId 策略实例 ID
- * @param {string} [initialTab='overview'] 初始激活分段标签
+ * 仅渲染当前分组。平仓和卖出放在对应表格旁，避免同一操作在页首重复出现。
+ * @param {object} detail 策略运行快照
+ * @param {object} ledger 当前策略的仓位、余额与历史记录
  */
-async function openInstanceRuntimeModal(instanceId, initialTab = 'overview') {
-    activeInstanceDetailTab = initialTab;
-    setText('modal-inst-detail-title', `${t('策略详情', 'Strategy Detail')} · ${instanceId}`);
-    setHtml('modal-inst-detail-body', `<div class="muted">${t('正在同步该策略当前仓位、历史订单、成交记录与现货余额...', 'Loading strategy positions, orders, fills, and balances...')}</div>`);
-    openModal('modal-instance-detail');
-    try {
-        const res = await apiFetch(`/api/admin/instances/${encodeURIComponent(instanceId)}/runtime`);
-        if (!res || !res.detail) {
-            throw new Error(t('未找到该策略实例运行数据', 'Strategy runtime detail not found'));
+function renderStrategySection(detail, ledger) {
+    const openCount = (ledger.open_perp_positions?.length || 0) + (ledger.open_hedged_positions?.length || 0);
+    const fills = (detail.recent_executions?.length || 0) + (ledger.trade_history?.length || 0);
+    const groups = [
+        ['overview', t('概览与持仓', 'Overview'), openCount],
+        ['pos_history', t('仓位历史', 'Positions'), ledger.position_history?.length || 0],
+        ['orders', t('订单', 'Orders'), ledger.order_history?.length || 0],
+        ['trades', t('成交', 'Fills'), fills],
+        ['candidates', t('候选差价', 'Spreads'), detail.recent_candidates?.length || 0]
+    ];
+    const tab = strategyPage.tab;
+    setHtml('strategy-tabs', groups.map(([key, label, count]) => `
+        <button type="button" aria-pressed="${tab === key}" onclick="setInstanceDetailTab('${key}')">
+            ${label} <span>${count}</span>
+        </button>`).join(''));
+    const content = tab === 'overview'
+        ? renderSingleLiveStrategyCard(detail, true)
+            + buildStrategyOpenPositionsPanelHtml(detail.instance_id, ledger)
+            + buildStrategySpotBalancesPanelHtml(detail.instance_id, ledger)
+        : buildStrategyDetailHistoryTabHtml(detail, ledger, tab);
+    if (setHtml('strategy-content', content)) {
+        // 窄屏将每笔记录分行显示，字段名直接取自当前语言的表头。
+        for (const table of document.querySelectorAll('#strategy-content table')) {
+            const headers = table.querySelectorAll('th');
+            for (const cell of table.querySelectorAll('td:not([colspan])')) {
+                cell.dataset.label = headers[cell.cellIndex].textContent;
+            }
         }
-        activeInstanceDetailCache = res;
-        const d = res.detail;
-        setText('modal-inst-detail-title', `${localizeName(d.name)} (${d.instance_id})`);
-        setHtml('modal-inst-detail-body', buildInstanceRuntimeModalHtml(res));
-        applyRbacUiLocks();
-    } catch (e) {
-        setHtml('modal-inst-detail-body', `<div class="neg">${escapeHtml(String(e?.message || e))}</div>`);
     }
+    applyRbacUiLocks();
 }
 
 /**
- * 渲染策略详情弹窗内的「当前仓位」面板（合并交易所真实同步合约仓位与本地期现对冲仓位，提供单笔平仓与一键平仓）。
+ * 渲染策略详情页的「当前仓位」面板（合并交易所真实同步合约仓位与本地期现对冲仓位，提供单笔平仓与一键平仓）。
  * @param {string} instanceId 策略实例 ID
  * @param {object} sl 策略专属账本对象
  * @returns {string}
@@ -5335,8 +5449,8 @@ function buildStrategyOpenPositionsPanelHtml(instanceId, sl) {
     return `<div class="panel">
         <div class="panel-header">
             <div>
-                <span class="panel-title">${t('当前在途仓位', 'Current Open Positions')}</span>
-                <span class="panel-meta" style="margin-left:8px;">${totalOpen} ${t('笔在途', 'open')}</span>
+                <span class="panel-title">${t('当前持仓', 'Open positions')}</span>
+                <span class="panel-meta" style="margin-left:8px;">${t(`${totalOpen} 笔`, String(totalOpen))}</span>
             </div>
             <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" ${totalOpen === 0 ? 'disabled' : ''} onclick="closeInstancePositions('${safeId}')">${t('一键平仓', 'Close All Positions')}</button>
         </div>
@@ -5385,8 +5499,8 @@ function buildStrategySpotBalancesPanelHtml(instanceId, sl) {
     return `<div class="panel">
         <div class="panel-header">
             <div>
-                <span class="panel-title">${t('现货账户余额与一键卖出（现货策略专属）', 'Spot Balances & One-Click Sell')}</span>
-                <span class="panel-meta" style="margin-left:8px;">${sellableCnt} ${t('项可卖基础币', 'sellable base asset(s)')}</span>
+                <span class="panel-title">${t('现货余额', 'Spot balances')}</span>
+                <span class="panel-meta" style="margin-left:8px;">${t(`${sellableCnt} 项可卖`, `${sellableCnt} sellable`)}</span>
             </div>
             <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" ${sellableCnt === 0 ? 'disabled' : ''} onclick="sellInstanceSpot('${safeId}')">${t('一键卖出现货', 'Sell All Base Spot')}</button>
         </div>
@@ -5400,7 +5514,7 @@ function buildStrategySpotBalancesPanelHtml(instanceId, sl) {
 }
 
 /**
- * 渲染策略详情弹窗内的「历史成交」分页面板（合并策略双腿成交回报与交易所真实撮合成交）。
+ * 渲染策略详情页的「历史成交」分页面板（合并策略双腿成交回报与交易所真实撮合成交）。
  * @param {object} d 策略实况对象
  * @param {object} sl 策略专属账本对象
  * @returns {string}
@@ -5434,7 +5548,7 @@ function buildStrategyDetailTradesTabHtml(d, sl) {
 }
 
 /**
- * 渲染策略详情弹窗内的「仓位历史 / 历史订单 / 历史成交 / 候选差价」分页面板 HTML。
+ * 渲染策略详情页的「仓位历史 / 历史订单 / 历史成交 / 候选差价」分页面板 HTML。
  * @param {object} d 策略实况对象
  * @param {object} sl 策略专属账本对象
  * @param {string} tab 当前激活分段
@@ -5497,64 +5611,6 @@ function buildStrategyDetailHistoryTabHtml(d, sl, tab) {
         </tr>`;
     }).join('') || `<tr><td colspan="6" class="muted">${t('暂无近期同路由候选差价记录', 'No recent candidate spreads recorded')}</td></tr>`;
     return `<div class="panel"><div class="panel-header"><span class="panel-title">${t('最近捕获双所候选差价明细 (Top 12)', 'Recent Candidate Spreads (Top 12)')}</span></div><div class="panel-body flush table-scroll"><table><thead><tr><th>${t('时间', 'Time')}</th><th>${t('币对', 'Pair')}</th><th>${t('双腿方向与盘口价', 'Legs & Book Prices')}</th><th class="num">${t('测算名义额', 'Notional')}</th><th class="num">${t('扣费净差价', 'Net Edge')}</th><th>${t('状态', 'Gate')}</th></tr></thead><tbody>${candRows}</tbody></table></div></div>`;
-}
-
-/**
- * 组装单套策略详情弹窗的完整 HTML（顶部启停/止损工具栏 + 5 分段导航 + 当前仓位/现货余额/仓位历史/历史订单/历史成交）。
- * @param {object} res 后端 `/api/admin/instances/:id/runtime` 完整响应或单 detail 对象
- * @returns {string}
- */
-function buildInstanceRuntimeModalHtml(res) {
-    const d = res?.detail || res;
-    const sl = res?.strategy_ledger || {
-        uses_spot: d.uses_spot ?? isSpotStrategyArchetype(d.archetype),
-        uses_perp: d.uses_perp ?? isPerpStrategyArchetype(d.archetype),
-        open_perp_positions: [],
-        open_hedged_positions: [],
-        position_history: [],
-        order_history: [],
-        trade_history: [],
-        spot_balances: []
-    };
-    const safeId = escapeHtml(d.instance_id);
-    const openCnt = (sl.open_perp_positions?.length || 0) + (sl.open_hedged_positions?.length || 0);
-    const posHistCnt = sl.position_history?.length || 0;
-    const ordCnt = sl.order_history?.length || 0;
-    const trdCnt = (d.recent_executions?.length || 0) + (sl.trade_history?.length || 0);
-
-    const toggleBtn = renderStrategyToggle(d);
-    const stopLossBtn = `<button type="button" class="btn btn-xs btn-danger-solid" data-perm="strategy_edit" onclick="stopAndUnwindInstance('${safeId}', ${Boolean(sl.uses_spot)})">${sl.uses_spot ? t('止损停跑并全平/卖出现货', 'Stop & Liquidate All') : t('止损停跑并一键平仓', 'Stop & Close All')}</button>`;
-    const closeAllBtn = sl.uses_perp
-        ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeInstancePositions('${safeId}')">${t('一键平仓', 'Close All')}</button>`
-        : '';
-    const sellAllBtn = sl.uses_spot
-        ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="sellInstanceSpot('${safeId}')">${t('一键卖出现货', 'Sell All Spot')}</button>`
-        : '';
-
-    const tab = activeInstanceDetailTab || 'overview';
-    const tabContent = tab === 'overview'
-        ? `${renderSingleLiveStrategyCard(d, true)}${buildStrategyOpenPositionsPanelHtml(d.instance_id, sl)}${buildStrategySpotBalancesPanelHtml(d.instance_id, sl)}`
-        : buildStrategyDetailHistoryTabHtml(d, sl, tab);
-
-    return `<div class="panel">
-            <div class="toolbar" style="flex-wrap:wrap;gap:10px;">
-                <div id="inst-detail-seg" class="inline-seg" role="tablist">
-                    <button type="button" class="${tab === 'overview' ? 'active' : ''}" onclick="setInstanceDetailTab('overview')">${t(`当前仓位与概览 (${openCnt})`, `Positions & Overview (${openCnt})`)}</button>
-                    <button type="button" class="${tab === 'pos_history' ? 'active' : ''}" onclick="setInstanceDetailTab('pos_history')">${t(`仓位历史 (${posHistCnt})`, `Position History (${posHistCnt})`)}</button>
-                    <button type="button" class="${tab === 'orders' ? 'active' : ''}" onclick="setInstanceDetailTab('orders')">${t(`历史订单 (${ordCnt})`, `Orders (${ordCnt})`)}</button>
-                    <button type="button" class="${tab === 'trades' ? 'active' : ''}" onclick="setInstanceDetailTab('trades')">${t(`历史成交 (${trdCnt})`, `Fills (${trdCnt})`)}</button>
-                    <button type="button" class="${tab === 'candidates' ? 'active' : ''}" onclick="setInstanceDetailTab('candidates')">${t('候选差价', 'Candidates')}</button>
-                </div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    ${toggleBtn}
-                    ${closeAllBtn}
-                    ${sellAllBtn}
-                    ${stopLossBtn}
-                    <button type="button" class="btn btn-xs" onclick="openInstanceRuntimeModal('${safeId}', '${escapeHtml(tab)}')">${t('刷新', 'Refresh')}</button>
-                </div>
-            </div>
-        </div>
-        ${tabContent}`;
 }
 
 /**
@@ -5680,7 +5736,7 @@ function buildAdminInstanceRowHtml(i, accMap, rules) {
             </div>
             <div class="live-actions">
                 ${renderStrategyToggle(i)}
-                <button type="button" class="btn btn-xs btn-tinted" data-id="${id}" onclick="openInstanceRuntimeModal(this.dataset.id)">
+                <button type="button" class="btn btn-xs btn-tinted strategy-link" data-id="${id}" onclick="openStrategyPage(this.dataset.id)">
                     ${t('策略详情', 'Details')}
                 </button>
             </div>
@@ -8742,6 +8798,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
+    window.addEventListener('popstate', navigateStrategyHistory);
     document.addEventListener('visibilitychange', handleAdminVisibilityChange);
 
     updateApiOriginBadge();
