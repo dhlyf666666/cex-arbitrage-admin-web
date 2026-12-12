@@ -13,17 +13,17 @@
     /* Apple 语义背景色 (tokens.md) */
     --bg: #ffffff;
     --bg-2: #f2f2f7;
-    --bg-grouped: #f2f2f7;
+    --bg-grouped: #f5f7fa;
     --bg-cell: #ffffff;
     --bg-elevated: #f2f2f7;
 
     /* Apple 文本与分隔线层级（全部可读文本对比度 >= 4.5:1） */
-    --label: #000000;
+    --label: #151e2d;
     --label-2: rgba(60, 60, 67, 0.73);
     --label-3: rgba(60, 60, 67, 0.3);
     --label-4: rgba(60, 60, 67, 0.18);
     --placeholder: rgba(60, 60, 67, 0.76);
-    --separator: rgba(60, 60, 67, 0.29);
+    --separator: rgba(43, 61, 88, 0.14);
 
     /* 控件填充与分段轨道 */
     --fill: rgba(120, 120, 128, 0.2);
@@ -64,7 +64,7 @@
     /* 同心圆角与 4px 基准间距标尺 */
     --radius-sm: 10px;
     --radius-md: 14px;
-    --radius-lg: 22px;
+    --radius-lg: 16px;
     --radius-pill: 999px;
     --space-1: 4px;
     --space-2: 8px;
@@ -73,6 +73,8 @@
     --space-5: 20px;
     --space-6: 24px;
     --space-8: 32px;
+    --page-inset: clamp(16px, 3vw, 36px);
+    --panel-inset: clamp(16px, 2vw, 24px);
 
     /* 系统字体栈与 Dynamic Type 相对字阶 (rem) */
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", Arial, sans-serif;
@@ -101,7 +103,7 @@
     :root:not([data-theme="light"]) {
         --bg: #000000;
         --bg-2: #1c1c1e;
-        --bg-grouped: #000000;
+        --bg-grouped: #101114;
         --bg-cell: #1c1c1e;
         --bg-elevated: #2c2c2e;
         --label: #ffffff;
@@ -142,7 +144,7 @@
 :root[data-theme="dark"] {
     --bg: #000000;
     --bg-2: #1c1c1e;
-    --bg-grouped: #000000;
+    --bg-grouped: #101114;
     --bg-cell: #1c1c1e;
     --bg-elevated: #2c2c2e;
     --label: #ffffff;
@@ -240,7 +242,7 @@ body {
     top: 0;
     left: 0;
     bottom: 0;
-    width: 276px;
+    width: min(300px, 90vw);
     z-index: 60;
     display: flex;
     flex-direction: column;
@@ -292,7 +294,7 @@ body {
         width: 264px;
         z-index: 20;
         transform: none;
-        background: var(--bg-2);
+        background: var(--bg-cell);
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
         box-shadow: none;
@@ -318,34 +320,30 @@ body {
 
 /* 侧边栏品牌区与两级分组导航 (sidebars.md) */
 .sidebar-brand {
-    padding: var(--space-2) var(--space-3) var(--space-3);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-3) var(--space-6);
+}
+
+.brand-mark {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    color: white;
+    background: var(--accent-fill);
 }
 
 .brand-title {
-    font-size: var(--text-callout);
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    color: var(--label);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
+    font-size: var(--text-headline);
+    font-weight: 650;
+    letter-spacing: -0.02em;
 }
 
-.brand-version {
-    font-family: var(--font-mono);
-    font-size: var(--text-caption-2);
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: var(--radius-pill);
-    background-color: var(--accent-soft);
-    color: var(--accent-text);
-}
-
-.brand-sub {
-    font-size: var(--text-caption-1);
+.brand-title span {
+    font-weight: 500;
     color: var(--label-2);
-    margin-top: 3px;
 }
 
 .menu-section {
@@ -476,6 +474,50 @@ body {
     gap: 4px;
 }
 
+.sidebar-footer summary,
+.page-help summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 36px;
+    font-size: var(--text-footnote);
+    font-weight: 500;
+    color: var(--label-2);
+    list-style: none;
+    cursor: pointer;
+}
+
+.sidebar-footer summary::-webkit-details-marker,
+.page-help summary::-webkit-details-marker {
+    display: none;
+}
+
+.sidebar-footer summary::after,
+.page-help summary::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    margin: 0 3px 3px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+}
+
+.sidebar-footer[open] summary::after,
+.page-help[open] summary::after {
+    transform: rotate(225deg);
+    margin-top: 5px;
+}
+
+.sidebar-footer summary:hover,
+.page-help summary:hover {
+    color: var(--accent-text);
+}
+
+.sidebar-footer summary span {
+    margin-left: auto;
+}
+
 .sidebar-footer a {
     color: var(--accent-text);
     text-decoration: none;
@@ -548,8 +590,8 @@ body {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--space-3);
-    min-height: 54px;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) clamp(16px, 3vw, 28px) var(--space-2);
+    min-height: 60px;
+    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--page-inset) var(--space-2);
     border-top: 0;
     border-left: 0;
     border-right: 0;
@@ -571,8 +613,6 @@ body {
     justify-content: center;
     width: 36px;
     height: 36px;
-    min-width: 36px;
-    min-height: 36px;
     position: relative;
     border: 0;
     border-radius: var(--radius-sm);
@@ -580,12 +620,6 @@ body {
     color: var(--label);
     cursor: pointer;
     transition: background-color var(--dur-fast) ease;
-}
-
-.sidebar-toggle-btn::before {
-    content: "";
-    position: absolute;
-    inset: -4px;
 }
 
 .sidebar-toggle-btn:hover {
@@ -597,48 +631,36 @@ body {
     height: 19px;
 }
 
-/* ---------- 页面大标题区（macOS System Settings 顶层阅读层级） ---------- */
+/* 页面说明展开后独占标题下方一行，长说明不会挤压标题。 */
 .admin-page-header {
-    padding: var(--space-5) clamp(16px, 3vw, 28px) var(--space-2);
+    position: relative;
     max-width: 1480px;
     width: 100%;
     margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.breadcrumb {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--text-caption-1);
-    font-weight: 500;
-    color: var(--label-2);
-}
-
-.admin-page-title-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
+    padding: var(--space-6) var(--page-inset) var(--space-2);
 }
 
 .admin-page-title {
     font-size: var(--text-title-1);
-    line-height: 1.2;
-    font-weight: 700;
-    letter-spacing: -0.022em;
-    color: var(--label);
+    line-height: 1.3;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    padding-right: 7.5rem;
+    overflow-wrap: anywhere;
+}
+
+.page-help summary {
+    position: absolute;
+    right: var(--page-inset);
+    top: var(--space-6);
 }
 
 .admin-page-desc {
-    font-size: var(--text-footnote);
+    max-width: 78ch;
+    margin-top: var(--space-2);
     color: var(--label-2);
-    margin-top: 3px;
-    max-width: 72ch;
-    line-height: 1.45;
+    font-size: 0.875rem;
+    line-height: 1.6;
 }
 
 /* ---------- 手风琴式两级侧边栏导航 (sidebars.md: 最多两级、按需折叠展开) ---------- */
@@ -677,8 +699,8 @@ body {
 
 @media (min-width: 900px) {
     .nav-group-btn {
-        min-height: 36px;
-        font-size: var(--text-footnote);
+        min-height: 42px;
+        font-size: 0.875rem;
     }
 }
 
@@ -724,9 +746,7 @@ body {
     display: none;
     flex-direction: column;
     gap: 2px;
-    margin: 3px 0 8px 20px;
-    padding-left: 10px;
-    border-left: 1.5px solid var(--separator);
+    margin: 2px 0 var(--space-3) var(--space-6);
 }
 
 .nav-group.open .nav-sublist {
@@ -756,8 +776,8 @@ body {
 
 @media (min-width: 900px) {
     .nav-sub-btn {
-        min-height: 33px;
-        font-size: var(--text-footnote);
+        min-height: 38px;
+        font-size: 0.875rem;
     }
 }
 
@@ -779,6 +799,34 @@ body {
     }
 }
 
+/* 顶栏仅保留连接、模式、常用操作与账户入口。 */
+.topbar .gateway-strip {
+    gap: var(--space-3);
+}
+
+.topbar #badge-ws {
+    background: transparent;
+    padding: 0;
+    font-size: var(--text-footnote);
+}
+
+.account-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+#menu-account-name {
+    display: none;
+}
+
+#auth-user-pill {
+    max-width: 15rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
 /* ---------- 顶栏收敛下拉菜单 (toolbars.md › Best practices: More / Account menu) ---------- */
 .topbar-menu {
     position: relative;
@@ -791,11 +839,11 @@ body {
     align-items: center;
     gap: 6px;
     min-height: 34px;
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-2);
     border-radius: var(--radius-pill);
-    background-color: var(--fill-2);
+    background-color: transparent;
     color: var(--label);
-    font-size: var(--text-caption-1);
+    font-size: var(--text-footnote);
     font-weight: 500;
     cursor: pointer;
     user-select: none;
@@ -806,22 +854,19 @@ body {
     display: none;
 }
 
-.topbar-menu > summary::before {
-    content: "";
-    position: absolute;
-    inset: -6px -4px;
-}
-
 .topbar-menu > summary:hover,
 .topbar-menu[open] > summary {
-    background-color: var(--fill);
+    background-color: var(--fill-2);
 }
 
 .topbar-menu-popover {
     position: absolute;
     right: 0;
     top: calc(100% + 8px);
-    min-width: 260px;
+    width: min(310px, calc(100vw - 2 * var(--page-inset)));
+    max-height: min(70dvh, 32rem);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
     z-index: 80;
     padding: var(--space-2);
     border-radius: var(--radius-md);
@@ -956,7 +1001,7 @@ body {
 
 /* ---------- 内容承载层容器（零毛玻璃，标准分组表面） ---------- */
 .workspace {
-    padding: var(--space-3) clamp(16px, 3vw, 28px) var(--space-8);
+    padding: var(--space-4) var(--page-inset) var(--space-8);
     max-width: 1480px;
     width: 100%;
     margin: 0 auto;
@@ -967,12 +1012,13 @@ body {
 
 .view-pane {
     display: none;
-    flex-direction: column;
-    gap: var(--space-5);
 }
 
+.panel-stack,
 .view-pane.active {
     display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
 }
 
 .hidden {
@@ -1029,12 +1075,6 @@ button.tag {
     position: relative;
     min-height: 30px;
     font-family: var(--font);
-}
-
-button.tag::before {
-    content: "";
-    position: absolute;
-    inset: -7px -4px;
 }
 
 .tag-positive {
@@ -1109,18 +1149,12 @@ button.tag::before {
     opacity: 0.88;
 }
 
-/* 紧凑行内操作按钮：视觉紧凑，通过 ::before 隐式扩展点击热区至 44x44px */
+/* 表格与工具栏的紧凑操作按钮 */
 .btn-xs {
-    min-height: 30px;
+    min-height: 32px;
     padding: 0 var(--space-3);
-    font-size: var(--text-caption-1);
+    font-size: var(--text-footnote);
     border-radius: var(--radius-sm);
-}
-
-.btn-xs::before {
-    content: "";
-    position: absolute;
-    inset: -7px -4px;
 }
 
 /* Prominent 主按钮：每屏仅限 1~2 个核心提交动作 (buttons.md › Style) */
@@ -1208,7 +1242,8 @@ button.tag::before {
 }
 
 .search-input {
-    min-width: min(100%, 240px);
+    width: min(100%, 16rem);
+    min-width: 0;
 }
 
 .search-input::placeholder {
@@ -1236,35 +1271,43 @@ button.tag::before {
 }
 
 /* ---------- 指标卡片与进度指示器 ---------- */
-.kpi-strip {
+/* 同一组指标共用底色，细分隔线对齐各栏的读数。 */
+.kpi-strip, .kpi-strip-4 {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-4);
+    background: var(--bg-cell);
+    border: 1px solid var(--separator);
+    border-radius: var(--radius-lg);
 }
 
 .kpi-strip-4 {
-    display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-4);
+}
+
+.panel-body > .kpi-strip-4 {
+    border: 0;
 }
 
 .kpi-card {
-    background-color: var(--bg-cell);
-    border: 0.5px solid var(--separator);
-    border-radius: var(--radius-lg);
-    padding: var(--space-5);
+    min-width: 0;
+    padding: var(--space-5) var(--panel-inset);
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
     gap: var(--space-2);
-    contain: layout style;
+    overflow-wrap: anywhere;
+}
+
+.kpi-card + .kpi-card {
+    border-left: 1px solid var(--separator);
 }
 
 .kpi-top {
+    min-height: 1.4rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2);
+    flex-wrap: wrap;
+    gap: var(--space-1);
 }
 
 .kpi-label {
@@ -1274,18 +1317,18 @@ button.tag::before {
 }
 
 .kpi-value {
-    font-family: var(--font-mono);
+    font-family: var(--font);
     font-variant-numeric: tabular-nums;
     font-size: var(--text-title-2);
     line-height: 1.25;
-    font-weight: 700;
+    font-weight: 650;
     letter-spacing: -0.025em;
     color: var(--label);
     margin-top: 2px;
 }
 
 .kpi-sub {
-    font-size: var(--text-caption-1);
+    font-size: var(--text-footnote);
     color: var(--label-2);
 }
 
@@ -1311,6 +1354,7 @@ button.tag::before {
 
 /* ---------- Apple Segmented Control 分段控制器 (segmented-controls.md) ---------- */
 .inline-seg {
+    max-width: 100%;
     display: inline-flex;
     align-items: center;
     gap: 2px;
@@ -1320,7 +1364,7 @@ button.tag::before {
     flex-wrap: wrap;
 }
 
-.inline-seg-btn {
+.inline-seg > button {
     position: relative;
     appearance: none;
     border: none;
@@ -1338,14 +1382,12 @@ button.tag::before {
     white-space: nowrap;
 }
 
-.inline-seg-btn::before {
-    content: "";
-    position: absolute;
-    inset: -6px -2px;
+.inline-seg > button:hover {
+    background-color: var(--fill-2);
 }
 
-.inline-seg-btn.active,
-.inline-seg-btn[aria-pressed="true"] {
+.inline-seg > button.active,
+.inline-seg > button[aria-pressed="true"] {
     background-color: var(--segment-selected);
     color: var(--label);
     font-weight: 600;
@@ -1359,6 +1401,7 @@ button.tag::before {
 .grid-chart { display: grid; grid-template-columns: 1.45fr 1fr; gap: var(--space-4); }
 
 .panel {
+    min-width: 0;
     background-color: var(--bg-cell);
     border: 0.5px solid var(--separator);
     border-radius: var(--radius-lg);
@@ -1373,13 +1416,13 @@ button.tag::before {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    padding: var(--space-4) var(--space-5);
+    padding: var(--space-4) var(--panel-inset);
     border-bottom: 0.5px solid var(--separator);
     flex-wrap: wrap;
 }
 
 .panel-title {
-    font-size: var(--text-subhead);
+    font-size: var(--text-callout);
     font-weight: 600;
     color: var(--label);
 }
@@ -1390,7 +1433,7 @@ button.tag::before {
 }
 
 .panel-body {
-    padding: var(--space-5);
+    padding: var(--panel-inset);
 }
 
 .panel-body.flush {
@@ -1402,7 +1445,7 @@ button.tag::before {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-5);
+    padding: var(--space-4) var(--panel-inset);
     border-bottom: 0.5px solid var(--separator);
     background-color: var(--bg-cell);
     flex-wrap: wrap;
@@ -1443,33 +1486,71 @@ button.tag::before {
 
 /* ---------- 高可读性数据表格 ---------- */
 .table-scroll {
-    overflow-x: auto;
+    min-width: 0;
+    max-width: 100%;
+    max-height: max(22rem, 68dvh);
+    overflow: auto;
+    scrollbar-color: var(--label-3) transparent;
     -webkit-overflow-scrolling: touch;
 }
 
 table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     text-align: left;
     color: var(--label);
 }
 
 th {
-    background-color: var(--bg-cell);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--bg-grouped);
     color: var(--label-2);
     font-size: var(--text-caption-1);
     font-weight: 600;
-    padding: 13px var(--space-5);
+    padding: var(--space-3) var(--space-4);
     border-bottom: 0.5px solid var(--separator);
     white-space: nowrap;
 }
 
 td {
-    padding: 13px var(--space-5);
+    padding: var(--space-4);
     border-bottom: 0.5px solid var(--separator);
     font-size: var(--text-footnote);
     color: var(--label);
     vertical-align: middle;
+    line-height: 1.55;
+    min-width: 5rem;
+    overflow-wrap: break-word;
+}
+
+td:is(.mono, .num), td .tag {
+    white-space: nowrap;
+}
+
+td:has(.btn) {
+    min-width: 10rem;
+}
+
+td[colspan] {
+    white-space: normal;
+    word-break: normal;
+    padding: var(--space-6) var(--panel-inset);
+}
+
+th:first-child, td:first-child {
+    padding-left: var(--panel-inset);
+}
+
+th:last-child, td:last-child {
+    padding-right: var(--panel-inset);
+}
+
+th.num {
+    font-family: var(--font);
+    color: var(--label-2);
 }
 
 tr:last-child td {
@@ -1596,9 +1677,9 @@ tbody tr:hover {
 
 /* ---------- Apple 表单控件 (text-fields.md & entering-data.md) ---------- */
 .form-grid,
-.form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
-.form-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
-.field { display: flex; flex-direction: column; gap: 6px; }
+.form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); }
+.form-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
+.field { display: flex; flex-direction: column; min-width: 0; gap: var(--space-2); }
 
 .field label {
     font-size: var(--text-footnote);
@@ -1607,7 +1688,7 @@ tbody tr:hover {
 }
 
 .field-hint {
-    font-size: var(--text-caption-1);
+    font-size: var(--text-footnote);
     color: var(--label-2);
     line-height: 1.45;
 }
@@ -1902,6 +1983,7 @@ tbody tr:hover {
 
 .form-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-3);
@@ -1932,7 +2014,7 @@ tbody tr:hover {
     border: 0.5px solid var(--separator);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     width: 100%;
-    max-width: 680px;
+    max-width: 760px;
     max-height: 92dvh;
     overflow-y: auto;
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.24);
@@ -1980,10 +2062,11 @@ tbody tr:hover {
 
 .modal-header {
     display: flex;
+    overflow-wrap: anywhere;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    padding: var(--space-4) var(--space-5);
+    padding: var(--space-4) var(--panel-inset);
     border-bottom: 0.5px solid var(--separator);
     font-size: var(--text-callout);
     font-weight: 600;
@@ -1994,7 +2077,7 @@ tbody tr:hover {
 }
 
 .modal-body {
-    padding: var(--space-5);
+    padding: var(--panel-inset);
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
@@ -2020,12 +2103,6 @@ tbody tr:hover {
     cursor: pointer;
     transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
     white-space: nowrap;
-}
-
-.tip-pill-btn::before {
-    content: "";
-    position: absolute;
-    inset: -8px -4px;
 }
 
 .tip-pill-btn:hover {
@@ -2185,7 +2262,8 @@ tbody tr:hover {
 
 .auth-card {
     width: 100%;
-    max-width: 440px;
+    min-width: 0;
+    max-width: 456px;
     background-color: var(--bg-cell);
     border: 0.5px solid var(--separator);
     border-radius: var(--radius-lg);
@@ -2197,15 +2275,21 @@ tbody tr:hover {
 
 .auth-brand-row {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+}
+
+.auth-brand-row > div:first-of-type {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .auth-title {
     font-size: var(--text-title-2);
     line-height: 1.25;
-    font-weight: 700;
+    font-weight: 650;
     letter-spacing: -0.02em;
     color: var(--label);
     display: flex;
@@ -2251,7 +2335,7 @@ tbody tr:hover {
     display: flex;
     align-items: center;
     gap: 10px;
-    color: var(--label-tertiary);
+    color: var(--label-2);
     font-size: var(--text-caption-1);
     margin: 2px 0;
 }
@@ -2421,8 +2505,7 @@ tbody tr:hover {
     font-weight: 600;
     color: var(--label);
     min-height: 32px;
-    display: flex;
-    align-items: center;
+    align-content: center;
 }
 
 .rbac-locked {
@@ -2443,36 +2526,275 @@ tbody tr:hover {
     color: var(--label);
 }
 
-/* ---------- 响应式容器断点适配 (layout.md › Adaptability) ---------- */
+/* 账本筛选与同步反馈分行，避免不同交易所的状态挤进操作区。 */
+.ledger-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--panel-inset);
+    overflow-wrap: anywhere;
+}
+
+.ledger-status:empty {
+    display: none;
+}
+
+.toolbar-left, .toolbar .topbar-controls, .panel-header > *, .modal-header > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.toolbar-left:has([data-sec]) .inline-seg {
+    flex-basis: 100%;
+    background: transparent;
+    padding: 0;
+    margin-bottom: var(--space-2);
+    gap: var(--space-1);
+}
+
+.inline-seg > [data-sec].active {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    box-shadow: none;
+}
+
+.btn, .role-select, .search-input, .tag, .field select {
+    max-width: 100%;
+}
+
+.modal-header > .btn {
+    flex: none;
+}
+
+.modal-header > div, .depth-option > div {
+    flex-wrap: wrap;
+}
+
+.modal-card, .panel-stack, .step-card, .auth-card {
+    overflow-wrap: anywhere;
+}
+
+:where(.panel, .modal-card, .auth-card) .btn, .inline-seg > button {
+    white-space: normal;
+    line-height: 1.4;
+    padding-block: var(--space-1);
+}
+
+.btn-xs, .tip-pill-btn, .inline-seg > button {
+    flex-shrink: 0;
+    max-width: 100%;
+}
+
+:where(.modal-body, .panel-body) .form-actions {
+    margin-top: var(--space-5);
+    padding-top: var(--space-5);
+}
+
+.apple-disclosure > summary:focus-visible,
+.table-scroll:focus-visible {
+    outline-offset: -3px;
+}
+
+/* 紧凑布局保留双列指标，对较长的表单与辅助信息逐级换行。 */
 @media (max-width: 1180px) {
-    .kpi-strip,
-    .kpi-strip-4 {
+    .kpi-strip-4, .grid-3, .grid-4 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .grid-chart,
-    .grid-3,
-    .grid-4 {
+
+    .kpi-strip-4 .kpi-card:nth-child(odd) {
+        border-left: 0;
+    }
+
+    .kpi-strip-4 .kpi-card:nth-child(n+3) {
+        border-top: 1px solid var(--separator);
+    }
+
+    .toolbar-left, .toolbar .topbar-controls {
+        flex-wrap: wrap;
+    }
+}
+
+@media (min-width: 900px) and (max-width: 1100px) {
+    .grid-2, .depth-cards {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .form-grid, .form-grid-3 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-@media (max-width: 720px) {
-    .kpi-strip,
-    .kpi-strip-4,
-    .grid-chart,
-    .grid-2,
-    .grid-3,
-    .grid-4,
-    .depth-cards,
-    .guide-grid,
-    .form-grid,
-    .form-grid-3,
-    .form-grid-2 {
-        grid-template-columns: 1fr;
+@media (max-width: 899px) {
+    .btn-xs, .tip-pill-btn, .inline-seg > button, .sidebar-toggle-btn, .topbar-menu > summary,
+    .check-pill, .page-help summary, .auth-bootstrap-note summary, .sidebar-footer summary, button.tag {
+        min-height: 44px;
+        min-width: 44px;
+    }
+
+    .mobile-tab {
+        overflow-wrap: anywhere;
+    }
+
+    .sidebar:not(.mobile-open) {
+        visibility: hidden;
+    }
+
+    .topbar {
+        gap: var(--space-1);
+        padding-block: calc(env(safe-area-inset-top) + var(--space-1)) var(--space-1);
+    }
+
+    .topbar .topbar-menu > summary {
+        justify-content: center;
+    }
+
+    #auth-user-pill, .account-caret {
+        display: none;
+    }
+
+    #menu-account-name {
+        display: block;
+    }
+
+    .topbar .gateway-strip, .topbar .topbar-controls {
+        gap: var(--space-2);
+    }
+
+    .admin-page-header {
+        padding-top: var(--space-4);
+    }
+
+    .page-help summary {
+        top: var(--space-2);
     }
 
     .admin-page-title {
         font-size: var(--text-title-2);
+        padding-right: 5rem;
+    }
+
+    .panel-stack, .view-pane.active {
+        gap: var(--space-4);
+    }
+
+    .field :is(input, textarea, select), .search-input, .role-select {
+        font-size: 1rem;
+    }
+}
+
+@media (max-width: 720px) {
+    .kpi-strip, .grid-2, .grid-3, .grid-4, .depth-cards, .guide-grid, .form-grid, .form-grid-3, .form-grid-2 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .kpi-strip .kpi-card + .kpi-card {
+        border-left: 0;
+        border-top: 1px solid var(--separator);
+    }
+
+    .kpi-card {
+        padding: var(--space-4);
+        gap: var(--space-1);
+    }
+
+    .kpi-label, .kpi-sub {
+        font-size: var(--text-caption-1);
+    }
+
+    .kpi-value {
+        font-size: var(--text-headline);
+    }
+
+    .toolbar-left, .toolbar-left > .search-input, .toolbar-left > .role-select {
+        width: 100%;
+    }
+
+    .toolbar-left .inline-seg {
+        width: 100%;
+    }
+
+    .inline-seg > button {
+        flex: 1 1 auto;
+        padding-inline: var(--space-2);
+    }
+
+    .auth-login-screen, .auth-card {
+        padding: var(--space-4);
+    }
+
+    .auth-title {
+        font-size: var(--text-headline);
+    }
+
+    .panel-header, .panel .toolbar {
+        gap: var(--space-2);
+    }
+
+    .topbar .topbar-controls {
+        margin-left: auto;
+    }
+}
+
+@media (max-width: 34rem) {
+    /* 账户与状态在首行，两个紧急操作等宽分列。 */
+    .topbar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: var(--space-2);
+    }
+
+    .topbar .topbar-controls {
+        display: contents;
+    }
+
+    .topbar .gateway-strip {
+        grid-area: 1 / 1 / 2 / -1;
+        padding-right: 48px;
+    }
+
+    .topbar .topbar-menu {
+        grid-area: 1 / 2;
+        justify-self: end;
+    }
+
+    .topbar .btn {
+        white-space: normal;
+    }
+
+    #view-adm-instances .toolbar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #view-adm-instances .toolbar .topbar-controls {
+        display: contents;
+    }
+
+    #view-adm-instances .toolbar .btn {
+        font-size: var(--text-footnote);
+        padding-inline: var(--space-2);
+    }
+}
+
+@media (max-width: 27rem) {
+    html:lang(en) .admin-page-title {
+        padding-right: 0;
+    }
+
+    html:lang(en) .page-help summary {
+        position: static;
+        width: fit-content;
+    }
+}
+
+@media (max-width: 21rem) {
+    .kpi-strip-4 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .kpi-strip-4 .kpi-card:nth-child(2n) {
+        border-left: 0;
+        border-top: 1px solid var(--separator);
     }
 }
 
@@ -2528,74 +2850,93 @@ tbody tr:hover {
 }
 
 /* ---------- 实盘运行看板与单策略实况穿透卡片 (内容承载层：纯标准实色，严禁毛玻璃) ---------- */
+.live-board {
+    container-type: inline-size;
+}
+
+.live-board-heading, .live-strat-head, .live-proximity-top, .live-cand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.live-board-heading {
+    margin-bottom: var(--space-3);
+}
+
+.live-board-heading .panel-title {
+    font-size: var(--text-headline);
+}
+
 .live-strat-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr));
     gap: var(--space-4);
+    align-items: stretch;
+}
+
+.live-strat-grid:has(details[open]) {
+    align-items: start;
 }
 
 .live-strat-card {
     background: var(--bg-cell);
-    border: 0.5px solid var(--separator);
-    border-radius: var(--radius-md);
-    padding: var(--space-5);
+    border: 1px solid var(--separator);
+    border-radius: var(--radius-lg);
+    padding: var(--space-5) var(--panel-inset) var(--space-4);
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--text-footnote);
+    font-variant-numeric: tabular-nums;
 }
 
-.live-strat-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: var(--space-3);
-    flex-wrap: wrap;
-}
-
-.live-strat-title {
+.live-strat-title, .live-return strong {
     font-size: var(--text-headline);
-    font-weight: 600;
-    color: var(--label);
-    line-height: 1.35;
+    font-weight: 650;
 }
 
-.live-strat-sub {
-    font-size: var(--text-caption-1);
-    color: var(--label-2);
-    margin-top: 2px;
+.live-strat-head > div:first-child {
+    flex: 1 1 10rem;
+    min-width: 0;
 }
 
-.live-node-strip {
+.live-stage, .live-return, .live-node-strip, .live-actions, .live-metrics-grid {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
     flex-wrap: wrap;
+}
+
+.live-stage, .live-return {
+    font-size: var(--text-caption-1);
+    margin-top: 3px;
+    color: var(--label-2);
+}
+
+.live-return {
+    flex-direction: column;
+    align-items: flex-end;
+    margin: 0;
+    gap: 3px;
+}
+
+.live-stage > span:first-child {
+    font-weight: 600;
 }
 
 .live-proximity-box {
-    background: var(--bg-2);
-    border: 0.5px solid var(--separator);
-    border-radius: var(--radius-sm);
-    padding: var(--space-3) var(--space-4);
-    display: flex;
-    flex-direction: column;
+    display: grid;
     gap: var(--space-2);
-}
-
-.live-proximity-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-    font-size: var(--text-footnote);
-    font-weight: 600;
-    color: var(--label);
 }
 
 .live-prog-track {
     width: 100%;
-    height: 8px;
+    height: 5px;
     border-radius: var(--radius-pill);
     background: var(--fill-2);
     overflow: hidden;
@@ -2618,60 +2959,176 @@ tbody tr:hover {
     line-height: 1.45;
 }
 
-.live-metrics-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-2);
-}
-
-.live-metric-cell {
-    background: var(--bg-2);
-    border-radius: var(--radius-sm);
-    padding: 10px 12px;
-}
-
-.live-metric-lbl {
+.live-return small {
+    color: var(--label-2);
     font-size: var(--text-caption-1);
+    font-weight: 500;
+}
+
+.live-footer {
+    margin-top: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--separator);
+}
+
+/* 原生折叠控件占满整行，右侧快捷操作与展开内容互不遮挡。 */
+.live-footer details {
+    grid-area: 1 / 1 / 2 / -1;
+    min-width: 0;
+}
+
+.live-footer summary {
+    cursor: pointer;
+    width: fit-content;
+    max-width: 45%;
+    min-height: 32px;
+    align-content: center;
+    color: var(--label-2);
+    font-weight: 500;
+}
+
+.live-footer summary:hover, .live-footer details[open] summary {
+    color: var(--accent-text);
+}
+
+.live-footer > .live-actions {
+    grid-area: 1 / 2;
+    align-self: start;
+    z-index: 1;
+    justify-content: flex-end;
+}
+
+.live-diagnostics {
+    display: grid;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
     color: var(--label-2);
 }
 
-.live-metric-val {
-    font-size: var(--text-subhead);
-    font-weight: 600;
-    color: var(--label);
-    margin-top: 3px;
-    font-variant-numeric: tabular-nums;
+.live-metrics-grid {
+    gap: var(--space-2) var(--space-4);
 }
 
-.live-cand-box {
-    border-top: 0.5px solid var(--separator);
-    padding-top: var(--space-3);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+.live-metrics-grid b {
+    font-weight: 600;
+    color: var(--label);
 }
 
 .live-cand-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-2);
     font-size: var(--text-caption-1);
-    color: var(--label-2);
-    padding: 4px 0;
 }
 
-.live-summary-banner {
-    background: var(--bg-cell);
-    border: 0.5px solid var(--separator);
-    border-left: 3px solid var(--green);
-    border-radius: var(--radius-md);
-    padding: var(--space-3) var(--space-4);
-    display: flex;
-    justify-content: space-between;
+@container (max-width: 27rem) {
+    .live-strat-card {
+        gap: var(--space-3);
+        padding: var(--space-4);
+    }
+
+    .live-strat-head > div:first-child {
+        flex-basis: 8rem;
+    }
+
+    .live-footer {
+        display: flex;
+        flex-direction: column-reverse;
+        align-items: stretch;
+        gap: var(--space-1);
+    }
+
+    .live-footer summary {
+        max-width: 100%;
+    }
+
+    .live-footer > .live-actions {
+        align-self: stretch;
+    }
+
+    .live-actions .btn {
+        flex: 1;
+    }
+}
+
+/* 策略列表优先对齐盈亏、状态和常用操作，次要配置按行展开。 */
+#strategy-list {
+    container-type: inline-size;
+}
+
+.strategy-item {
+    padding: var(--space-4) var(--panel-inset);
+    overflow-wrap: anywhere;
+}
+
+.strategy-item + .strategy-item {
+    border-top: 1px solid var(--separator);
+}
+
+.strategy-summary {
+    display: grid;
+    grid-template-columns: 1.2fr 1.4fr 1fr 13rem;
     align-items: center;
-    gap: var(--space-3);
-    flex-wrap: wrap;
+    gap: var(--space-5);
+}
+
+.strategy-summary .live-actions {
+    justify-content: flex-end;
+}
+
+.strategy-item summary {
+    margin-top: var(--space-1);
+    width: fit-content;
+    min-height: 32px;
+    align-content: center;
+    cursor: pointer;
+    color: var(--label-2);
+}
+
+.strategy-item summary:hover, .strategy-item details[open] summary {
+    color: var(--accent-text);
+}
+
+@media (max-width: 899px) {
+    .live-footer summary, .strategy-item summary {
+        min-height: 44px;
+    }
+}
+
+@container (max-width: 48rem) {
+    .strategy-summary {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: var(--space-3);
+    }
+
+    .strategy-summary .live-return {
+        grid-area: 1 / 2;
+    }
+}
+
+@container (max-width: 28rem) {
+    .strategy-summary > div:nth-child(2), .strategy-summary .live-actions {
+        grid-column: 1 / -1;
+    }
+}
+
+.field-heading {
+    grid-column: 1 / -1;
+    font-size: var(--text-callout);
+    font-weight: 600;
+}
+
+.field-heading:not(:first-child) {
+    margin-top: var(--space-2);
+    border-top: 1px solid var(--separator);
+    padding-top: var(--space-5);
+}
+
+#rule-blocked-checkboxes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    background: transparent;
 }
 
 .loss-guard-alert-banner {
@@ -2709,18 +3166,6 @@ tbody tr:hover {
 
 .live-prog-fill.loss-danger {
     background: var(--red);
-}
-
-@media (max-width: 1120px) {
-    .live-strat-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 720px) {
-    .live-metrics-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
 }
 
 /* ---------- 屏幕阅读器辅助隐藏文本 ---------- */

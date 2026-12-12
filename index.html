@@ -4,16 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ArbitrageOS Admin Console v4.0 — 独立企业级系统管理与集群调度后台</title>
-    <link rel="stylesheet" href="/styles.css?v=6.1" />
+    <link rel="stylesheet" href="/styles.css?v=6.6" />
 </head>
 <body>
     <!-- ================= v4.0 Enterprise Admin Authentication Gate ================= -->
     <div id="auth-login-screen" class="auth-login-screen">
         <div class="auth-card">
             <div class="auth-brand-row">
+                <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                        <path d="M7 12h18l-5-5M25 20H7l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
                 <div>
-                    <div class="auth-title">ArbitrageOS Admin <span class="brand-version">v4.0</span></div>
-                    <div class="auth-subtitle">独立系统管理与分布式节点调度后台 · 对接 <code>arb-admin-api (:8080)</code></div>
+                    <div class="auth-title">ArbitrageOS Admin</div>
+                    <div class="auth-subtitle">策略管理与集群调度</div>
                 </div>
                 <div>
                     <button type="button" class="btn btn-xs" onclick="toggleLanguage()" aria-label="切换中英文界面">EN / 中</button>
@@ -90,11 +93,10 @@
         <aside id="app-sidebar" class="sidebar glass" aria-label="系统管理主导航">
             <div>
                 <div class="sidebar-brand">
-                    <div class="brand-title">
-                        <span>ArbitrageOS Admin</span>
-                        <span class="brand-version">v4.0</span>
-                    </div>
-                    <div class="brand-sub">独立系统管理与调度后台</div>
+                    <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                        <path d="M7 12h18l-5-5M25 20H7l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <div class="brand-title">ArbitrageOS <span>Admin</span></div>
                 </div>
 
                 <nav id="nav-admin-menu" class="nav-accordion" aria-label="系统管理两级菜单">
@@ -239,11 +241,12 @@
                 </nav>
             </div>
 
-            <div class="sidebar-footer">
+            <details class="sidebar-footer">
+                <summary>系统状态 <span>v4.0</span></summary>
                 <div>配置版本: <span id="side-cfg-ver" class="pos">v1</span> · <span id="side-db-badge" class="cyan-text">SQLite</span></div>
                 <div>行情省流: <span id="side-ws-saved" class="cyan-text">0%</span></div>
                 <div>运行时间: <span id="side-uptime">0s</span> · <a id="link-metrics" href="http://127.0.0.1:8080/metrics" target="_blank" rel="noopener noreferrer">/metrics</a></div>
-            </div>
+            </details>
         </aside>
 
         <div class="main-area">
@@ -258,18 +261,22 @@
                 <div class="topbar-controls">
                     <button id="btn-pause" type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="togglePause()">暂停自动下单</button>
                     <button id="btn-kill" type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="tripCircuitBreaker()">紧急停机</button>
-                    <button id="btn-lang" type="button" class="btn btn-xs" onclick="toggleLanguage()" aria-label="切换中英文">EN / 中文</button>
                     <details id="topbar-account-menu" class="topbar-menu">
                         <summary aria-label="账户与网关选项">
+                            <svg class="account-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                                <circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>
+                            </svg>
                             <span id="auth-user-pill">admin · 超级管理员</span>
-                            <span aria-hidden="true">▾</span>
+                            <span class="account-caret" aria-hidden="true">▾</span>
                         </summary>
                         <div class="topbar-menu-popover">
                             <div class="topbar-menu-meta">
+                                <strong id="menu-account-name"></strong>
                                 <span id="rbac-hint" class="tag tag-cyan">已认证会话</span>
                                 <span id="badge-feed-mode" class="tag">行情源: 自动混合</span>
                             </div>
                             <div class="topbar-menu-divider"></div>
+                            <button id="btn-lang" type="button" class="topbar-menu-item" onclick="closeTopbarMenus();toggleLanguage()">中文 / English</button>
                             <button id="badge-api-origin" type="button" class="topbar-menu-item mono" onclick="closeTopbarMenus();configureApiGatewayPrompt()">Admin-API: 127.0.0.1:8080</button>
                             <button type="button" class="topbar-menu-item" onclick="closeTopbarMenus();openChangePasswordModal()">修改密码</button>
                             <button type="button" class="topbar-menu-item" onclick="closeTopbarMenus();openPasskeyModal()">Passkey 通行密钥</button>
@@ -281,13 +288,12 @@
             </header>
 
             <div id="admin-breadcrumb-bar" class="admin-page-header">
-                <div id="adm-breadcrumb-path" class="breadcrumb">策略与量化 / 实盘运行看板</div>
-                <div class="admin-page-title-row">
-                    <div>
-                        <h1 id="adm-page-title" class="admin-page-title">实盘运行看板</h1>
-                        <p id="adm-page-desc" class="admin-page-desc">实时查看当前运行中的正式实盘与小额试跑策略：节点与交易所延迟、双所余额、盘口差价距开单门槛进度及每一笔真实成交。</p>
-                    </div>
-                </div>
+                <div id="adm-breadcrumb-path" class="visually-hidden">策略与量化 / 实盘运行看板</div>
+                <h1 id="adm-page-title" class="admin-page-title">实盘运行看板</h1>
+                <details class="page-help">
+                    <summary>页面说明</summary>
+                    <p id="adm-page-desc" class="admin-page-desc">实时查看当前运行中的正式实盘与小额试跑策略：节点与交易所延迟、双所余额、盘口差价距开单门槛进度及每一笔真实成交。</p>
+                </details>
             </div>
 
             <div id="cb-banner" class="banner" role="alert">
@@ -300,20 +306,7 @@
                     <!-- v4.0 Executive Cluster Status & Paper-Mode Operations Bar -->
                     <div class="panel">
                         <div class="panel-header">
-                            <div>
-                                <span class="panel-title">集群运行实况与模拟盘演练台（无需切出管理后台即可执行演练与日常运维）</span>
-                            </div>
-                            <div class="topbar-controls">
-                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="injectScenario('spatial')">演练跨所搬砖</button>
-                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="injectScenario('funding')">演练高息期现</button>
-                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="injectScenario('triangular')">演练三角循环</button>
-                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="injectScenario('wick_sniper')">演练插针狙击</button>
-                                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="injectScenario('rollback')">测试单边回滚</button>
-                                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="injectScenario('frozen_wallet_trap')">测试假差价拦截</button>
-                                <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="settleFundingCycle()">结算一次资金费</button>
-                                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeAllPositions()">一键全部平仓</button>
-                                <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="sweepDust()">一键归集碎币</button>
-                            </div>
+                            <span class="panel-title">集群概况</span>
                         </div>
                         <div class="panel-body">
                             <div class="grid-4">
@@ -333,6 +326,25 @@
                                     <div class="muted">双边成交 / 对冲持仓 / 未读告警</div>
                                     <div id="adm-ov-pos" class="mono wf-metric-value">0 / 0 / 0</div>
                                 </div>
+                            </div>
+                        </div>
+                        <div class="toolbar">
+                            <span class="panel-title">模拟演练</span>
+                            <div class="topbar-controls">
+                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="injectScenario('spatial')">演练跨所搬砖</button>
+                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="injectScenario('funding')">演练高息期现</button>
+                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="injectScenario('triangular')">演练三角循环</button>
+                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="injectScenario('wick_sniper')">演练插针狙击</button>
+                                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="injectScenario('rollback')">测试单边回滚</button>
+                                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="injectScenario('frozen_wallet_trap')">测试假差价拦截</button>
+                            </div>
+                        </div>
+                        <div class="toolbar">
+                            <span class="panel-title">资金与持仓</span>
+                            <div class="topbar-controls">
+                                <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="settleFundingCycle()">结算一次资金费</button>
+                                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeAllPositions()">一键全部平仓</button>
+                                <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="sweepDust()">一键归集碎币</button>
                             </div>
                         </div>
                     </div>
@@ -428,7 +440,7 @@
 
                             <div class="form-grid" style="margin-top:16px;">
                                 <div class="field">
-                                    <label>行情推送速度</label>
+                                    <label for="sub-speed">行情推送速度</label>
                                     <select id="sub-speed">
                                         <option value="realtime">实时极速推送 (有变动立即推送)</option>
                                         <option value="ms100" selected>每 100 毫秒推送一次 (标准推荐)</option>
@@ -437,12 +449,12 @@
                                     <span class="field-hint">100毫秒兼顾低延迟与 CPU 占用，适合绝大多数套利场景。</span>
                                 </div>
                                 <div class="field">
-                                    <label>单条连接最多订阅频道数</label>
+                                    <label for="sub-shard-max">单条连接最多订阅频道数</label>
                                     <input id="sub-shard-max" type="number" value="30" />
                                     <span class="field-hint">超过此数量时，系统会自动新建第 2、第 3 条连接分摊压力，防止被交易所断开。</span>
                                 </div>
                                 <div class="field">
-                                    <label>每次发送订阅指令包含几个币对</label>
+                                    <label for="sub-batch-sz">每次发送订阅指令包含几个币对</label>
                                     <input id="sub-batch-sz" type="number" value="10" />
                                     <span class="field-hint">建议保持 10（Bybit 官方规定单次订阅请求不能超过 10 个）。</span>
                                     <input id="sub-batch-ms" type="hidden" value="250" />
@@ -474,7 +486,7 @@
 
                 <!-- 2.1b 交易所与币池 -> 交易所订单与仓位（从真实交易所同步回来的委托单、成交明细与合约持仓） -->
                 <section id="view-adm-exchange-ledger" class="view-pane">
-                    <div style="display:flex;flex-direction:column;gap:20px;">
+                    <div class="panel-stack">
                         <div class="kpi-strip-4">
                             <div class="kpi-card">
                                 <div class="kpi-top"><span class="kpi-label">交易所实时合约仓位</span></div>
@@ -501,11 +513,11 @@
                         <div class="panel">
                             <div class="toolbar">
                                 <div class="toolbar-left" style="flex-wrap:wrap;gap:8px;">
-                                    <div id="adm-exl-seg" class="inline-seg" role="tablist" aria-label="交易所账本模块筛选">
-                                        <button type="button" class="active" data-sec="all" onclick="setAdminLedgerSection('all')">全部模块</button>
-                                        <button type="button" data-sec="positions" onclick="setAdminLedgerSection('positions')">实时仓位</button>
-                                        <button type="button" data-sec="orders" onclick="setAdminLedgerSection('orders')">委托订单</button>
-                                        <button type="button" data-sec="trades" onclick="setAdminLedgerSection('trades')">成交记录</button>
+                                    <div id="adm-exl-seg" class="inline-seg" role="group" aria-label="交易所账本模块筛选">
+                                        <button type="button" class="active" data-sec="all" aria-pressed="true" onclick="setAdminLedgerSection('all')">全部模块</button>
+                                        <button type="button" data-sec="positions" aria-pressed="false" onclick="setAdminLedgerSection('positions')">实时仓位</button>
+                                        <button type="button" data-sec="orders" aria-pressed="false" onclick="setAdminLedgerSection('orders')">委托订单</button>
+                                        <button type="button" data-sec="trades" aria-pressed="false" onclick="setAdminLedgerSection('trades')">成交记录</button>
                                     </div>
                                     <select id="adm-exl-venue" class="role-select" onchange="onAdminLedgerFilterChange()">
                                         <option value="all">全部交易所</option>
@@ -526,7 +538,7 @@
                                 </div>
                                 <button id="btn-sync-ex-ledger" type="button" class="btn btn-tinted" onclick="syncExchangeLedgerNow()">立即同步交易所账本</button>
                             </div>
-                            <div id="adm-exl-status-pills" class="toolbar" style="border-bottom:0;display:flex;flex-wrap:wrap;gap:6px;"></div>
+                            <div id="adm-exl-status-pills" class="ledger-status"></div>
                         </div>
 
                         <div id="adm-exl-panel-positions" class="panel">
@@ -754,12 +766,11 @@
 
                 <!-- 1.0 策略与量化 -> 实盘运行看板（默认首屏：直观看清每套实盘策略的节点、差价进度、双所资金与成交流水） -->
                 <section id="view-adm-live-monitor" class="view-pane active">
-                    <div style="display:flex;flex-direction:column;gap:20px;">
+                    <div class="panel-stack">
                         <div class="kpi-strip-4">
                             <div class="kpi-card">
                                 <div class="kpi-top">
-                                    <span class="kpi-label">运行中实盘策略</span>
-                                    <span id="adm-lm-mode-tag" class="tag tag-positive">实盘监控</span>
+                                    <span class="kpi-label">实盘策略</span>
                                 </div>
                                 <div id="adm-lm-count" class="kpi-value">0 套</div>
                                 <div id="adm-lm-node-sub" class="kpi-sub">等待加载执行节点租约...</div>
@@ -770,26 +781,32 @@
                                 <div id="adm-lm-wallets-sub" class="kpi-sub">按已绑定实盘交易所汇总余额</div>
                             </div>
                             <div class="kpi-card">
-                                <div class="kpi-top"><span class="kpi-label">实盘成交 / 回滚 / 持仓</span></div>
+                                <div class="kpi-top"><span class="kpi-label">成交 / 回滚 / 持仓</span></div>
                                 <div id="adm-lm-trades" class="kpi-value">0 / 0 / 0</div>
                                 <div id="adm-lm-cand-sub" class="kpi-sub">累计扫描双所候选差价 0 次</div>
                             </div>
                             <div class="kpi-card">
-                                <div class="kpi-top"><span class="kpi-label">实盘累计扣费净盈亏</span></div>
+                                <div class="kpi-top"><span class="kpi-label">累计净盈亏（扣费后）</span></div>
                                 <div id="adm-lm-pnl" class="kpi-value">+$0.0000</div>
                                 <div id="adm-lm-fees-sub" class="kpi-sub">累计交易所手续费: $0.0000</div>
                             </div>
                         </div>
 
-                        <div id="adm-live-cards-grid" class="live-strat-grid"></div>
+                        <div class="live-board">
+                            <div class="live-board-heading">
+                                <h2 class="panel-title">策略监控</h2>
+                                <span id="adm-lm-mode-tag" class="tag"></span>
+                            </div>
+                            <div id="adm-live-cards-grid" class="live-strat-grid"></div>
+                        </div>
 
                         <div class="panel">
                             <div class="panel-header">
                                 <div>
-                                    <span class="panel-title">实盘对冲持仓明细（含交易所真实同步合约仓位）</span>
+                                    <span class="panel-title">对冲持仓</span>
                                     <span id="adm-live-pos-meta" class="panel-meta" style="margin-left:8px;">0 个在途对冲仓位</span>
                                 </div>
-                                <button type="button" class="btn btn-xs btn-tinted" onclick="switchView('adm-exchange-ledger')">查看全部交易所订单与仓位 →</button>
+                                <button type="button" class="btn btn-xs btn-tinted" onclick="switchView('adm-exchange-ledger')">交易所账本 →</button>
                             </div>
                             <div class="panel-body flush table-scroll">
                                 <table>
@@ -809,11 +826,14 @@
                             </div>
                         </div>
 
-                        <div class="panel">
-                            <div class="panel-header">
-                                <span class="panel-title">实盘双边成交与回滚流水</span>
-                                <span id="adm-live-exec-meta" class="panel-meta">仅展示实盘策略触发的真实成交回报</span>
-                            </div>
+                        <details class="apple-disclosure">
+                            <summary class="apple-disclosure-summary">
+                                <span class="apple-disclosure-title-wrap">
+                                    <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
+                                    成交与回滚
+                                </span>
+                                <span id="adm-live-exec-meta" class="panel-meta"></span>
+                            </summary>
                             <div class="panel-body flush table-scroll">
                                 <table>
                                     <thead>
@@ -830,32 +850,22 @@
                                     <tbody id="adm-live-execs-tbody"></tbody>
                                 </table>
                             </div>
-                        </div>
+                        </details>
                     </div>
                 </section>
 
                 <!-- 1.1 策略与量化 -> 策略列表（实盘策略自动置顶，支持任意策略一键查看实况） -->
                 <section id="view-adm-instances" class="view-pane">
-                    <div id="adm-live-jump-banner" class="live-summary-banner" style="display:none;margin-bottom:16px;"></div>
                     <div class="panel">
                         <div class="toolbar">
-                            <div class="toolbar-left">
-                                <span class="panel-meta">支持主从交易所三维绑定 · 新策略建议先「模拟试跑」验证净收益</span>
-                            </div>
+                            <button type="button" class="btn btn-tinted" onclick="switchView('adm-live-monitor')">实盘运行看板 →</button>
                             <div class="topbar-controls">
                                 <button type="button" class="btn" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 策略原理</button>
-                                <button type="button" class="btn btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">一键部署 14 算法影子观测</button>
+                                <button type="button" class="btn btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">部署 14 套影子策略</button>
                                 <button type="button" class="btn btn-primary btn-admin" data-perm="strategy_edit" onclick="openInstanceModal(null)">+ 新建策略</button>
                             </div>
                         </div>
-                        <div class="panel-body flush table-scroll">
-                            <table>
-                                <thead>
-                                    <tr><th>策略名称</th><th>策略类型</th><th>当前运行阶段</th><th>绑定交易所账户</th><th>监控套利币对</th><th>采用行情深度</th><th class="num">单笔下单额</th><th class="num">影子信号 / 存活率</th><th class="num">累计净盈亏</th><th>操作</th></tr>
-                                </thead>
-                                <tbody id="adm-instances-tbody"></tbody>
-                            </table>
-                        </div>
+                        <div id="strategy-list"></div>
                     </div>
                 </section>
 
@@ -867,7 +877,7 @@
                                 <span id="adm-algo-leaderboard-meta" class="panel-meta">按真实盘口扣费后净赚钱信号次数降序排名</span>
                             </div>
                             <div class="topbar-controls">
-                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">一键部署 14 算法影子观测</button>
+                                <button type="button" class="btn btn-xs btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">部署 14 套影子策略</button>
                                 <button type="button" class="btn btn-xs" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 查看算法说明</button>
                             </div>
                         </div>
@@ -953,8 +963,9 @@
                     <div class="panel">
                         <div class="panel-body">
                             <div class="form-grid">
+                                <h3 class="field-heading">回测条件</h3>
                                 <div class="field">
-                                    <label>测试交易币对</label>
+                                    <label for="bt-sym">测试交易币对</label>
                                     <select id="bt-sym">
                                         <option value="ETH/USDT">ETH/USDT</option>
                                         <option value="BTC/USDT">BTC/USDT</option>
@@ -963,29 +974,30 @@
                                     </select>
                                 </div>
                                 <div class="field">
-                                    <label>选择策略交易方式</label>
+                                    <label for="bt-arch">选择策略交易方式</label>
                                     <select id="bt-arch">
                                         <option value="spatial_taker_taker">跨所双边同时吃单 (速度快，付双边吃单手续费)</option>
                                         <option value="spatial_maker_taker">一所先挂单、成交后另一所对冲 (省手续费/享返佣)</option>
                                     </select>
                                 </div>
                                 <div class="field">
-                                    <label>服务器到交易所网络延迟 (毫秒)</label>
+                                    <label for="bt-lat">服务器到交易所网络延迟 (毫秒)</label>
                                     <input id="bt-lat" type="number" value="18" />
                                     <span class="field-hint">东京/香港/新加坡云服务器一般为 5~25 毫秒。</span>
                                 </div>
+                                <h3 class="field-heading">收益与成本</h3>
                                 <div class="field">
-                                    <label>最低净利润门槛 (bps，万分之几)</label>
+                                    <label for="bt-spread">最低净利润门槛 (bps，万分之几)</label>
                                     <input id="bt-spread" type="number" step="0.5" value="4.0" />
                                     <span class="field-hint">4 bps = 万分之 4 (0.04%) 净利润。</span>
                                 </div>
                                 <div class="field">
-                                    <label>单边交易手续费 (bps)</label>
+                                    <label for="bt-fee">单边交易手续费 (bps)</label>
                                     <input id="bt-fee" type="number" step="0.5" value="7.5" />
                                     <span class="field-hint">7.5 bps = 0.075%（如币安使用 BNB 抵扣后的现货吃单费率）。</span>
                                 </div>
                                 <div class="field">
-                                    <label>模拟回放行情次数</label>
+                                    <label for="bt-ticks">模拟回放行情次数</label>
                                     <input id="bt-ticks" type="number" value="2500" />
                                 </div>
                             </div>
@@ -1003,10 +1015,43 @@
                         <div class="panel-header"><span class="panel-title">发起跨交易所资金调拨</span></div>
                         <div class="panel-body">
                             <div class="form-grid">
-                                <div class="field"><label>从哪个交易所转出</label><select id="tx-from"><option value="okx">OKX (欧易)</option><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="astralx">AstralX</option><option value="hotcoin">Hotcoin (热币)</option><option value="hyperliquid">Hyperliquid (Arbitrum L1)</option></select></div>
-                                <div class="field"><label>转入到哪个交易所</label><select id="tx-to"><option value="binance">Binance (币安)</option><option value="bybit">Bybit</option><option value="okx">OKX (欧易)</option><option value="astralx">AstralX</option><option value="hotcoin">Hotcoin (热币)</option><option value="hyperliquid">Hyperliquid (Arbitrum L1)</option></select></div>
-                                <div class="field"><label>划转币种</label><select id="tx-asset"><option value="USDT">USDT</option><option value="USDC">USDC</option><option value="ETH">ETH</option><option value="SOL">SOL</option><option value="BTC">BTC</option></select></div>
-                                <div class="field"><label>划转数量</label><input id="tx-amt" type="number" value="15000" /><span class="field-hint">系统将自动匹配双端开放且手续费最低的转账网络（Hyperliquid 原生支持 Arbitrum USDC）。</span></div>
+                                <div class="field">
+                                    <label for="tx-from">从哪个交易所转出</label>
+                                    <select id="tx-from">
+                                        <option value="okx">OKX (欧易)</option>
+                                        <option value="binance">Binance (币安)</option>
+                                        <option value="bybit">Bybit</option>
+                                        <option value="astralx">AstralX</option>
+                                        <option value="hotcoin">Hotcoin (热币)</option>
+                                        <option value="hyperliquid">Hyperliquid (Arbitrum L1)</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="tx-to">转入到哪个交易所</label>
+                                    <select id="tx-to">
+                                        <option value="binance">Binance (币安)</option>
+                                        <option value="bybit">Bybit</option>
+                                        <option value="okx">OKX (欧易)</option>
+                                        <option value="astralx">AstralX</option>
+                                        <option value="hotcoin">Hotcoin (热币)</option>
+                                        <option value="hyperliquid">Hyperliquid (Arbitrum L1)</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="tx-asset">划转币种</label>
+                                    <select id="tx-asset">
+                                        <option value="USDT">USDT</option>
+                                        <option value="USDC">USDC</option>
+                                        <option value="ETH">ETH</option>
+                                        <option value="SOL">SOL</option>
+                                        <option value="BTC">BTC</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="tx-amt">划转数量</label>
+                                    <input id="tx-amt" type="number" value="15000" />
+                                    <span class="field-hint">系统将自动匹配双端开放且手续费最低的转账网络（Hyperliquid 原生支持 Arbitrum USDC）。</span>
+                                </div>
                             </div>
                             <div class="form-actions">
                                 <button class="btn btn-admin" onclick="initiateProtectedTransfer()">提交跨所资金划转</button>
@@ -1130,33 +1175,35 @@
                     <div class="panel">
                         <div class="panel-body">
                             <div class="form-grid">
+                                <h3 class="field-heading">资金限额</h3>
                                 <div class="field">
-                                    <label>单笔订单最大金额 (USD)</label>
+                                    <label for="rk-order">单笔订单最大金额 (USD)</label>
                                     <input id="rk-order" type="number" value="5000" />
                                     <span class="field-hint">超过此金额的套利单会被自动拦截。</span>
                                 </div>
                                 <div class="field">
-                                    <label>合约总持仓金额上限 (USD)</label>
+                                    <label for="rk-exp">合约总持仓金额上限 (USD)</label>
                                     <input id="rk-exp" type="number" value="25000" />
                                     <span class="field-hint">所有期现对冲仓位加起来不能超过此金额。</span>
                                 </div>
                                 <div class="field">
-                                    <label>每日最大亏损自动停机线 (USD)</label>
+                                    <label for="rk-dd">每日最大亏损自动停机线 (USD)</label>
                                     <input id="rk-dd" type="number" value="500" />
                                     <span class="field-hint">当日累计回撤达到该金额时，系统立即自动熔断停机保护本金。</span>
                                 </div>
+                                <h3 class="field-heading">下单保护</h3>
                                 <div class="field">
-                                    <label>行情过期超时限制 (毫秒)</label>
+                                    <label for="rk-stale">行情过期超时限制 (毫秒)</label>
                                     <input id="rk-stale" type="number" value="8000" />
                                     <span class="field-hint">若某交易所超过 8 秒没推新价格，禁止在该所下单。</span>
                                 </div>
                                 <div class="field">
-                                    <label>连续下单失败自动停机次数</label>
+                                    <label for="rk-fails">连续下单失败自动停机次数</label>
                                     <input id="rk-fails" type="number" value="3" />
                                     <span class="field-hint">连续出现单边拒单达到此次数立即停机排查。</span>
                                 </div>
                                 <div class="field">
-                                    <label>同一路径重复下单间隔 (毫秒)</label>
+                                    <label for="rk-cool">同一路径重复下单间隔 (毫秒)</label>
                                     <input id="rk-cool" type="number" value="900" />
                                     <span class="field-hint">防止在同一毫秒对同一盘口重复发单。</span>
                                 </div>
@@ -1182,31 +1229,33 @@
                         </div>
                         <div class="panel-body">
                             <div class="form-grid">
+                                <h3 class="field-heading">资金红线</h3>
                                 <div class="field">
-                                    <label>单笔金额绝对上限红线 ($)</label>
+                                    <label for="ceil-order">单笔金额绝对上限红线 ($)</label>
                                     <input id="ceil-order" type="number" value="25000" />
                                     <span class="field-hint">日常风控填写的单笔金额绝不能超过此红线。</span>
                                 </div>
                                 <div class="field">
-                                    <label>总持仓绝对上限红线 ($)</label>
+                                    <label for="ceil-exp">总持仓绝对上限红线 ($)</label>
                                     <input id="ceil-exp" type="number" value="150000" />
                                 </div>
                                 <div class="field">
-                                    <label>单日亏损绝对红线 ($)</label>
+                                    <label for="ceil-dd">单日亏损绝对红线 ($)</label>
                                     <input id="ceil-dd" type="number" value="2500" />
                                 </div>
+                                <h3 class="field-heading">异常行情保护</h3>
                                 <div class="field">
-                                    <label>异常假差价拦截上限 (bps)</label>
+                                    <label for="ceil-spread">异常假差价拦截上限 (bps)</label>
                                     <input id="ceil-spread" type="number" value="150" />
                                     <span class="field-hint">150 bps = 1.5%。跨所现货差价超限时自动拒单防停提假差价。</span>
                                 </div>
                                 <div class="field">
-                                    <label>稳定币脱锚停机线 (bps)</label>
+                                    <label for="ceil-depeg">稳定币脱锚停机线 (bps)</label>
                                     <input id="ceil-depeg" type="number" value="35" />
                                     <span class="field-hint">USDC/FDUSD 偏离 1 美元超过 0.35% 时立即停止交易。</span>
                                 </div>
                                 <div class="field">
-                                    <label>极端插针波动保护阈值 (bps/秒)</label>
+                                    <label for="ceil-vol">极端插针波动保护阈值 (bps/秒)</label>
                                     <input id="ceil-vol" type="number" value="85" />
                                     <span class="field-hint">行情每秒剧烈跳动超限时自动暂停挂单。</span>
                                 </div>
@@ -1228,19 +1277,19 @@
                         <div class="panel-body">
                             <div class="form-grid-2">
                                 <div class="field">
-                                    <label>飞书 (Feishu / Lark) 群机器人 Webhook 地址</label>
+                                    <label for="al-feishu">飞书 (Feishu / Lark) 群机器人 Webhook 地址</label>
                                     <input id="al-feishu" type="text" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." />
                                 </div>
                                 <div class="field">
-                                    <label>Slack 频道 Webhook 地址</label>
+                                    <label for="al-slack">Slack 频道 Webhook 地址</label>
                                     <input id="al-slack" type="text" placeholder="https://hooks.slack.com/services/..." />
                                 </div>
                                 <div class="field">
-                                    <label>Telegram 机器人 Token</label>
+                                    <label for="al-tg-tok">Telegram 机器人 Token</label>
                                     <input id="al-tg-tok" type="text" placeholder="123456789:AAH..." />
                                 </div>
                                 <div class="field">
-                                    <label>Telegram 接收消息 Chat ID</label>
+                                    <label for="al-tg-chat">Telegram 接收消息 Chat ID</label>
                                     <input id="al-tg-chat" type="text" placeholder="-100123456789" />
                                 </div>
                             </div>
@@ -1325,7 +1374,7 @@
                             <div class="panel-body">
                                 <div class="form-grid-2">
                                     <div class="field">
-                                        <label>策略 Worker 一致性哈希分片核数 (1 ~ 32)</label>
+                                        <label for="adm-shard-count">策略 Worker 一致性哈希分片核数 (1 ~ 32)</label>
                                         <select id="adm-shard-count">
                                             <option value="2">2 个分片（轻量双核云服务器）</option>
                                             <option value="4" selected>4 个分片（标准 4~8 核推荐）</option>
@@ -1351,19 +1400,19 @@
                             <div class="panel-body">
                                 <div class="form-grid-2">
                                     <div class="field">
-                                        <label>模拟同时监控币对数</label>
+                                        <label for="bench-pairs">模拟同时监控币对数</label>
                                         <input id="bench-pairs" type="number" value="500" min="20" max="2000" />
                                     </div>
                                     <div class="field">
-                                        <label>并发运行策略实例数</label>
+                                        <label for="bench-strats">并发运行策略实例数</label>
                                         <input id="bench-strats" type="number" value="60" min="6" max="300" />
                                     </div>
                                     <div class="field">
-                                        <label>压测分片核数</label>
+                                        <label for="bench-shards">压测分片核数</label>
                                         <input id="bench-shards" type="number" value="8" min="1" max="32" />
                                     </div>
                                     <div class="field">
-                                        <label>突发注入行情洪峰条数</label>
+                                        <label for="bench-ticks">突发注入行情洪峰条数</label>
                                         <input id="bench-ticks" type="number" value="25000" min="1000" max="200000" />
                                     </div>
                                 </div>
@@ -1513,13 +1562,13 @@
                 <div id="rule-dup-banner" class="help-callout callout-warn hidden"></div>
                 <div class="form-grid-2">
                     <div class="field">
-                        <label>交易币对 (唯一主键，可直接搜索已同步的真实币对)</label>
+                        <label for="rule-sym">交易币对 (唯一主键，可直接搜索已同步的真实币对)</label>
                         <input id="rule-sym" type="text" value="BNB/USDT" placeholder="输入关键字搜索全市场币对，如 PEPE、SUI、LINK..." oninput="onRuleSymbolInput()" />
                         <div id="rule-catalog-suggestions" class="pair-suggest-strip"></div>
                         <span id="rule-sym-hint" class="field-hint">每个交易币对在此表全局仅维护 1 条底盘规则；点击上方候选币对可自动勾选真实上架该币的交易所账户。</span>
                     </div>
                     <div class="field">
-                        <label>币种分类标签</label>
+                        <label for="rule-cat">币种分类标签</label>
                         <select id="rule-cat">
                             <option value="MAJOR">主流币 (MAJOR)</option>
                             <option value="ALTCOIN">山寨币 (ALTCOIN)</option>
@@ -1541,8 +1590,9 @@
                 </div>
 
                 <div class="form-grid-2">
+                    <h3 class="field-heading">交易条件</h3>
                     <div class="field">
-                        <label>该币对使用的盘口行情深度</label>
+                        <label for="rule-depth">该币对使用的盘口行情深度</label>
                         <select id="rule-depth">
                             <option value="bbo">一档买一卖一 (BBO — 极速省流，适合主流币)</option>
                             <option value="l2_top5">5 档盘口深度 (L2Top5 — 标准均衡推荐)</option>
@@ -1551,26 +1601,31 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label>是否立即启用套利</label>
+                        <label for="rule-enabled">是否立即启用套利</label>
                         <select id="rule-enabled">
                             <option value="true">立即启用（自动订阅该币对行情）</option>
                             <option value="false">暂不启用（自动退订行情省带宽）</option>
                         </select>
                     </div>
                     <div class="field">
-                        <label>最低净利润要求 (bps，万分之几)</label>
+                        <label for="rule-spread">最低净利润要求 (bps，万分之几)</label>
                         <input id="rule-spread" type="number" step="0.1" value="5.0" oninput="updateSpreadHelper()" />
                         <span id="rule-spread-helper" class="field-hint pos">约合 0.05% 净利润（即扣除双边手续费后，每交易 $1,000 至少净赚 $0.50 才下单）</span>
                     </div>
                     <div class="field">
-                        <label>单笔最大下单金额 (USD)</label>
+                        <label for="rule-maxusd">单笔最大下单金额 (USD)</label>
                         <input id="rule-maxusd" type="number" step="50" value="2000" />
                         <span class="field-hint">专门限制该币对单次最多买多少美元，防止小币种买太多滑点大。</span>
                     </div>
                 </div>
 
-                <div class="field">
-                    <label>单向禁止交易路径（选填，例如某交易所该币种余额不足时可勾选禁止方向）：</label>
+                <details class="apple-disclosure" id="rule-directions">
+                    <summary class="apple-disclosure-summary">
+                        <span class="apple-disclosure-title-wrap">
+                            <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
+                            单向禁止交易路径
+                        </span>
+                    </summary>
                     <div id="rule-blocked-checkboxes" class="checkbox-group">
                         <label class="check-pill"><input type="checkbox" value="binance->okx" /> 禁止 Binance买 → OKX卖</label>
                         <label class="check-pill"><input type="checkbox" value="okx->binance" /> 禁止 OKX买 → Binance卖</label>
@@ -1597,7 +1652,7 @@
                         <label class="check-pill"><input type="checkbox" value="bybit->hyperliquid" /> 禁止 Bybit买 → Hyperliquid卖</label>
                         <label class="check-pill"><input type="checkbox" value="hyperliquid->bybit" /> 禁止 Hyperliquid买 → Bybit卖</label>
                     </div>
-                </div>
+                </details>
 
                 <div class="form-actions">
                     <button class="btn" onclick="closeModal('modal-rule')">取消</button>
@@ -1616,16 +1671,17 @@
             </div>
             <div class="modal-body">
                 <div class="form-grid-2">
+                    <h3 class="field-heading">基本信息</h3>
                     <div class="field">
-                        <label>账户英文标识 ID (如 bn-main, hotcoin-main)</label>
+                        <label for="acc-id">账户英文标识 ID (如 bn-main, hotcoin-main)</label>
                         <input id="acc-id" type="text" value="bn-sub-02" />
                     </div>
                     <div class="field">
-                        <label>账户便于记忆的名称</label>
+                        <label for="acc-label">账户便于记忆的名称</label>
                         <input id="acc-label" type="text" value="币安山寨币子账户" />
                     </div>
                     <div class="field">
-                        <label>所属交易所</label>
+                        <label for="acc-ex">所属交易所</label>
                         <select id="acc-ex" onchange="syncAccountCredentialFormUi()">
                             <option value="binance">Binance (币安)</option>
                             <option value="okx">OKX (欧易)</option>
@@ -1636,7 +1692,7 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label>运行环境</label>
+                        <label for="acc-env">运行环境</label>
                         <select id="acc-env" onchange="syncAccountCredentialFormUi()">
                             <option value="local_paper">本地模拟盘 (用虚拟资金测试，无需填 API Key)</option>
                             <option value="exchange_testnet">交易所官方测试网 (需测试网 API Key)</option>
@@ -1644,30 +1700,32 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label>账户保证金类型</label>
+                        <label for="acc-margin">账户保证金类型</label>
                         <select id="acc-margin">
                             <option value="unified_trading_account">统一交易账户 UTA (现货与合约共用保证金，推荐)</option>
                             <option value="classic_split">普通分仓账户 (现货钱包与合约钱包分开)</option>
                         </select>
                     </div>
                     <div class="field">
-                        <label>您的 VIP 等级备注</label>
+                        <label for="acc-vip">您的 VIP 等级备注</label>
                         <input id="acc-vip" type="text" value="VIP1 (BNB 75折)" />
                     </div>
+                    <h3 class="field-heading">交易费率</h3>
                     <div class="field">
-                        <label>现货【挂单 Maker】手续费 (bps)</label>
+                        <label for="acc-sm">现货【挂单 Maker】手续费 (bps)</label>
                         <input id="acc-sm" type="number" step="0.05" value="6.00" />
                         <span class="field-hint">10 bps = 0.1%；如果您有做市商负费率返佣可填负数如 -0.5。</span>
                     </div>
                     <div class="field">
-                        <label>现货【吃单 Taker】手续费 (bps)</label>
+                        <label for="acc-st">现货【吃单 Taker】手续费 (bps)</label>
                         <input id="acc-st" type="number" step="0.05" value="7.50" />
                         <span class="field-hint">例如 7.5 bps = 万分之 7.5 (0.075%)。</span>
                     </div>
                     <div class="field">
-                        <label>永续合约【吃单 Taker】手续费 (bps)</label>
+                        <label for="acc-pt">永续合约【吃单 Taker】手续费 (bps)</label>
                         <input id="acc-pt" type="number" step="0.05" value="4.00" />
                     </div>
+                    <h3 class="field-heading">API 凭据</h3>
                     <div id="acc-cred-status-box" class="cred-status-card" role="status" aria-live="polite"></div>
                     <div class="field">
                         <label id="lbl-acc-key" for="acc-key">API Key (AES-256 加密存储)</label>
@@ -1714,12 +1772,13 @@
             <div class="modal-body">
                 <input id="inst-id" type="hidden" />
                 <div class="form-grid-2">
+                    <h3 class="field-heading">基本信息</h3>
                     <div class="field">
-                        <label>策略名称</label>
+                        <label for="inst-name">策略名称</label>
                         <input id="inst-name" type="text" placeholder="例如：Binance BTC 三角套利 / OKX BTC 期现吃息" />
                     </div>
                     <div class="field">
-                        <label>策略模型类型 (15 大套利与规则量化模型)</label>
+                        <label for="inst-archetype">策略模型类型 (15 大套利与规则量化模型)</label>
                         <select id="inst-archetype" onchange="onInstArchetypeChange()">
                             <option value="spatial_taker_taker">1. 跨所现货极速搬砖 (双边现货吃单 IOC)</option>
                             <option value="spatial_maker_taker">2. 主从被动挂单对冲 (Maker-Taker 省手续费)</option>
@@ -1739,7 +1798,7 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label>运行阶段</label>
+                        <label for="inst-stage">运行阶段</label>
                         <select id="inst-stage">
                             <option value="shadow_paper">模拟试跑（只用真实行情算收益，不真发单）</option>
                             <option value="canary_live">小额实盘验证（单笔自动限制最高 $250）</option>
@@ -1747,23 +1806,24 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label>启用状态</label>
+                        <label for="inst-enabled">启用状态</label>
                         <select id="inst-enabled">
                             <option value="true">运行中</option>
                             <option value="false">已暂停</option>
                         </select>
                     </div>
+                    <h3 class="field-heading">下单与资金</h3>
                     <div class="field">
-                        <label>单笔下单金额 (USD)</label>
+                        <label for="inst-notional">单笔下单金额 (USD)</label>
                         <input id="inst-notional" type="number" step="50" oninput="updateInstSpreadHint()" />
                     </div>
                     <div class="field">
-                        <label>最低净利要求 (bps，万分之几)</label>
+                        <label for="inst-spread">最低净利要求 (bps，万分之几)</label>
                         <input id="inst-spread" type="number" step="0.1" oninput="updateInstSpreadHint()" />
                         <span id="inst-spread-hint" class="field-hint pos">扣完手续费后还必须净赚的门槛</span>
                     </div>
                     <div class="field">
-                        <label>行情深度档位</label>
+                        <label for="inst-depth">行情深度档位</label>
                         <select id="inst-depth">
                             <option value="bbo">一档极速行情 (BBO — 大币抢速度)</option>
                             <option value="l2_top5">5 档盘口深度 (日常默认推荐)</option>
@@ -1772,9 +1832,10 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label>分配策略资金上限 (USD)</label>
+                        <label for="inst-capital">分配策略资金上限 (USD)</label>
                         <input id="inst-capital" type="number" step="500" value="15000" />
                     </div>
+                    <h3 class="field-heading">亏损保护</h3>
                     <div class="field">
                         <label for="inst-max-loss">单策略独立亏损保护阈值 (USD，填 0 不限制)</label>
                         <input id="inst-max-loss" type="number" min="0" step="1" value="15" oninput="updateInstLossHint()" />
@@ -1789,6 +1850,7 @@
                     </div>
                 </div>
                 <!-- 跨所双边策略：显式拆分「主交易所（基准/对冲）」与「套利交易所（目标从盘）」 -->
+                <h3 class="field-heading">交易所与币对</h3>
                 <div id="inst-cross-acc-group" class="field">
                     <div class="form-grid-2" style="margin-bottom:10px;">
                         <div class="field" style="grid-column: 1 / -1;">
@@ -1810,7 +1872,7 @@
                 <span id="inst-acc-hint" class="field-hint" style="display:block;margin-bottom:10px;">跨所策略严格按「主交易所 ↔ 套利交易所」星型主从配对执行，杜绝非主流小所之间盲目互打或主从倒置。</span>
                 <div class="field">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                        <label>该策略监控的交易币对（直接勾选，或搜索已同步币对）：</label>
+                        <label for="inst-sym-search">该策略监控的交易币对（直接勾选，或搜索已同步币对）：</label>
                         <input id="inst-sym-search" class="search-input" type="search" style="max-width:260px;" placeholder="筛选或搜索全市场币对..." oninput="onInstSymbolSearchInput()" />
                     </div>
                     <div id="inst-sym-checkboxes" class="checkbox-group"></div>
@@ -1855,15 +1917,15 @@
                 <input id="usr-edit-mode" type="hidden" value="create" />
                 <div class="form-grid-2">
                     <div class="field">
-                        <label>登录账号名 (英文/数字，如 trader_hk)</label>
+                        <label for="usr-username">登录账号名 (英文/数字，如 trader_hk)</label>
                         <input id="usr-username" type="text" placeholder="例如 auditor_lp01" />
                     </div>
                     <div class="field">
-                        <label>真实姓名 / 岗位备注</label>
+                        <label for="usr-display">真实姓名 / 岗位备注</label>
                         <input id="usr-display" type="text" placeholder="例如 香港组量化交易员" />
                     </div>
                     <div class="field">
-                        <label>分配岗位角色权限</label>
+                        <label for="usr-role">分配岗位角色权限</label>
                         <select id="usr-role">
                             <option value="quant_operator">交易操作员 (QuantOperator — 管理币对/策略/调度，受红线约束)</option>
                             <option value="risk_officer">风控总监 (RiskOfficer — 管理最高安全红线，不可改 API 私钥)</option>
@@ -1898,7 +1960,7 @@
             <div class="modal-body">
                 <input id="rst-username" type="hidden" />
                 <div class="field">
-                    <label>输入新登录密码 (至少 6 位)</label>
+                    <label for="rst-new-pwd">输入新登录密码 (至少 6 位)</label>
                     <input id="rst-new-pwd" type="password" placeholder="输入新密码（保存后该用户旧会话将强制下线）" />
                 </div>
                 <div class="form-actions">
@@ -1971,6 +2033,6 @@
 
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/admin.js?v=6.5"></script>
+    <script src="/admin.js?v=6.6"></script>
 </body>
 </html>

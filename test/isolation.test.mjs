@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -132,7 +133,7 @@ assert.ok(
         && js.includes('/api/admin/treasury/hlp-vault/transfer')
         && js.includes('function renderHlpVaultCard(')
         && js.includes('14 大算法')
-        && html.includes('一键部署 14 算法影子观测')
+        && html.includes('onclick="deployObservationMatrix()">部署 14 套影子策略</button>')
         && !js.includes('apiJson(')
         && !/\btoast\(/.test(js),
     'Missing Hyperliquid/14-algo copy, deploy button, or found undefined apiJson/toast helper call in admin.js'
@@ -261,5 +262,32 @@ assert.ok(
         && js.includes('max_loss_usd'),
     'Missing per-strategy independent loss protection controls or status views in admin-web'
 );
+
+// 同时显示两套策略，验证每套都有独立的详情和启停入口，保护停机告警无需展开即可见。
+const cards = { querySelectorAll: () => [] };
+const counter = {};
+const elements = { 'adm-live-cards-grid': cards, 'adm-lm-count': counter };
+const monitor = {
+    URLSearchParams,
+    window: { location: new URL('http://localhost/'), addEventListener() {} },
+    localStorage: { getItem: () => null },
+    document: {
+        activeElement: { closest: () => null, getAttribute: () => null },
+        getElementById: id => elements[id]
+    }
+};
+runInNewContext(js, monitor);
+monitor.renderAdminLiveMonitor({
+    live_strategies: [
+        { instance_id: 'first', name: '策略一', enabled: true },
+        { instance_id: 'second', name: '策略二', enabled: false, loss_guard_tripped: true }
+    ]
+});
+assert.equal(counter.textContent, '1 / 2 运行中');
+assert.equal(cards.innerHTML.match(/openInstanceRuntimeModal\(/g).length, 2);
+assert.match(cards.innerHTML, /<details data-strategy="second">/);
+assert.equal(cards.innerHTML.match(/toggleInstanceEnabled\(/g).length, 2);
+assert.match(cards.innerHTML, /role="alert"/);
+assert.match(cards.innerHTML, /解除保护并启动/);
 
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');

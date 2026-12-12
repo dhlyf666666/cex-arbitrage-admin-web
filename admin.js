@@ -1456,6 +1456,7 @@ function updateAuthProfileChrome() {
     const pill = document.getElementById('auth-user-pill');
     if (pill) {
         pill.textContent = `${currentUser.username} · ${roleDisplayLabel(currentUser.role)}`;
+        setText('menu-account-name', pill.textContent);
     }
     const hint = document.getElementById('rbac-hint');
     if (hint) {
@@ -3213,6 +3214,45 @@ function toggleAdminTheme() {
 
 // v4.0 Enterprise Auth & Separated Services Static Translation Patch
 Object.assign(STATIC_TEXT_EN, {
+    '实盘运行看板 →': 'Live monitor →',
+    '资金限额': 'Exposure limits',
+    '下单保护': 'Execution safeguards',
+    '资金红线': 'Hard limits',
+    '异常行情保护': 'Market safeguards',
+    '回测条件': 'Backtest parameters',
+    '收益与成本': 'Returns and costs',
+    '基本信息': 'Strategy settings',
+    '交易费率': 'Trading fees',
+    '下单与资金': 'Orders and capital',
+    '亏损保护': 'Loss protection',
+    '交易条件': 'Execution settings',
+    'API 凭据': 'API credentials',
+    '交易所与币对': 'Exchanges and pairs',
+    '单向禁止交易路径': 'Blocked trading directions',
+    '集群概况': 'Cluster overview',
+    '模拟演练': 'Simulations',
+    '资金与持仓': 'Capital and positions',
+    '页面说明': 'About this page',
+    '系统状态': 'System status',
+    '策略管理与集群调度': 'Strategy and cluster management',
+    '全部模块': 'All',
+    '实时仓位': 'Positions',
+    '委托订单': 'Orders',
+    '成交记录': 'Fills',
+    '全部订单状态': 'All order statuses',
+    '仅当前挂单': 'Open orders',
+    '已撤单 / 拒单': 'Canceled / rejected',
+    '交易所实时合约仓位': 'Open contracts',
+    '未实现浮动净盈亏': 'Unrealized PnL',
+    '当前挂单 / 历史委托': 'Open / total orders',
+    '实盘策略': 'Live strategies',
+    '成交 / 回滚 / 持仓': 'Fills / rollbacks / positions',
+    '累计净盈亏（扣费后）': 'Net realized PnL',
+    '实盘账户可用资金': 'Live account balance',
+    '对冲持仓': 'Hedged positions',
+    '成交与回滚': 'Fills and rollbacks',
+    '交易所账本 →': 'Exchange ledger →',
+    '策略监控': 'Strategy monitor',
     '独立系统管理与调度后台': 'Standalone Admin & Fleet Console',
     '独立只读实时观测终端': 'Standalone Read-Only Observation Desk',
     '登录企业管理后台': 'Sign In to Admin Console',
@@ -3245,7 +3285,7 @@ Object.assign(STATIC_TEXT_EN, {
     '运行中的策略实例': 'Active Strategy Instances',
     '支持主从交易所三维绑定 · 新策略建议先「模拟试跑」': 'Primary/Target exchange binding · Start new strategies in Shadow Paper',
     'ⓘ 策略原理': 'ⓘ Strategy Guide',
-    '开启 12 算法影子观测': 'Enable 12-Algo Shadow Matrix',
+    '部署 14 套影子策略': 'Deploy 14 shadow strategies',
     '+ 新建策略': '+ New Strategy',
     '12 算法机会捕获对比榜': '12-Algorithm Opportunity Leaderboard',
     '按真实盘口扣费后净赚钱信号次数降序排名': 'Ranked by post-fee profitable signal count',
@@ -3308,6 +3348,7 @@ const ADMIN_EXTRAS_VIEWS = new Set([
  */
 function switchView(viewId) {
     currentView = viewId;
+    document.querySelector('.page-help').open = false;
     const activeGroup = resolveAdminGroupForView(viewId);
 
     document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
@@ -3363,7 +3404,7 @@ function updateWsBadgeText() {
     if (!badge) return;
     if (wsConnected) {
         badge.className = 'tag tag-positive';
-        badge.innerHTML = `<span class="dot"></span>${t('实时连接正常', 'WS Connected')}`;
+        badge.innerHTML = `<span class="dot"></span>${t('已连接', 'Connected')}`;
     } else if (wsPausedByVisibility) {
         badge.className = 'tag';
         badge.innerHTML = `<span class="dot"></span>${t('后台省流休眠', 'Paused (Hidden)')}`;
@@ -3518,8 +3559,8 @@ function renderGlobalChrome(s) {
     setText('side-uptime', `${st.uptime_secs}s`);
 
     setText('badge-exec-mode', st.execution_mode === 'live'
-        ? t('模式: 实盘交易', 'Mode: Live Exec')
-        : t('模式: 安全模拟盘', 'Mode: Paper Safe'));
+        ? t('实盘交易', 'Live trading')
+        : t('模拟盘', 'Paper trading'));
     setText('badge-feed-mode', st.feed_mode === 'live'
         ? t('行情: 纯实盘WS', 'Feed: Live WS')
         : t('行情: 实盘优先自动混合', 'Feed: Hybrid Live WS'));
@@ -3562,7 +3603,7 @@ function renderGlobalChrome(s) {
     }
     const pnlNum = Number(st.net_realized_pnl_usd ?? st.cumulative_pnl_usd ?? 0);
     setText('adm-ov-pnl', `${pnlNum >= 0 ? '+' : ''}$${fmtNum(pnlNum, 4)}`);
-    setClass('adm-ov-pnl', `mono ${pnlNum >= 0 ? 'pos' : 'neg'}`);
+    setClass('adm-ov-pnl', `mono wf-metric-value ${pnlNum >= 0 ? 'pos' : 'neg'}`);
     setText('adm-ov-pos', `${st.trades_filled} / ${st.open_positions_count} / ${st.unacknowledged_alerts_count}`);
 
     if (Array.isArray(s.venue_health)) {
@@ -4350,28 +4391,6 @@ function stageSortRank(stage) {
 }
 
 /**
- * 在「策略列表」顶部渲染实盘运行提示横幅，方便一键跳转到「实盘运行看板」。
- * @param {Array<object>} liveList 实盘策略视图列表
- */
-function renderAdminLiveJumpBanner(liveList) {
-    const banner = document.getElementById('adm-live-jump-banner');
-    if (!banner) return;
-    if (!liveList || liveList.length === 0) {
-        banner.style.display = 'none';
-        return;
-    }
-    banner.style.display = 'flex';
-    const names = liveList.map(x => localizeName(x.name)).slice(0, 3).join(' · ');
-    setHtml(banner,
-        `<div>` +
-            `<strong>${t(`当前有 ${liveList.length} 套实盘策略正在运行`, `${liveList.length} Live Strategies Active`)}</strong>` +
-            `<div class="muted" style="font-size:0.8125rem;margin-top:2px;">${escapeHtml(names)}</div>` +
-        `</div>` +
-        `<button type="button" class="btn btn-xs btn-tinted" onclick="switchView('adm-live-monitor')">${t('打开实盘运行看板 →', 'Open Live Monitor →')}</button>`
-    );
-}
-
-/**
  * 格式化单套策略绑定交易所的实时网络延迟胶囊标签。
  * @param {Array} rtts `[exchange, rtt_ms]` 二元组列表
  * @returns {string}
@@ -4397,13 +4416,13 @@ function describeLiveTriggerProximity(lv) {
     const minBps = Math.max(0.1, Number(lv.min_net_spread_bps || 8));
     const bestBps = lv.best_candidate_edge_bps != null ? Number(lv.best_candidate_edge_bps) : null;
     const lastBps = lv.last_candidate_edge_bps != null ? Number(lv.last_candidate_edge_bps) : null;
-    const refBps = bestBps != null ? bestBps : (lastBps != null ? lastBps : 0);
+    const refBps = bestBps ?? lastBps ?? 0;
     const pct = Math.max(0, Math.min(100, (Math.max(0, refBps) / minBps) * 100));
     const ready = bestBps != null && bestBps >= minBps;
 
     const topLabel = bestBps != null
         ? t(
-            `峰值净差价 ${bestBps >= 0 ? '+' : ''}${fmtNum(bestBps, 2)} bps (${lv.best_candidate_symbol || '--'}) / 开单门槛 +${fmtNum(minBps, 2)} bps`,
+            `峰值 ${bestBps >= 0 ? '+' : ''}${fmtNum(bestBps, 2)} bps · ${lv.best_candidate_symbol || '--'} / 门槛 +${fmtNum(minBps, 2)} bps`,
             `Peak ${bestBps >= 0 ? '+' : ''}${fmtNum(bestBps, 2)} bps (${lv.best_candidate_symbol || '--'}) / Trigger +${fmtNum(minBps, 2)} bps`
         )
         : t(
@@ -4445,7 +4464,7 @@ function describeLiveTriggerProximity(lv) {
  */
 function renderLiveCandidateMiniRows(cands, minBps) {
     if (!Array.isArray(cands) || cands.length === 0) {
-        return `<div class="muted" style="font-size:0.75rem;">${t('等待下一笔双所正净利候选脉冲（支持点击下方按钮查看完整诊断）...', 'Waiting for next positive post-fee spread pulse...')}</div>`;
+        return `<div class="muted" style="font-size:0.75rem;">${t('暂无候选价差', 'Waiting for next positive post-fee spread pulse...')}</div>`;
     }
     return cands.slice(0, 4).map(c => {
         const sym = c.legs?.[0]?.symbol || c.route_key || '--';
@@ -4494,18 +4513,11 @@ function isPerpStrategyArchetype(archetype) {
 }
 
 /**
- * 渲染单套实盘策略的 Apple HIG 标准实色诊断卡片（含一键停止策略、一键平仓/卖出与查看策略详情入口）。
- * @param {object} lv 单策略运行实况视图
- * @param {boolean} [inModal=false] 是否在策略详情弹窗内部复用
- * @returns {string}
- */
-/**
  * 渲染单套策略的独立亏损保护进度条或已触发停机告警卡片（内容层遵循标准实心背景与 >=4.5:1 对比度）。
  * @param {object} lv 策略运行视图对象
  * @returns {string}
  */
 function buildLiveLossGuardSectionHtml(lv) {
-    const safeId = escapeHtml(lv.instance_id);
     const maxLoss = Number(lv.max_loss_usd || 0);
     const curLoss = Math.max(0, Number(lv.current_tracked_loss_usd || 0));
     const actTxt = lv.loss_protection_action === 'stop_only'
@@ -4518,109 +4530,145 @@ function buildLiveLossGuardSectionHtml(lv) {
                 <div class="loss-guard-alert-title">${t('单策略独立亏损保护已触发停机', 'Per-Strategy Loss Guard Tripped')}</div>
                 <div class="loss-guard-alert-desc">${escapeHtml(reason)}</div>
             </div>
-            <button type="button" class="btn btn-xs btn-success" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${safeId}', true)">${t('解除保护并启动', 'Re-arm & Start')}</button>
         </div>`;
     }
     if (maxLoss <= 0) {
-        return `<div class="live-proximity-hint">${t('单策略亏损保护：未限制（可在「调整参数」中单独设置本策略最大允许亏损）', 'Per-Strategy Loss Guard: Unlimited (set in Edit)')}</div>`;
+        return `<div class="live-proximity-hint">${t('亏损保护未设限', 'No loss limit')}</div>`;
     }
     const pct = Math.min(100, (curLoss / maxLoss) * 100);
-    const barCls = pct >= 85 ? 'loss-danger' : (pct >= 60 ? 'loss-warn' : 'loss-ok');
-    const txtCls = pct >= 85 ? 'neg' : (pct >= 60 ? 'warn' : 'pos');
+    const warningPercent = 60;
+    const dangerPercent = 85;
+    let barCls = 'loss-ok';
+    let txtCls = 'pos';
+    if (pct >= dangerPercent) {
+        barCls = 'loss-danger';
+        txtCls = 'neg';
+    } else if (pct >= warningPercent) {
+        barCls = 'loss-warn';
+        txtCls = 'warn-text';
+    }
     return `<div class="live-proximity-box">
         <div class="live-proximity-top">
-            <span>${t(`单策略亏损保护（${actTxt}）`, `Loss Protection (${actTxt})`)}</span>
+            <span>${t(`亏损保护 · ${actTxt}`, `Loss Protection (${actTxt})`)}</span>
             <span class="mono ${txtCls}">${t('当前亏损', 'Loss')} $${fmtNum(curLoss, 2)} / $${fmtNum(maxLoss, 2)}</span>
         </div>
         <div class="live-prog-track"><div class="live-prog-fill ${barCls}" style="width:${pct.toFixed(1)}%;"></div></div>
     </div>`;
 }
 
+
 /**
- * 渲染单张实盘策略详情卡片（含节点机房、RTT、距开单门槛进度、独立亏损保护进度与快捷操作）。
- * @param {object} lv 实盘策略视图对象
- * @param {boolean} [inModal=false] 是否在详情弹窗内渲染
- * @returns {string}
+ * 根据策略持仓类型生成可用的编辑、平仓与卖出操作，按钮继续受交易权限约束。
+ * @param {object} lv 策略运行快照
+ * @returns {string} 操作区 HTML
  */
-function renderSingleLiveStrategyCard(lv, inModal = false) {
-    const isEnabled = lv.enabled !== false;
-    const stCls = !isEnabled ? 'tag-negative' : (lv.stage === 'production_live' ? 'tag-positive' : 'tag-warning');
-    const runPill = lv.loss_guard_tripped
-        ? `<span class="tag tag-negative">${t('亏损保护停机', 'LOSS GUARDED')}</span>`
-        : (isEnabled
-            ? `<span class="tag tag-positive">${t('运行中', 'RUNNING')}</span>`
-            : `<span class="tag tag-negative">${t('已停止', 'STOPPED')}</span>`);
-    const nodeTxt = lv.assigned_node_id
-        ? `${lv.assigned_node_id}${lv.assigned_region ? ` (${lv.assigned_region})` : ''}`
-        : (isEnabled ? t('待分配节点', 'Pending Worker') : t('已释放租约', 'Lease Released'));
-    const nodeCls = (isEnabled && lv.node_online) ? 'tag-positive' : 'tag';
-    const prox = describeLiveTriggerProximity(lv);
-    const pnl = Number(lv.realized_pnl_usd || 0);
-    const safeId = escapeHtml(lv.instance_id);
+function renderLiveManagementActions(lv) {
     const usesSpot = lv.uses_spot ?? isSpotStrategyArchetype(lv.archetype);
     const usesPerp = lv.uses_perp ?? isPerpStrategyArchetype(lv.archetype);
-    const startLbl = lv.loss_guard_tripped ? t('解除保护并启动', 'Re-arm & Start') : t('启动策略', 'Start');
-    const toggleBtn = isEnabled
-        ? `<button type="button" class="btn btn-xs btn-warn" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${safeId}', false)">${t('停止策略', 'Stop')}</button>`
-        : `<button type="button" class="btn btn-xs btn-success" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${safeId}', true)">${startLbl}</button>`;
-    const closeBtn = usesPerp
-        ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeInstancePositions('${safeId}')">${t('一键平仓', 'Close All')}</button>`
-        : '';
-    const sellBtn = usesSpot
-        ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="sellInstanceSpot('${safeId}')">${t('一键卖出', 'Sell Spot')}</button>`
-        : '';
+    const id = escapeHtml(lv.instance_id);
+    const close = usesPerp ? `
+        <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit"
+                data-id="${id}" onclick="closeInstancePositions(this.dataset.id)">${t('一键平仓', 'Close All')}</button>` : '';
+    const sell = usesSpot ? `
+        <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit"
+                data-id="${id}" onclick="sellInstanceSpot(this.dataset.id)">${t('一键卖出', 'Sell Spot')}</button>` : '';
+    return `<div class="live-actions">
+        <button type="button" class="btn btn-xs" data-id="${id}" onclick="openInstanceModal(this.dataset.id)">${t('调整参数', 'Edit')}</button>
+        ${close}${sell}
+    </div>`;
+}
 
+/**
+ * 按当前启用和保护状态生成策略启停按钮。
+ * @param {object} lv 策略运行快照
+ * @returns {string} 带策略编辑权限标记的启停按钮
+ */
+function renderStrategyToggle(lv) {
+    const running = isStrategyRunning(lv);
+    let label = running ? t('停止策略', 'Stop') : t('启动策略', 'Start');
+    if (lv.loss_guard_tripped) label = t('解除保护并启动', 'Re-arm & Start');
+    return `<button type="button" class="btn btn-xs ${running ? 'btn-warn' : 'btn-success'}" data-perm="strategy_edit"
+        data-id="${escapeHtml(lv.instance_id)}" onclick="toggleInstanceEnabled(this.dataset.id, ${!running})">${label}</button>`;
+}
+
+/**
+ * 判断快照中的策略是否启用且未触发独立亏损停机。
+ * @param {object} lv 策略运行快照
+ * @returns {boolean} 当前是否处于运行状态
+ */
+function isStrategyRunning(lv) {
+    return lv.enabled !== false && !lv.loss_guard_tripped;
+}
+
+/**
+ * 生成实盘策略摘要。列表保留运行状态和门槛，展开后显示节点延迟、资金配额与候选价差。
+ * @param {object} lv 实盘策略快照
+ * @param {boolean} inModal 详情窗口直接显示诊断内容
+ * @returns {string} 策略运行卡片 HTML
+ */
+function renderSingleLiveStrategyCard(lv, inModal = false) {
+    const safeId = escapeHtml(lv.instance_id);
+    const pnl = Number(lv.realized_pnl_usd || 0);
+    const prox = describeLiveTriggerProximity(lv);
+    const stopped = !isStrategyRunning(lv);
+    const status = stopped ? t('已停机', 'Stopped') : t('运行中', 'Running');
+    const stage = lv.stage === 'production_live' ? t('正式实盘', 'Production') : stageLabel(lv.stage);
+    const pending = stopped ? t('已释放租约', 'Lease released') : t('待分配节点', 'Pending worker');
+    const worker = lv.assigned_node_id || pending;
+    const region = lv.assigned_region ? ` · ${lv.assigned_region}` : '';
+    const warning = !stopped && !lv.node_online
+        ? `<span class="tag tag-warning">${lv.assigned_node_id ? t('节点离线', 'Offline') : t('待分配节点', 'Pending worker')}</span>`
+        : '';
+    const info = `<div class="live-diagnostics">
+        <div class="live-node-strip">
+            <span class="mono">${safeId} · ${escapeHtml(archLabel(lv.archetype))}</span>
+            <span class="mono">${escapeHtml(worker + region)}</span>
+            ${formatMonitorRttPills(lv.venue_rtts_ms)}
+        </div>
+        <div class="live-metrics-grid">
+            <span>${t('单笔 / 配额', 'Order / Cap')} <b>$${fmtNum(lv.order_notional_usd, 0)} / $${fmtNum(lv.allocated_capital_usd, 0)}</b></span>
+            <span>${t('扫描 / 达标', 'Scanned / Hit')} <b>${lv.candidates_scanned_count} / ${lv.qualified_triggers_count}</b></span>
+            <span>${t('监控币对', 'Pairs')} <b>${lv.symbols_count}</b></span>
+        </div>
+        ${stopped ? '' : `<p class="live-proximity-hint">${escapeHtml(prox.hintText)}</p>`}
+        ${inModal ? '' : renderLiveCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
+        ${inModal
+            ? `<button type="button" class="btn btn-xs" data-id="${safeId}" onclick="openInstanceModal(this.dataset.id)">${t('调整参数', 'Edit')}</button>`
+            : renderLiveManagementActions(lv)}
+    </div>`;
     return `<article class="live-strat-card">
         <div class="live-strat-head">
             <div>
-                <div class="live-strat-title">${escapeHtml(localizeName(lv.name))}</div>
-                <div class="live-strat-sub mono">${safeId} · ${escapeHtml(archLabel(lv.archetype))}</div>
-            </div>
-            <div class="live-node-strip">
-                ${runPill}
-                <span class="tag ${stCls}">${escapeHtml(stageLabel(lv.stage))}</span>
-                <span class="tag ${nodeCls} mono">${escapeHtml(nodeTxt)}</span>
-                ${formatMonitorRttPills(lv.venue_rtts_ms)}
-            </div>
-        </div>
-        ${buildLiveLossGuardSectionHtml(lv)}
-        <div class="live-proximity-box">
-            <div class="live-proximity-top">
-                <span>${t('距开单门槛实时进度', 'Trigger Threshold Proximity')}</span>
-                <span class="mono ${prox.ready ? 'pos' : 'cyan-text'}">${escapeHtml(prox.topLabel)}</span>
-            </div>
-            <div class="live-prog-track"><div class="live-prog-fill ${prox.ready ? 'ready' : ''}" style="width:${prox.pct.toFixed(1)}%;"></div></div>
-            <div class="live-proximity-hint">${escapeHtml(prox.hintText)}</div>
-        </div>
-        <div class="live-metrics-grid">
-            <div class="live-metric-cell">
-                <div class="live-metric-lbl">${t('单笔 / 总配额', 'Order / Cap')}</div>
-                <div class="live-metric-val mono">$${fmtNum(lv.order_notional_usd, 0)} / $${fmtNum(lv.allocated_capital_usd, 0)}</div>
-            </div>
-            <div class="live-metric-cell">
-                <div class="live-metric-lbl">${t('候选扫描 / 达标', 'Scanned / Hit')}</div>
-                <div class="live-metric-val mono">${lv.candidates_scanned_count} / <span class="pos">${lv.qualified_triggers_count}</span></div>
-            </div>
-            <div class="live-metric-cell">
-                <div class="live-metric-lbl">${t('实盘成交 / 回滚', 'Filled / Rollback')}</div>
-                <div class="live-metric-val mono">${lv.filled_trades_count} / ${lv.rolled_back_trades_count}</div>
-            </div>
-            <div class="live-metric-cell">
-                <div class="live-metric-lbl">${t('净盈亏 (扣手续费)', 'Realized Net PnL')}</div>
-                <div class="live-metric-val mono ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}</div>
-            </div>
-        </div>
-        <div class="live-cand-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-                <strong style="font-size:0.8125rem;">${t(`最近双所候选差价流水（监控 ${lv.symbols_count} 个币对）`, `Recent Candidate Spreads (${lv.symbols_count} Pairs)`)}</strong>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    ${inModal ? '' : `${toggleBtn}${closeBtn}${sellBtn}`}
-                    <button type="button" class="btn btn-xs" onclick="openInstanceModal('${safeId}')">${t('调整参数', 'Edit')}</button>
-                    ${inModal ? '' : `<button type="button" class="btn btn-xs btn-tinted" onclick="openInstanceRuntimeModal('${safeId}')">${t('策略详情', 'Details')}</button>`}
+                <h3 class="live-strat-title">${escapeHtml(localizeName(lv.name))}</h3>
+                <div class="live-stage">
+                    <span class="${stopped ? 'neg' : 'pos'}">${status}</span>
+                    <span>${escapeHtml(stage)}</span>${warning}
                 </div>
             </div>
-            ${inModal ? '' : renderLiveCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
+            <div class="live-return">
+                <strong class="${pnl >= 0 ? 'pos' : 'neg'}">
+                    <small>${t('净盈亏', 'PnL')}</small> ${pnl >= 0 ? '+' : '-'}$${fmtNum(Math.abs(pnl), 4)}
+                </strong>
+                <span>${t('成交 / 回滚', 'Fills / rollbacks')} ${lv.filled_trades_count} / ${lv.rolled_back_trades_count}</span>
+            </div>
         </div>
+        <div class="live-proximity-box">
+            <div class="live-proximity-top">${escapeHtml(prox.topLabel)}</div>
+            <div class="live-prog-track"><div class="live-prog-fill ${prox.ready ? 'ready' : ''}" style="width:${prox.pct.toFixed(1)}%"></div></div>
+        </div>
+        ${buildLiveLossGuardSectionHtml(lv)}
+        ${inModal ? info : `<div class="live-footer">
+            <details data-strategy="${safeId}">
+                <summary>${t('行情与操作', 'Data & actions')}</summary>
+                ${info}
+            </details>
+            <div class="live-actions">
+                ${renderStrategyToggle(lv)}
+                <button type="button" class="btn btn-xs btn-tinted" data-id="${safeId}" onclick="openInstanceRuntimeModal(this.dataset.id)">
+                    ${t('策略详情', 'Details')}
+                </button>
+            </div>
+        </div>`}
     </article>`;
 }
 
@@ -4719,7 +4767,9 @@ function renderAdminLiveExecutionsTable(liveList, exchangeLedger) {
     }
     merged.sort((a, b) => b.ts - a.ts);
 
-    setHtml('adm-live-execs-tbody', merged.slice(0, 25).map(row => {
+    const visibleRows = merged.slice(0, 25);
+    setText('adm-live-exec-meta', t(`最近 ${visibleRows.length} 笔`, `Last ${visibleRows.length} records`));
+    setHtml('adm-live-execs-tbody', visibleRows.map(row => {
         if (row.kind === 'venue_trade') {
             const tr = row.trade;
             const pnl = Number(tr.realized_pnl_usd || 0);
@@ -4746,7 +4796,7 @@ function renderAdminLiveExecutionsTable(liveList, exchangeLedger) {
             <td class="num mono ${pnl >= 0 ? 'pos' : 'neg'}"><strong>${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}</strong></td>
             <td><span class="tag ${stCls}">${escapeHtml(String(ex.status).toUpperCase())}</span></td>
         </tr>`;
-    }).join('') || `<tr><td colspan="7" class="muted">${t('暂无实盘下单成交记录 — 上方策略卡片可实时观察盘口最高差价距 +8.00 bps 触发线的距离。', 'No live executions yet — watch live spread proximity to the trigger bar in the cards above.')}</td></tr>`);
+    }).join('') || `<tr><td colspan="7" class="muted">${t('暂无实盘成交记录', 'No live executions yet — watch live spread proximity to the trigger bar in the cards above.')}</td></tr>`);
 }
 
 let adminLedgerSection = 'all';
@@ -4758,7 +4808,9 @@ let adminLedgerSection = 'all';
 function setAdminLedgerSection(sec) {
     adminLedgerSection = sec;
     document.querySelectorAll('#adm-exl-seg button[data-sec]').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-sec') === sec);
+        const selected = btn.dataset.sec === sec;
+        btn.classList.toggle('active', selected);
+        btn.setAttribute('aria-pressed', String(selected));
     });
     onAdminLedgerFilterChange();
 }
@@ -4950,6 +5002,29 @@ function renderAdminExchangeTradesRows(trades) {
 }
 
 /**
+ * 实时刷新策略列表时按实例保留已展开的区域和键盘焦点，顺序发生变化时仍对应原策略。
+ * @param {string} id 策略列表容器标识
+ * @param {string} html 最新的策略列表内容
+ */
+function updateStrategyList(id, html) {
+    const list = document.getElementById(id);
+    if (list._prevHtml === html) return;
+    const expanded = new Set(Array.from(list.querySelectorAll('details[open]'), item => item.dataset.strategy));
+    const focused = document.activeElement;
+    const activeRow = focused.closest('article');
+    const owner = activeRow?.querySelector('details[data-strategy]');
+    const command = focused.getAttribute('onclick');
+    setHtml(list, html);
+    for (const item of list.querySelectorAll('details[data-strategy]')) {
+        item.open = expanded.has(item.dataset.strategy);
+        if (item.dataset.strategy !== owner?.dataset.strategy) continue;
+        const controls = item.closest('article').querySelectorAll('summary, button');
+        const target = Array.from(controls).find(control => control.getAttribute('onclick') === command);
+        target?.focus({ preventScroll: true });
+    }
+}
+
+/**
  * 渲染「实盘运行看板」主页面：汇总实盘策略数、绑定交易所真实余额、成交/回滚/持仓计数与每套实盘策略实时卡片。
  * @param {object} s 全局状态快照
  */
@@ -4960,12 +5035,11 @@ function renderAdminLiveMonitor(s) {
 
     setText('adm-lm-mode-tag', execModeLive ? t('集群实盘已激活', 'Cluster LIVE') : t('全局模拟保护中', 'Paper Guard'));
     setClass('adm-lm-mode-tag', `tag ${execModeLive ? 'tag-positive' : 'tag-warning'}`);
-    setText('adm-lm-count', t(`${liveList.length} 套运行中`, `${liveList.length} Active`));
+    const running = liveList.filter(isStrategyRunning).length;
+    setText('adm-lm-count', t(`${running} / ${liveList.length} 运行中`, `${running} / ${liveList.length} active`));
 
     const nodeSet = [...new Set(liveList.map(l => l.assigned_node_id).filter(Boolean))];
-    setText('adm-lm-node-sub', nodeSet.length
-        ? t(`承载节点: ${nodeSet.join(', ')}`, `Workers: ${nodeSet.join(', ')}`)
-        : t('当前未开启实盘阶段策略', 'No ProductionLive / CanaryLive strategies'));
+    setText('adm-lm-node-sub', t(`${nodeSet.length} 个执行节点`, `${nodeSet.length} workers`));
 
     const boundExSet = new Set();
     liveList.forEach(l => (l.bound_exchanges || []).forEach(ex => boundExSet.add(ex)));
@@ -4986,19 +5060,19 @@ function renderAdminLiveMonitor(s) {
     const posCnt = renderAdminLivePositionsTable(s.positions || [], relevantWallets, s.exchange_ledger);
 
     setText('adm-lm-trades', `${totalFilled} / ${totalRb} / ${posCnt}`);
-    setText('adm-lm-cand-sub', t(`累计扫描双所候选差价 ${totalScanned} 次`, `${totalScanned} candidate spreads scanned`));
+    setText('adm-lm-cand-sub', t(`扫描 ${totalScanned} 次`, `${totalScanned} candidate spreads scanned`));
     setText('adm-lm-pnl', `${totalPnl >= 0 ? '+' : ''}$${fmtNum(totalPnl, 4)}`);
     setClass('adm-lm-pnl', `kpi-value ${totalPnl >= 0 ? 'pos' : 'neg'}`);
-    setText('adm-lm-fees-sub', t(`累计交易所手续费: $${fmtNum(totalFees, 4)}`, `Cumulative Exchange Fees: $${fmtNum(totalFees, 4)}`));
+    setText('adm-lm-fees-sub', t(`手续费 $${fmtNum(totalFees, 4)}`, `Cumulative Exchange Fees: $${fmtNum(totalFees, 4)}`));
 
     if (liveList.length === 0) {
-        setHtml('adm-live-cards-grid', `<div class="panel" style="grid-column:1 / -1;"><div class="panel-body">` +
+        updateStrategyList('adm-live-cards-grid', `<div class="panel" style="grid-column:1 / -1;"><div class="panel-body">` +
             `<strong>${t('当前暂无处于「正式实盘」或「小额试跑」阶段的策略', 'No ProductionLive or CanaryLive strategies active')}</strong>` +
             `<div class="muted" style="margin-top:6px;">${t('您可前往【策略列表】将已验证的影子策略升级为小额实盘或正式实盘。', 'Go to [Strategy List] to promote a verified ShadowPaper strategy to CanaryLive or ProductionLive.')}</div>` +
             `<div style="margin-top:12px;"><button type="button" class="btn btn-tinted" onclick="switchView('adm-instances')">${t('前往策略列表', 'Go to Strategy List')}</button></div>` +
         `</div></div>`);
     } else {
-        setHtml('adm-live-cards-grid', liveList.map(renderSingleLiveStrategyCard).join(''));
+        updateStrategyList('adm-live-cards-grid', liveList.map(lv => renderSingleLiveStrategyCard(lv)).join(''));
     }
     renderAdminLiveExecutionsTable(liveList, s.exchange_ledger);
 }
@@ -5443,16 +5517,12 @@ function buildInstanceRuntimeModalHtml(res) {
         spot_balances: []
     };
     const safeId = escapeHtml(d.instance_id);
-    const isEnabled = d.enabled !== false;
     const openCnt = (sl.open_perp_positions?.length || 0) + (sl.open_hedged_positions?.length || 0);
     const posHistCnt = sl.position_history?.length || 0;
     const ordCnt = sl.order_history?.length || 0;
     const trdCnt = (d.recent_executions?.length || 0) + (sl.trade_history?.length || 0);
 
-    const startLbl = d.loss_guard_tripped ? t('解除保护并启动', 'Re-arm & Start') : t('启动策略', 'Start Strategy');
-    const toggleBtn = isEnabled
-        ? `<button type="button" class="btn btn-xs btn-warn" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${safeId}', false)">${t('停止策略', 'Stop Strategy')}</button>`
-        : `<button type="button" class="btn btn-xs btn-success" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${safeId}', true)">${startLbl}</button>`;
+    const toggleBtn = renderStrategyToggle(d);
     const stopLossBtn = `<button type="button" class="btn btn-xs btn-danger-solid" data-perm="strategy_edit" onclick="stopAndUnwindInstance('${safeId}', ${Boolean(sl.uses_spot)})">${sl.uses_spot ? t('止损停跑并全平/卖出现货', 'Stop & Liquidate All') : t('止损停跑并一键平仓', 'Stop & Close All')}</button>`;
     const closeAllBtn = sl.uses_perp
         ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeInstancePositions('${safeId}')">${t('一键平仓', 'Close All')}</button>`
@@ -5538,87 +5608,119 @@ function buildInstanceBoundAccountsHtml(inst, accMap) {
 }
 
 /**
- * 渲染策略列表表格中的单行 HTML（含启停/平仓/现货卖出按钮及独立亏损保护状态）。
- * @param {object} i 策略实例对象
- * @param {Map<string, object>} accMap 账户映射表
- * @param {Array<object>} rules 币对规则列表
- * @returns {string}
+ * 生成策略的阶段切换按钮，保留当前阶段对应的唯一流转方向。
+ * @param {object} instance 策略实例
+ * @returns {string} 受策略编辑权限控制的操作按钮
  */
-function buildAdminInstanceRowHtml(i, accMap, rules) {
-    const nextStage = i.stage === 'shadow_paper' ? 'canary_live' : (i.stage === 'canary_live' ? 'production_live' : 'shadow_paper');
-    const btnTxt = i.stage === 'shadow_paper'
-        ? t('升级为小额实盘', 'Promote to Canary')
-        : (i.stage === 'canary_live' ? t('升级为正式运行', 'Promote to Live') : t('切回模拟试跑', 'Demote to Shadow'));
-    const stCls = i.stage === 'production_live' ? 'tag-positive' : (i.stage === 'shadow_paper' ? 'tag-cyan' : 'tag-warning');
-    const safeName = localizeName(i.name).replace(/'/g, '');
-    const diag = diagnoseInstanceAgainstRules(i, rules, accMap);
-    let ruleImpactBadge = `<div style="margin-top:4px;"><span class="tag tag-positive">${t('运行中', 'Running')}</span></div>`;
-    if (!i.enabled) {
-        ruleImpactBadge = i.loss_guard_tripped
-            ? ''
-            : `<div style="margin-top:4px;"><span class="tag tag-negative">${t('已停止运行', 'Stopped')}</span></div>`;
-    } else if (diag.activeSymbols.length === 0 && diag.blockedSymbols.length > 0) {
-        const firstReason = isEn() ? diag.blockedSymbols[0].reasonEn : diag.blockedSymbols[0].reasonZh;
-        ruleImpactBadge = `<div style="margin-top:4px;"><span class="tag tag-negative">${t(`受币对规则限制已停跑 (${firstReason})`, `Halted by Pair Rule (${firstReason})`)}</span></div>`;
-    } else if (diag.blockedSymbols.length > 0) {
-        ruleImpactBadge = `<div style="margin-top:4px;"><span class="tag tag-warning">${t(`${diag.blockedSymbols.length} 个币对受规则限制停跑`, `${diag.blockedSymbols.length} Pair(s) Restricted`)}</span></div>`;
+function renderStageAction(instance) {
+    let target = 'shadow_paper';
+    let label = t('切回模拟试跑', 'Demote to Shadow');
+    if (instance.stage === 'shadow_paper') {
+        target = 'canary_live';
+        label = t('升级为小额实盘', 'Promote to Canary');
+    } else if (instance.stage === 'canary_live') {
+        target = 'production_live';
+        label = t('升级为正式运行', 'Promote to Live');
     }
-
-    const blockedMap = new Map(diag.blockedSymbols.map(b => [b.sym, isEn() ? b.reasonEn : b.reasonZh]));
-    const allSyms = i.symbols || [];
-    const visibleSyms = allSyms.slice(0, 6);
-    const hiddenCount = Math.max(0, allSyms.length - visibleSyms.length);
-    const symsHtml = visibleSyms.map(sym => {
-        const reason = blockedMap.get(sym);
-        return !reason
-            ? `<span class="mono">${escapeHtml(sym)}</span>`
-            : `<span class="tag tag-negative mono" title="${escapeHtml(reason)}" style="margin:1px 2px;">${escapeHtml(sym)} (${escapeHtml(reason)})</span>`;
-    }).join(', ') + (hiddenCount > 0 ? ` <span class="tag tag-cyan mono" title="${escapeHtml(allSyms.join(', '))}">+${hiddenCount} ${t('个币对', 'more')}</span>` : '');
-    const startLbl = i.loss_guard_tripped ? t('解除保护并启动', 'Re-arm & Start') : t('启动策略', 'Start');
-
-    return `<tr>
-        <td><strong>${escapeHtml(localizeName(i.name))}</strong><div class="mono muted">${escapeHtml(i.instance_id)}</div></td>
-        <td>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <span>${escapeHtml(archLabel(i.archetype))}</span>
-                <button class="tip-pill-btn" onclick="openStrategyGuideModal('${escapeHtml(i.archetype)}', '${escapeHtml(safeName)}')">${t('ⓘ 策略详解', 'ⓘ Strategy Guide')}</button>
-            </div>
-        </td>
-        <td><span class="tag ${stCls}">${escapeHtml(stageLabel(i.stage))}</span>${ruleImpactBadge}${buildInstanceLossGuardTagsHtml(i)}</td>
-        <td>${buildInstanceBoundAccountsHtml(i, accMap)}</td>
-        <td>${symsHtml}</td>
-        <td><span class="tag">${escapeHtml(depthLabel(i.depth_tier))}</span></td>
-        <td class="num">$${i.order_notional_usd}</td>
-        <td class="num pos"><strong>${Number(i.shadow_signals_count || 0)} ${t('次', 'hits')}</strong> · ${i.alpha_decay_50ms_survival_pct}%</td>
-        <td class="num">$${fmtNum(i.realized_pnl_usd, 4)}</td>
-        <td>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-xs btn-tinted" onclick="openInstanceRuntimeModal('${i.instance_id}')">${t('策略详情', 'Details')}</button>
-                ${i.enabled
-                    ? `<button type="button" class="btn btn-xs btn-warn" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${i.instance_id}', false)">${t('停止策略', 'Stop')}</button>`
-                    : `<button type="button" class="btn btn-xs btn-success" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${i.instance_id}', true)">${startLbl}</button>`}
-                ${isPerpStrategyArchetype(i.archetype) ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeInstancePositions('${i.instance_id}')">${t('一键平仓', 'Close All')}</button>` : ''}
-                ${isSpotStrategyArchetype(i.archetype) ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="sellInstanceSpot('${i.instance_id}')">${t('一键卖出', 'Sell Spot')}</button>` : ''}
-                <button type="button" class="btn btn-xs" onclick="openInstanceModal('${i.instance_id}')">${t('编辑参数', 'Edit')}</button>
-                <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="promoteInstance('${i.instance_id}', '${nextStage}')">${btnTxt}</button>
-                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="deleteInstance('${i.instance_id}')">${t('删除', 'Delete')}</button>
-            </div>
-        </td>
-    </tr>`;
+    return `<button type="button" class="btn btn-xs" data-perm="strategy_edit" data-id="${escapeHtml(instance.instance_id)}"
+        onclick="promoteInstance(this.dataset.id, '${target}')">${label}</button>`;
 }
 
 /**
- * 渲染管理台策略实例总表并同步顶部实盘运行跳转提示。
+ * 根据策略开关和币对限制生成状态提示，受限原因常驻列表。
+ * @param {object} instance 策略实例
+ * @param {object} diagnosis 当前币对规则诊断
+ * @returns {string} 运行状态标签
+ */
+function renderInstanceStatus(instance, diagnosis) {
+    if (instance.loss_guard_tripped) return '';
+    if (!instance.enabled) return `<span class="neg">${t('已停止运行', 'Stopped')}</span>`;
+    const blocked = diagnosis.blockedSymbols;
+    if (!blocked.length) return `<span class="pos">${t('运行中', 'Running')}</span>`;
+    if (diagnosis.activeSymbols.length) {
+        return `<span class="warn-text">${t(`${blocked.length} 个币对受限`, `${blocked.length} restricted pairs`)}</span>`;
+    }
+    const reason = isEn() ? blocked[0].reasonEn : blocked[0].reasonZh;
+    return `<span class="neg">${t('受币对规则限制已停跑', 'Halted by pair rule')} · ${escapeHtml(reason)}</span>`;
+}
+
+/**
+ * 按策略生成摘要和可展开的账户、币对、配额与管理操作。
+ * @param {object} i 策略实例
+ * @param {Map<string, object>} accMap 账户映射
+ * @param {Array<object>} rules 币对规则
+ * @returns {string} 策略行 HTML
+ */
+function buildAdminInstanceRowHtml(i, accMap, rules) {
+    const id = escapeHtml(i.instance_id);
+    const name = escapeHtml(localizeName(i.name));
+    const diag = diagnoseInstanceAgainstRules(i, rules, accMap);
+    const blocked = new Map(diag.blockedSymbols.map(b => [b.sym, isEn() ? b.reasonEn : b.reasonZh]));
+    const symbols = (i.symbols || []).map(symbol => {
+        const reason = blocked.get(symbol);
+        if (!reason) return escapeHtml(symbol);
+        return `<span class="neg">${escapeHtml(symbol)} (${escapeHtml(reason)})</span>`;
+    });
+    const pnl = Number(i.realized_pnl_usd);
+    return `<article class="strategy-item">
+        <div class="strategy-summary">
+            <div>
+                <h3 class="live-strat-title">${name}</h3>
+                <span class="muted">${escapeHtml(archLabel(i.archetype))}</span>
+            </div>
+            <div>
+                <div class="live-stage">${escapeHtml(stageLabel(i.stage))} ${renderInstanceStatus(i, diag)}</div>
+                ${buildInstanceLossGuardTagsHtml(i)}
+            </div>
+            <div class="live-return">
+                <strong class="${pnl >= 0 ? 'pos' : 'neg'}">
+                    <small>${t('净盈亏', 'PnL')}</small> ${pnl >= 0 ? '+' : '-'}$${fmtNum(Math.abs(pnl), 4)}
+                </strong>
+                <span>${t('单笔', 'Order')} $${escapeHtml(i.order_notional_usd)}</span>
+            </div>
+            <div class="live-actions">
+                ${renderStrategyToggle(i)}
+                <button type="button" class="btn btn-xs btn-tinted" data-id="${id}" onclick="openInstanceRuntimeModal(this.dataset.id)">
+                    ${t('策略详情', 'Details')}
+                </button>
+            </div>
+        </div>
+        <details data-strategy="${id}">
+            <summary>${t('交易配置与更多操作', 'Configuration and actions')}</summary>
+            <div class="live-diagnostics">
+                <div class="live-node-strip">
+                    <span class="mono">${id}</span>
+                    <button class="tip-pill-btn" data-type="${escapeHtml(i.archetype)}" data-name="${name}"
+                        onclick="openStrategyGuideModal(this.dataset.type, this.dataset.name)">${t('策略详解', 'Strategy guide')}</button>
+                    ${buildInstanceBoundAccountsHtml(i, accMap)}
+                </div>
+                <div class="mono">${symbols.join(', ')}</div>
+                <div>${escapeHtml(depthLabel(i.depth_tier))} · ${t('影子信号 / 存活率', 'Shadow signals / survival')}
+                    ${Number(i.shadow_signals_count || 0)} / ${escapeHtml(i.alpha_decay_50ms_survival_pct)}%</div>
+                <div class="live-actions">
+                    ${renderLiveManagementActions(i)}
+                    ${renderStageAction(i)}
+                    <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit"
+                        data-id="${id}" onclick="deleteInstance(this.dataset.id)">${t('删除', 'Delete')}</button>
+                </div>
+            </div>
+        </details>
+    </article>`;
+}
+
+/**
+ * 按运行阶段排列策略列表，保留展开的配置与操作。
  * @param {Array<object>} instances 策略实例列表
  */
 function renderAdminInstances(instances) {
-    renderAdminLiveJumpBanner(latestState?.live_strategies || []);
     const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a]));
     const rules = latestState?.rules || [];
     const sortedInstances = [...instances].sort((a, b) =>
         stageSortRank(a.stage) - stageSortRank(b.stage) || String(a.instance_id).localeCompare(String(b.instance_id))
     );
-    setHtml('adm-instances-tbody', sortedInstances.map(i => buildAdminInstanceRowHtml(i, accMap, rules)).join(''));
+    const items = sortedInstances.map(i => buildAdminInstanceRowHtml(i, accMap, rules));
+    const empty = `<p class="panel-body muted">${t('暂无策略', 'No strategies')}</p>`;
+    updateStrategyList('strategy-list', items.join('') || empty);
 }
 
 let hlpTransferIsDeposit = true;
@@ -6589,6 +6691,8 @@ function openRuleModal(symbolOrNull) {
         cb.checked = blockedSet.has(cb.value);
     });
 
+    // 已配置的禁止路径直接展开，便于核对保存前的交易限制。
+    document.getElementById('rule-directions').open = blockedSet.size > 0;
     openModal('modal-rule');
 }
 
