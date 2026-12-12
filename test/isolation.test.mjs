@@ -304,7 +304,10 @@ const shortcuts = [
     ['回滚', 'adm-strategy-records', 'executions'],
     ['交易所订单', 'adm-exchange-ledger', 'orders'],
     ['  Rollback  ', 'adm-strategy-records', 'executions'],
-    ['密钥', 'adm-accounts', ''],
+    ['密钥', 'adm-accounts', 'access'],
+    ['手续费率', 'adm-accounts', 'fees'],
+    ['行情状态', 'adm-accounts', 'feeds'],
+    ['网络测速', 'adm-accounts', 'network'],
     ['登录会话', 'adm-users', 'sessions'],
     ['审计日志', 'adm-system', 'audit'],
     ['模拟演练', 'adm-wizard', 'drills'],
@@ -337,10 +340,27 @@ monitor.renderAdminLiveMonitor({
 });
 assert.equal(counter.textContent, '1 / 2 运行中');
 assert.equal(cards.innerHTML.match(/openStrategyPage\(/g).length, 2);
-assert.match(cards.innerHTML, /<details data-strategy="second">/);
+assert.match(cards.innerHTML, /class="live-strat-card" data-strategy="second"/);
+assert.doesNotMatch(cards.innerHTML, /<details|<summary/);
 assert.equal(cards.innerHTML.match(/toggleInstanceEnabled\(/g).length, 2);
 assert.match(cards.innerHTML, /role="alert"/);
 assert.match(cards.innerHTML, /解除保护并启动/);
+
+// 长币对清单在配置页逐项展示，列表只保留概要和入口。
+const strategy = {
+    instance_id: 'first', name: '套利策略', enabled: true, symbols: ['ETH/USDT', 'BTC/USDT'],
+    stage: 'production_live', archetype: 'spatial_taker_taker', account_ids: ['first'], realized_pnl_usd: 0
+};
+const strategyRow = monitor.buildAdminInstanceRowHtml(strategy, new Map(), []);
+assert.doesNotMatch(strategyRow, /<details|<summary|BTC\/USDT|deleteInstance/);
+assert.match(strategyRow, /data-section="config"/);
+const configHtml = monitor.buildStrategyConfiguration(strategy, {
+    accounts: [{ account_id: 'first', exchange: 'okx', enabled: true }],
+    rules: [{ symbol: 'BTC/USDT', enabled: false }]
+});
+assert.match(configHtml, /ETH\/USDT/);
+assert.match(configHtml, /BTC\/USDT · 币对已停用/);
+assert.match(configHtml, /data-perm="strategy_edit"[\s\S]*?deleteInstance/);
 
 // 取消停止确认后，应留在原页面且不发起交易请求。
 let stopPrompt;
@@ -362,8 +382,11 @@ const account = {
     has_api_key: true, has_api_secret: true, has_passphrase: true, last_health_status: 'ONLINE'
 };
 const access = { authenticated: true, checked_at_ms: Date.now() };
-const accountRows = {};
+const table = { querySelectorAll: () => [] };
+const accountRows = { closest: () => table };
 elements['accounts-tbody'] = accountRows;
+elements['fees-tbody'] = { closest: () => table };
+elements['network-tbody'] = { closest: () => table };
 monitor.renderAccountsTable([
     { ...account, credential_access: access },
     { ...account, account_id: 'second', credential_access: { ...access, authenticated: false } }
@@ -372,7 +395,9 @@ const rows = accountRows.innerHTML.split('<tr>').slice(1);
 assert.equal(rows.length, 2);
 assert.match(rows[0], /tag-positive">正常</);
 assert.match(rows[1], /tag-negative">访问异常</);
-assert.match(rows[1], /ONLINE/);
+assert.doesNotMatch(rows[1], /ONLINE|测速校准|bps/);
+assert.match(elements['network-tbody'].innerHTML, /ONLINE/);
+assert.match(elements['fees-tbody'].innerHTML, /bps/);
 assert.match(rows[0], /class="access-checked"/);
 
 // 过期结果、缺失凭证和不参与自动检测的账户不应显示绿色正常。

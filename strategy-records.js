@@ -28,6 +28,15 @@ function selectDataTab(selected) {
     }
 }
 
+/** 通过搜索或键盘选中屏幕外的标签时，仅横向移动标签栏，保留页面纵向位置。 */
+function setTabButtons(tabList, html) {
+    if (!setHtml(tabList, html) || tabList.scrollWidth <= tabList.clientWidth) return;
+    const active = tabList.querySelector('[aria-selected="true"], [aria-pressed="true"]');
+    const end = active.offsetLeft + active.offsetWidth;
+    if (active.offsetLeft < tabList.scrollLeft) tabList.scrollLeft = active.offsetLeft;
+    if (end > tabList.scrollLeft + tabList.clientWidth) tabList.scrollLeft = end - tabList.clientWidth;
+}
+
 /** 窄屏表格的字段名直接取自对应列标题。 */
 function labelRecordCells(table) {
     const headers = table.querySelectorAll('th');
@@ -36,8 +45,8 @@ function labelRecordCells(table) {
     }
 }
 
-/** 实盘表格内容有变更时同步更新窄屏字段名。 */
-function setLiveRecordRows(id, html) {
+/** 更新表格内容，并在行有变更时同步更新窄屏字段名。 */
+function setLabeledRows(id, html) {
     if (setHtml(id, html)) labelRecordCells(document.getElementById(id).closest('table'));
 }
 
@@ -281,13 +290,14 @@ function renderStrategyRecords() {
     const page = recordsPage;
     // 搜索命中的标签和明细页共用名称及顺序。
     const tabs = strategyRecordSource.tabs;
-    document.getElementById('records-tabs').setAttribute('aria-label', t('策略明细', 'Strategy records'));
+    const tabList = document.getElementById('records-tabs');
+    tabList.setAttribute('aria-label', t('策略明细', 'Strategy records'));
     const tabHtml = Object.entries(tabs).map(([key, [zh, en]]) => `
         <button type="button" role="tab" id="records-tab-${key}" aria-controls="records-content"
             aria-selected="${key === page.tab}" tabindex="${key === page.tab ? 0 : -1}" onclick="changeStrategyRecordTab('${key}')">
             ${t(zh, en)}
         </button>`).join('');
-    setHtml('records-tabs', tabHtml);
+    setTabButtons(tabList, tabHtml);
     const content = document.getElementById('records-content');
     content.setAttribute('aria-labelledby', 'records-tab-' + page.tab);
     content.setAttribute('aria-busy', String(page.loading));

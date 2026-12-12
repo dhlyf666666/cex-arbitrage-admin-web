@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ArbitrageOS Admin Console v4.0 — 独立企业级系统管理与集群调度后台</title>
-    <link rel="stylesheet" href="/styles.css?v=7.0" />
+    <link rel="stylesheet" href="/styles.css?v=7.1" />
 </head>
 <body>
     <!-- ================= v4.0 Enterprise Admin Authentication Gate ================= -->
@@ -119,10 +119,7 @@
                                     stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M3 12h4l3-8 4 16 3-8h4"/>
                                 </svg>
-                                <span class="nav-group-copy">
-                                    <span class="nav-title">实盘监控</span>
-                                    <span class="nav-hint">策略状态、持仓、订单与成交</span>
-                                </span>
+                                <span class="nav-title">实盘监控</span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
@@ -148,10 +145,7 @@
                                     stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
                                 </svg>
-                                <span class="nav-group-copy">
-                                    <span class="nav-title">策略管理与评估</span>
-                                    <span class="nav-hint">策略配置、信号表现、回测</span>
-                                </span>
+                                <span class="nav-title">策略管理与评估</span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
@@ -182,10 +176,7 @@
                                     stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>
                                 </svg>
-                                <span class="nav-group-copy">
-                                    <span class="nav-title">交易所与币对</span>
-                                    <span class="nav-hint">账户密钥、币对规则、行情订阅</span>
-                                </span>
+                                <span class="nav-title">交易所与币对</span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
@@ -216,10 +207,7 @@
                                     stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M7 10l5-5 5 5"/><path d="M17 14l-5 5-5-5"/>
                                 </svg>
-                                <span class="nav-group-copy">
-                                    <span class="nav-title">资金与对冲</span>
-                                    <span class="nav-hint">充提、划转、持仓操作、对冲</span>
-                                </span>
+                                <span class="nav-title">资金与对冲</span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
@@ -243,10 +231,7 @@
                                     stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                                 </svg>
-                                <span class="nav-group-copy">
-                                    <span class="nav-title">风控与通知</span>
-                                    <span class="nav-hint">交易限额、紧急隔离、告警渠道</span>
-                                </span>
+                                <span class="nav-title">风控与通知</span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
@@ -270,10 +255,7 @@
                                     stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.5M7 17h.5"/>
                                 </svg>
-                                <span class="nav-group-copy">
-                                    <span class="nav-title">节点与性能</span>
-                                    <span class="nav-hint">节点延迟、策略分配、压测</span>
-                                </span>
+                                <span class="nav-title">节点与性能</span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
@@ -298,10 +280,7 @@
                                     stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/>
                                 </svg>
-                                <span class="nav-group-copy">
-                                    <span class="nav-title">系统管理</span>
-                                    <span class="nav-hint">登录权限、配置快照、操作审计</span>
-                                </span>
+                                <span class="nav-title">系统管理</span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
@@ -366,9 +345,9 @@
             <div id="admin-breadcrumb-bar" class="admin-page-header">
                 <div class="page-heading">
                     <span id="adm-breadcrumb-path" class="page-category">实盘监控</span>
-                    <h1 id="adm-page-title" class="admin-page-title" tabindex="-1">实盘运行看板</h1>
+                    <h1 id="adm-page-title" class="admin-page-title" aria-describedby="adm-page-desc" tabindex="-1">实盘运行看板</h1>
                 </div>
-                <p id="adm-page-desc" class="admin-page-desc">查看实盘和小额试跑策略的运行状态、节点延迟和开单进度。</p>
+                <p id="adm-page-desc" class="visually-hidden">查看实盘和小额试跑策略的运行状态、节点延迟和开单进度。</p>
             </div>
 
             <div id="cb-banner" class="banner" role="alert">
@@ -471,10 +450,20 @@
                 </section>
 
                 <section id="view-adm-accounts" class="view-pane">
-                    <div class="panel">
+                    <div class="panel account-panel">
                         <div class="toolbar">
-                            <div class="toolbar-left" style="flex-wrap:wrap;gap:10px;">
-                                <select id="filter-acc-ex" class="role-select" onchange="renderActiveView(latestState || {}, true)">
+                            <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="交易所账户与密钥" onkeydown="moveRecordTab(event)">
+                                <button type="button" role="tab" id="adm-accounts-tab-access" aria-selected="true" tabindex="0"
+                                    aria-controls="adm-accounts-access" onclick="selectDataTab(this)">账户与密钥</button>
+                                <button type="button" role="tab" id="adm-accounts-tab-fees" aria-selected="false" tabindex="-1"
+                                    aria-controls="adm-accounts-fees" onclick="selectDataTab(this)">手续费率</button>
+                                <button type="button" role="tab" id="adm-accounts-tab-network" aria-selected="false" tabindex="-1"
+                                    aria-controls="adm-accounts-network" onclick="selectDataTab(this)">网络测速</button>
+                                <button type="button" role="tab" id="adm-accounts-tab-feeds" aria-selected="false" tabindex="-1"
+                                    aria-controls="adm-accounts-feeds" onclick="selectDataTab(this)">行情状态</button>
+                            </div>
+                            <div class="topbar-controls">
+                                <select id="filter-acc-ex" class="role-select" aria-label="筛选交易所" onchange="renderActiveView(latestState || {}, true)">
                                     <option value="all">全部交易所</option>
                                     <option value="binance">仅看 Binance (币安)</option>
                                     <option value="okx">仅看 OKX (欧易)</option>
@@ -483,29 +472,68 @@
                                     <option value="hotcoin">仅看 Hotcoin (热币)</option>
                                     <option value="hyperliquid">仅看 Hyperliquid (链上 L1)</option>
                                 </select>
-                                <div id="gateway-pills" class="gateway-strip"></div>
+                                <button type="button" class="btn btn-admin" data-perm="super_admin" onclick="openAccountModal(null)">+ 新增账户</button>
                             </div>
-                            <button class="btn btn-admin" data-perm="super_admin" onclick="openAccountModal(null)">+ 新增交易所账户</button>
                         </div>
-                        <div class="panel-body flush table-scroll">
+                        <div class="panel-body flush table-scroll account-breakdown" id="adm-accounts-access"
+                            role="tabpanel" aria-labelledby="adm-accounts-tab-access" tabindex="0">
                             <table>
                                 <thead>
                                     <tr>
-                                        <th>账户名称 / 交易所</th>
+                                        <th>账户名称</th>
                                         <th>密钥访问</th>
-                                        <th>账户标识</th>
+                                        <th>交易所</th>
                                         <th>当前环境</th>
                                         <th>密钥配置</th>
                                         <th>账户模式</th>
-                                        <th>手续费优惠说明</th>
-                                        <th class="num">现货手续费 (挂单/吃单)</th>
-                                        <th class="num">合约吃单费</th>
-                                        <th>推荐地区</th>
-                                        <th>网络与时间同步</th>
                                         <th>操作</th>
                                     </tr>
                                 </thead>
                                 <tbody id="accounts-tbody"></tbody>
+                            </table>
+                        </div>
+                        <div class="panel-body flush table-scroll account-breakdown" id="adm-accounts-fees"
+                            role="tabpanel" aria-labelledby="adm-accounts-tab-fees" tabindex="0" hidden>
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>账户名称</th>
+                                        <th>交易所</th>
+                                        <th>手续费优惠说明</th>
+                                        <th class="num">现货手续费 (挂单/吃单)</th>
+                                        <th class="num">合约吃单费</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="fees-tbody"></tbody>
+                            </table>
+                        </div>
+                        <div class="panel-body flush table-scroll account-breakdown" id="adm-accounts-network"
+                            role="tabpanel" aria-labelledby="adm-accounts-tab-network" tabindex="0" hidden>
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>账户名称</th>
+                                        <th>交易所</th>
+                                        <th>推荐地区</th>
+                                        <th>服务器时区</th>
+                                        <th>网络与时间同步</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="network-tbody"></tbody>
+                            </table>
+                        </div>
+                        <div class="panel-body flush table-scroll" id="adm-accounts-feeds"
+                            role="tabpanel" aria-labelledby="adm-accounts-tab-feeds" tabindex="0" hidden>
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>交易所</th>
+                                        <th>行情状态</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="feeds-tbody"></tbody>
                             </table>
                         </div>
                     </div>
@@ -975,12 +1003,8 @@
                 <section id="view-adm-instances" class="view-pane">
                     <div class="panel">
                         <div class="toolbar">
-                            <div class="toolbar-left">
-                                <button type="button" class="btn btn-tinted" onclick="switchView('adm-strategy-records')">全部策略明细 →</button>
-                                <button type="button" class="btn" onclick="switchView('adm-live-monitor')">实盘运行看板 →</button>
-                            </div>
+                            <button type="button" class="btn btn-tinted" onclick="switchView('adm-strategy-records')">全部策略明细 →</button>
                             <div class="topbar-controls">
-                                <button type="button" class="btn" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 策略原理</button>
                                 <button type="button" class="btn btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">部署 14 套影子策略</button>
                                 <button type="button" class="btn btn-primary btn-admin" data-perm="strategy_edit" onclick="openInstanceModal(null)">+ 新建策略</button>
                             </div>
@@ -2173,7 +2197,7 @@
 
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/strategy-records.js?v=7.0"></script>
-    <script src="/admin.js?v=7.0"></script>
+    <script src="/strategy-records.js?v=7.1"></script>
+    <script src="/admin.js?v=7.1"></script>
 </body>
 </html>

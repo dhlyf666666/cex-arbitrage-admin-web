@@ -235,7 +235,13 @@ const ADMIN_MENU_GROUPS = {
             'adm-accounts': {
                 zh: ['交易所账户与密钥', '查看 API 密钥访问结果和检查时间，单独核对网络延迟。'],
                 en: ['Exchange accounts & keys', 'Check API key access and verification time separately from network latency.'],
-                terms: '交易所账户 密钥访问 API Key 秘钥 联通 连通性 连接 测试密钥 鉴权 权限 验证 网络测速 绑定账户'
+                terms: '交易所账户 交易所账户管理',
+                tabs: {
+                    access: ['账户与密钥', 'Accounts & keys', '密钥访问 API Key 秘钥 联通 连通性 连接 测试密钥 鉴权 权限 验证 绑定账户'],
+                    fees: ['手续费率', 'Fees', '费率 手续费优惠 等级 VIP 现货手续费 合约吃单费'],
+                    network: ['网络测速', 'Network', '网络延迟 网络与时间同步 推荐地区 测速校准 服务器时区 RTT'],
+                    feeds: ['行情状态', 'Feeds', '行情源 模拟行情 行情连接 实盘行情']
+                }
             },
             'adm-catalog': {
                 zh: ['币对上架目录', '对比各交易所的现货、永续上架情况，查找共同支持的币对。'],
@@ -2746,7 +2752,14 @@ const STATIC_TEXT_EN = {
     '仅看 Bybit': 'Bybit Only',
     '仅看 AstralX': 'AstralX Only',
     '仅看 Hotcoin (热币)': 'Hotcoin Only',
-    '+ 新增交易所账户': '+ Add Exchange Account',
+    '+ 新增账户': '+ Add account',
+    '账户与密钥': 'Accounts & keys',
+    '账户名称': 'Account',
+    '手续费率': 'Fees',
+    '网络测速': 'Network',
+    '服务器时区': 'Server time zone',
+    '行情状态': 'Feeds',
+    '筛选交易所': 'Filter exchanges',
     '账户标识': 'Account ID',
     '账户名称 / 交易所': 'Label / Exchange',
     '当前环境': 'Environment',
@@ -3266,7 +3279,7 @@ function localizeNavigation() {
         const element = document.getElementById(id);
         const [label, hint] = group[language];
         setText(element.querySelector('.nav-group-btn .nav-title'), label);
-        setText(element.querySelector('.nav-hint'), hint);
+        element.querySelector('.nav-group-btn').title = hint;
         for (const button of element.querySelectorAll('.nav-sub-btn')) {
             const page = group.pages[button.dataset.view];
             setText(button.querySelector('.nav-title'), page[language][0]);
@@ -3387,6 +3400,7 @@ function updateAdminHeader(viewId) {
     setText('adm-breadcrumb-path', page.category);
     setText('adm-page-title', page.title);
     setText('adm-page-desc', page.description);
+    document.getElementById('adm-page-title').title = page.description;
 }
 
 const ADMIN_EXTRAS_VIEWS = new Set([
@@ -3647,7 +3661,7 @@ function renderGlobalChrome(s) {
     // 账本角标固定显示当前挂单数，避免把历史成交量误读为未完成订单。
     if (s.exchange_ledger) {
         const orders = s.exchange_ledger.open_orders_count;
-        const label = orders == null ? '' : t(`${orders} 挂单`, `${orders} open`);
+        const label = orders > 0 ? t(`${orders} 挂单`, `${orders} open`) : '';
         setText('badge-ex-ledger', label);
     }
     if (s.fleet) {
@@ -3668,17 +3682,6 @@ function renderGlobalChrome(s) {
     setClass('adm-ov-pnl', `mono wf-metric-value ${pnlNum >= 0 ? 'pos' : 'neg'}`);
     setText('adm-ov-pos', `${st.trades_filled} / ${st.open_positions_count} / ${st.unacknowledged_alerts_count}`);
 
-    if (Array.isArray(s.venue_health)) {
-        setHtml('gateway-pills', s.venue_health.map(v => {
-            const isolated = (rk.isolated_venues || []).includes(v.exchange);
-            const cls = isolated ? 'tag-negative' : (v.status === 'LIVE_WS' ? 'tag-positive' : 'tag-warning');
-            const label = isolated
-                ? t('已临时隔离', 'Isolated')
-                : (v.status === 'LIVE_WS' ? t('实盘行情正常', 'Live WS') : t('模拟行情运行', 'Sim Feed'));
-            return `<span class="tag ${cls}">${v.exchange.toUpperCase()}: ${label}</span>`;
-        }).join(''));
-    }
-
     const cb = document.getElementById('cb-banner');
     if (cb) {
         if (rk.circuit_breaker_active) {
@@ -3698,6 +3701,7 @@ function renderActiveView(s, forceRbacSync = false) {
             break;
         case 'adm-accounts':
             renderAccountsTable(s.accounts || []);
+            renderVenueFeeds(s.venue_health || [], s.risk?.isolated_venues || []);
             break;
         case 'adm-exchange-ledger':
             renderAdminExchangeLedger(s);
@@ -3710,6 +3714,7 @@ function renderActiveView(s, forceRbacSync = false) {
             break;
         case 'adm-instances':
             renderAdminInstances(s.instances || []);
+            if (strategyPage?.tab === 'config') renderStrategyPage();
             break;
         case 'adm-leaderboard':
             renderAdminAlgorithmLeaderboard(s.algorithm_stats || []);
@@ -3939,53 +3944,79 @@ function renderAccountHealthCell(a) {
     return `<span class="mono muted">${escapeHtml(network)}</span>`;
 }
 
-/** 按当前交易所筛选账户，更新各行密钥访问状态并触发未完成的网络测速。 */
+/** 按同一交易所条件生成账户、费率和测速列表。新账户沿用自动测速流程。 */
 function renderAccountsTable(accounts) {
     triggerAutoAccountDiagnosticsIfNeeded(accounts);
-    const filterEx = document.getElementById('filter-acc-ex')?.value || 'all';
-    const filtered = accounts.filter(a => filterEx === 'all' || a.exchange === filterEx);
+    const exchange = document.getElementById('filter-acc-ex')?.value || 'all';
+    const filtered = accounts.filter(account => exchange === 'all' || account.exchange === exchange);
     const envNames = isEn()
         ? { local_paper: 'Local Paper', exchange_testnet: 'Testnet', mainnet: 'Mainnet Live' }
         : { local_paper: '本地模拟盘', exchange_testnet: '官方测试网', mainnet: '正式实盘' };
+    const access = [];
+    const fees = [];
+    const network = [];
+    for (const account of filtered) {
+        const id = escapeHtml(account.account_id);
+        const name = `<td><strong class="account-label">${escapeHtml(localizeName(account.label))}</strong>
+            <small class="mono muted">${id}</small></td>`;
+        const venue = `<td>${escapeHtml(account.exchange.toUpperCase())}</td>`;
+        const edit = `<button type="button" class="btn btn-xs" data-id="${id}" onclick="openAccountModal(this.dataset.id)">
+            ${t('编辑', 'Edit')}</button>`;
+        const setup = accountCredentialSetup(account);
+        const mode = account.margin_mode === 'unified_trading_account' ? t('统一账户 UTA', 'Unified UTA') : t('普通分仓', 'Classic');
+        const live = account.environment === 'mainnet';
+        access.push(`<tr>
+            ${name}<td>${renderAccountAccessCell(account, setup)}</td>${venue}
+            <td class="${live ? 'warn-text' : 'muted'}">${escapeHtml(envNames[account.environment] || account.environment)}</td>
+            <td>${renderAccountCredentialCell(account, setup)}</td><td>${mode}</td>
+            <td><div class="account-actions">${edit}
+                <button type="button" class="btn btn-xs btn-tinted" data-perm="super_admin" data-id="${id}"
+                    onclick="testSavedAccountCredentials(this.dataset.id, this)">${t('测试密钥', 'Test keys')}</button>
+            </div></td>
+        </tr>`);
+        const discount = account.platform_token_fee_discount ? t('平台币抵扣', 'Token fee discount') : t('扣币自动多买补齐', 'Auto base gross-up');
+        fees.push(`<tr>${name}${venue}
+            <td>${escapeHtml(account.vip_tier)} · ${discount}</td>
+            <td class="num">${escapeHtml(account.spot_maker_bps)} / ${escapeHtml(account.spot_taker_bps)} bps</td>
+            <td class="num">${escapeHtml(account.perp_taker_bps)} bps</td>
+            <td>${edit}</td>
+        </tr>`);
+        const region = resolveAccountRegionView(account);
+        network.push(`<tr>${name}${venue}
+            <td>${escapeHtml(region.regionLabel)}<small class="muted">${escapeHtml(region.regionCode)}</small></td>
+            <td>${escapeHtml(region.utcOffset)}<small class="muted">${escapeHtml(region.timezone)}</small></td>
+            <td>${renderAccountHealthCell(account)}<small class="muted">${escapeHtml(region.detectText)}</small></td>
+            <td><button type="button" class="btn btn-xs" data-id="${id}"
+                onclick="diagnoseAccount(this.dataset.id)">${t('测速校准', 'Probe')}</button></td>
+        </tr>`);
+    }
+    const empty = t('未找到匹配的交易所账户', 'No matching exchange accounts');
+    setLabeledRows('accounts-tbody', access.join('') || `<tr><td colspan="7" class="muted">${empty}</td></tr>`);
+    setLabeledRows('fees-tbody', fees.join('') || `<tr><td colspan="6" class="muted">${empty}</td></tr>`);
+    setLabeledRows('network-tbody', network.join('') || `<tr><td colspan="6" class="muted">${empty}</td></tr>`);
+}
 
-    setHtml('accounts-tbody', filtered.map(a => {
-        const reg = resolveAccountRegionView(a);
-        const safeId = escapeHtml(a.account_id);
-        const setup = accountCredentialSetup(a);
-        return `<tr>
-        <td>
-            <strong class="account-label">${escapeHtml(localizeName(a.label))}</strong>
-            <span class="tag tag-cyan">${escapeHtml(String(a.exchange).toUpperCase())}</span>
-        </td>
-        <td>${renderAccountAccessCell(a, setup)}</td>
-        <td class="mono"><strong>${safeId}</strong></td>
-        <td><span class="tag ${a.environment === 'mainnet' ? 'tag-warning' : 'tag-positive'}">${escapeHtml(envNames[a.environment] || a.environment)}</span></td>
-        <td>${renderAccountCredentialCell(a, setup)}</td>
-        <td>${a.margin_mode === 'unified_trading_account' ? `<span class="tag tag-cyan">${t('统一账户 UTA', 'Unified UTA')}</span>` : `<span class="tag">${t('普通分仓', 'Classic Split')}</span>`}</td>
-        <td>${escapeHtml(a.vip_tier)} · ${a.platform_token_fee_discount ? `<span class="pos">${t('平台币抵扣', 'Token Fee Discount')}</span>` : `<span class="warn-text">${t('扣币自动多买补齐', 'Auto Base Gross-Up')}</span>`}</td>
-        <td class="num">${a.spot_maker_bps} / ${a.spot_taker_bps} bps</td>
-        <td class="num">${a.perp_taker_bps} bps</td>
-        <td>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <strong>${escapeHtml(reg.regionLabel)}</strong>
-                <span class="mono muted" style="font-size:0.75rem;">${escapeHtml(reg.regionCode)}</span>
-            </div>
-            <div style="margin-top:3px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                <span class="tag tag-cyan">${escapeHtml(reg.utcOffset)} · ${escapeHtml(reg.timezone)}</span>
-                <span class="muted" style="font-size:0.75rem;">${escapeHtml(reg.detectText)}</span>
-            </div>
-        </td>
-        <td>${renderAccountHealthCell(a)}</td>
-        <td>
-            <div class="account-actions">
-                <button class="btn btn-xs" data-id="${safeId}" onclick="openAccountModal(this.dataset.id)">${t('编辑', 'Edit')}</button>
-                <button class="btn btn-xs" data-perm="super_admin" data-id="${safeId}"
-                    onclick="testSavedAccountCredentials(this.dataset.id, this)">${t('测试密钥', 'Test Keys')}</button>
-                <button class="btn btn-xs" data-id="${safeId}" onclick="diagnoseAccount(this.dataset.id)">${t('测速校准', 'NTP Probe')}</button>
-            </div>
-        </td>
-    </tr>`;
-    }).join(''));
+/** 行情按交易所展示，同一交易所下的多个账户共用行情源。 */
+function renderVenueFeeds(venues, isolated) {
+    const exchange = document.getElementById('filter-acc-ex').value;
+    const rows = [];
+    for (const venue of venues) {
+        if (exchange !== 'all' && venue.exchange !== exchange) continue;
+        let tone = 'tag-warning';
+        let label = t('模拟行情运行', 'Sim feed');
+        if (isolated.includes(venue.exchange)) {
+            tone = 'tag-negative';
+            label = t('已临时隔离', 'Isolated');
+        } else if (venue.status === 'LIVE_WS') {
+            tone = 'tag-positive';
+            label = t('实盘行情正常', 'Live feed');
+        }
+        rows.push(`<tr>
+            <td>${escapeHtml(venue.exchange.toUpperCase())}</td>
+            <td><span class="tag ${tone}">${label}</span></td>
+        </tr>`);
+    }
+    setHtml('feeds-tbody', rows.join('') || `<tr><td colspan="2" class="muted">${t('暂无行情数据', 'No market data')}</td></tr>`);
 }
 
 function renderRulesTable(rules) {
@@ -4550,28 +4581,6 @@ function describeLiveTriggerProximity(lv) {
     return { pct, ready, topLabel, hintText };
 }
 
-/**
- * 渲染单策略卡片底部最近捕获的 4 条双所候选价差流水。
- * @param {Array<object>} cands 候选机会数组
- * @param {number} minBps 开单门槛 bps
- * @returns {string}
- */
-function renderLiveCandidateMiniRows(cands, minBps) {
-    if (!Array.isArray(cands) || cands.length === 0) {
-        return `<div class="muted" style="font-size:0.75rem;">${t('暂无候选价差', 'Waiting for next positive post-fee spread pulse...')}</div>`;
-    }
-    return cands.slice(0, 4).map(c => {
-        const sym = c.legs?.[0]?.symbol || c.route_key || '--';
-        const edge = Number(c.net_edge_bps || 0);
-        const hit = edge >= minBps;
-        const routeDesc = (c.legs || []).map(l => `${String(l.side).toUpperCase()} ${String(l.exchange).toUpperCase()}`).join(' → ');
-        return `<div class="live-cand-row">` +
-            `<span class="mono">${fmtTime(c.detected_at_ms)} · <strong>${escapeHtml(sym)}</strong> (${escapeHtml(routeDesc)})</span>` +
-            `<span class="mono ${hit ? 'pos' : 'cyan-text'}"><strong>+${fmtNum(edge, 2)} bps</strong> ${hit ? t('达标', 'HIT') : ''}</span>` +
-        `</div>`;
-    }).join('');
-}
-
 const SPOT_STRATEGY_ARCHETYPES = new Set([
     'spatial_taker_taker',
     'derivatives_funding_lifecycle',
@@ -4695,7 +4704,7 @@ function isStrategyRunning(lv) {
 }
 
 /**
- * 生成实盘策略摘要。列表保留运行状态和门槛，展开后显示节点延迟、资金配额与候选价差。
+ * 列表展示策略状态、门槛和执行节点，详情页补充延迟与资金配额。
  * @param {object} lv 实盘策略快照
  * @param {boolean} inDetail 详情页直接显示诊断内容
  * @returns {string} 策略运行卡片 HTML
@@ -4713,7 +4722,7 @@ function renderSingleLiveStrategyCard(lv, inDetail = false) {
     const warning = !stopped && !lv.node_online
         ? `<span class="tag tag-warning">${lv.assigned_node_id ? t('节点离线', 'Offline') : t('待分配节点', 'Pending worker')}</span>`
         : '';
-    const info = `<div class="live-diagnostics">
+    const info = inDetail ? `<div class="live-diagnostics">
         <div class="live-node-strip">
             <span class="mono">${safeId} · ${escapeHtml(archLabel(lv.archetype))}</span>
             <span class="mono">${escapeHtml(worker + region)}</span>
@@ -4725,10 +4734,8 @@ function renderSingleLiveStrategyCard(lv, inDetail = false) {
             <span>${t('监控币对', 'Pairs')} <b>${lv.symbols_count}</b></span>
         </div>
         ${stopped ? '' : `<p class="live-proximity-hint">${escapeHtml(prox.hintText)}</p>`}
-        ${inDetail ? '' : renderLiveCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
-        ${inDetail ? '' : renderLiveManagementActions(lv)}
-    </div>`;
-    return `<article class="live-strat-card">
+    </div>` : '';
+    return `<article class="live-strat-card" data-strategy="${safeId}">
         <div class="live-strat-head">
             <div>
                 <h3 class="live-strat-title">${inDetail ? t('运行概况', 'Summary') : escapeHtml(localizeName(lv.name))}</h3>
@@ -4750,10 +4757,7 @@ function renderSingleLiveStrategyCard(lv, inDetail = false) {
         </div>
         ${buildLiveLossGuardSectionHtml(lv)}
         ${inDetail ? info : `<div class="live-footer">
-            <details data-strategy="${safeId}">
-                <summary>${t('行情与操作', 'Data & actions')}</summary>
-                ${info}
-            </details>
+            <span class="live-worker muted">${escapeHtml(worker)}</span>
             <div class="live-actions">
                 ${renderStrategyToggle(lv)}
                 <button type="button" class="btn btn-xs btn-tinted strategy-link" data-id="${safeId}" onclick="openStrategyPage(this.dataset.id)">
@@ -4823,7 +4827,7 @@ function renderAdminLivePositionsTable(positions, wallets, exchangeLedger) {
 
     setText('adm-live-pos-meta', String(rows.length));
     const empty = t('当前没有在途仓位', 'No open positions');
-    setLiveRecordRows('adm-live-positions-tbody', rows.join('') || `<tr><td colspan="7" class="muted">${empty}</td></tr>`);
+    setLabeledRows('adm-live-positions-tbody', rows.join('') || `<tr><td colspan="7" class="muted">${empty}</td></tr>`);
     return rows.length;
 }
 
@@ -4860,7 +4864,7 @@ function renderAdminLiveExecutionsTable(liveList, exchangeLedger) {
 
     const visibleRows = merged.slice(0, 25);
     setText('adm-live-exec-meta', t(`最近 ${visibleRows.length}`, `Last ${visibleRows.length}`));
-    setLiveRecordRows('adm-live-execs-tbody', visibleRows.map(row => {
+    setLabeledRows('adm-live-execs-tbody', visibleRows.map(row => {
         if (row.kind === 'venue_trade') {
             const tr = row.trade;
             const pnl = Number(tr.realized_pnl_usd || 0);
@@ -5100,26 +5104,20 @@ function renderAdminExchangeTradesRows(trades) {
 }
 
 /**
- * 实时刷新策略列表时按实例保留已展开的区域和键盘焦点，顺序发生变化时仍对应原策略。
+ * 按策略和操作恢复实时刷新前的键盘焦点，避免重排时跳到相邻策略。
  * @param {string} id 策略列表容器标识
  * @param {string} html 最新的策略列表内容
  */
 function updateStrategyList(id, html) {
     const list = document.getElementById(id);
-    if (list._prevHtml === html) return;
-    const expanded = new Set(Array.from(list.querySelectorAll('details[open]'), item => item.dataset.strategy));
     const focused = document.activeElement;
-    const activeRow = focused.closest('article');
-    const owner = activeRow?.querySelector('details[data-strategy]');
+    const owner = focused.closest('article[data-strategy]')?.dataset.strategy;
     const command = focused.getAttribute('onclick');
-    setHtml(list, html);
-    for (const item of list.querySelectorAll('details[data-strategy]')) {
-        item.open = expanded.has(item.dataset.strategy);
-        if (item.dataset.strategy !== owner?.dataset.strategy) continue;
-        const controls = item.closest('article').querySelectorAll('summary, button');
-        const target = Array.from(controls).find(control => control.getAttribute('onclick') === command);
-        target?.focus({ preventScroll: true });
-    }
+    if (!setHtml(list, html) || !owner) return;
+    const target = Array.from(list.querySelectorAll('button')).find(button =>
+        button.dataset.id === owner && button.getAttribute('onclick') === command
+    );
+    target?.focus({ preventScroll: true });
 }
 
 /**
@@ -5181,13 +5179,13 @@ let strategyPage = null;
 /**
  * 在工作区展示策略详情，记录当前列表位置，便于浏览器后退时恢复。
  * @param {string} instanceId 目标策略实例
- * @param {boolean} fromHistory 由浏览器前进进入时复用现有记录
+ * @param {object} options 初始分组和浏览器历史来源，前进时复用原记录
  */
-function openStrategyPage(instanceId, fromHistory = false) {
+function openStrategyPage(instanceId, { tab = 'overview', fromHistory = false } = {}) {
     if (!fromHistory) {
-        history.pushState({ strategyId: instanceId, source: currentView }, '');
+        history.pushState({ strategyId: instanceId, source: currentView, tab }, '');
     }
-    strategyPage = { instanceId, scrollY: window.scrollY, tab: 'overview' };
+    strategyPage = { instanceId, scrollY: window.scrollY, tab, initialTab: tab };
     document.getElementById('view-' + currentView).classList.add('hidden');
     document.getElementById('admin-breadcrumb-bar').classList.add('hidden');
     document.getElementById('strategy-detail').classList.remove('hidden');
@@ -5219,13 +5217,15 @@ function navigateStrategyHistory(event) {
     const target = event.state;
     if (target?.strategyId) {
         if (currentView !== target.source) switchView(target.source);
-        openStrategyPage(target.strategyId, true);
+        openStrategyPage(target.strategyId, { tab: target.tab, fromHistory: true });
     } else if (strategyPage) {
-        const { instanceId, scrollY } = strategyPage;
+        const { instanceId, scrollY, initialTab } = strategyPage;
         leaveStrategyPage();
         const source = document.getElementById('view-' + currentView);
-        const links = source.querySelectorAll('.strategy-link');
-        const origin = Array.from(links).find(link => link.dataset.id === instanceId);
+        const links = source.querySelectorAll('.strategy-link, .strategy-config-link');
+        const origin = Array.from(links).find(link =>
+            link.dataset.id === instanceId && (link.dataset.section || 'overview') === initialTab
+        );
         origin?.focus({ preventScroll: true });
         window.scrollTo(0, scrollY);
     }
@@ -5433,7 +5433,20 @@ function renderStrategyPage() {
     const error = page.error ? t('同步失败，请刷新重试。', 'Sync failed. Retry refresh. ') + page.error : '';
     setText('strategy-status', error);
     const detail = page.snapshot?.detail;
-    setText('strategy-title', detail ? localizeName(detail.name) : t('策略详情', 'Strategy details'));
+    const config = currentView === 'adm-instances'
+        ? latestState?.instances?.find(item => item.instance_id === page.instanceId)
+        : null;
+    const title = config?.name || detail?.name;
+    setText('strategy-title', title ? localizeName(title) : t('策略详情', 'Strategy details'));
+    if (page.tab === 'config') {
+        // 交易配置来自列表快照，运行账本加载中或暂时不可用时也可查看。
+        setHtml('strategy-actions', '');
+        const missing = t('当前策略已不在列表中', 'This strategy is no longer listed');
+        setHtml('strategy-content', config ? buildStrategyConfiguration(config, latestState) : `<p class="muted">${missing}</p>`);
+        if (detail) renderStrategyTabs(detail, page.snapshot.strategy_ledger || {});
+        applyRbacUiLocks();
+        return;
+    }
     if (!detail) return;
 
     const ledger = page.snapshot.strategy_ledger;
@@ -5447,7 +5460,9 @@ function renderStrategyPage() {
         ${renderStrategyToggle(detail)}
         <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" data-id="${id}"
             onclick="stopAndUnwindInstance(this.dataset.id, ${usesSpot})">${unwind}</button>`);
-    renderStrategySection(detail, ledger || { uses_spot: usesSpot });
+    const positions = ledger || { uses_spot: usesSpot };
+    renderStrategyTabs(detail, positions);
+    renderStrategySection(detail, positions);
 }
 
 /**
@@ -5461,11 +5476,11 @@ function setInstanceDetailTab(tab) {
 }
 
 /**
- * 仅渲染当前分组。平仓和卖出放在对应表格旁，避免同一操作在页首重复出现。
+ * 按持仓和来源生成详情页导航，交易配置使用策略列表的实时数据。
  * @param {object} detail 策略运行快照
  * @param {object} ledger 当前策略的仓位、余额与历史记录
  */
-function renderStrategySection(detail, ledger) {
+function renderStrategyTabs(detail, ledger) {
     const openCount = (ledger.open_perp_positions?.length || 0) + (ledger.open_hedged_positions?.length || 0);
     const fills = (detail.recent_executions?.length || 0) + (ledger.trade_history?.length || 0);
     const groups = [
@@ -5480,11 +5495,17 @@ function renderStrategySection(detail, ledger) {
     } else if (strategyPage.tab === 'balances') {
         strategyPage.tab = 'overview';
     }
+    if (currentView === 'adm-instances') groups.push(['config', t('交易配置', 'Settings')]);
     const tab = strategyPage.tab;
-    setHtml('strategy-tabs', groups.map(([key, label, count]) => `
+    setTabButtons(document.getElementById('strategy-tabs'), groups.map(([key, label, count]) => `
         <button type="button" aria-pressed="${tab === key}" onclick="setInstanceDetailTab('${key}')">
-            ${label} <span>${count}</span>
+            ${label} <span>${count ?? ''}</span>
         </button>`).join(''));
+}
+
+/** 用当前策略快照更新选中的持仓或历史面板，并应用交易权限。 */
+function renderStrategySection(detail, ledger) {
+    const tab = strategyPage.tab;
     let content;
     if (tab === 'overview') {
         content = renderSingleLiveStrategyCard(detail, true) + buildStrategyOpenPositionsPanelHtml(detail.instance_id, ledger);
@@ -5720,7 +5741,7 @@ function buildStrategyDetailHistoryTabHtml(d, sl, tab) {
 function buildInstanceLossGuardTagsHtml(inst) {
     if (inst.loss_guard_tripped) {
         const tip = escapeHtml(inst.loss_guard_reason || t('单策略亏损已达阈值自动保护停机', 'Per-strategy loss guard tripped'));
-        return `<div style="margin-top:4px;"><span class="tag tag-negative" title="${tip}">${t('已触发亏损保护停机', 'Loss Guard Tripped')}</span></div>`;
+        return `<span class="neg" title="${tip}">${t('亏损保护已停机', 'Loss guard tripped')}</span>`;
     }
     const maxLoss = Number(inst.max_loss_usd || 0);
     if (maxLoss <= 0) {
@@ -5729,37 +5750,73 @@ function buildInstanceLossGuardTagsHtml(inst) {
     const actShort = inst.loss_protection_action === 'stop_only'
         ? t('仅停跑', 'Stop')
         : t('自动平仓', 'Unwind');
-    return `<div style="margin-top:4px;"><span class="tag tag-cyan mono">${t('亏损保护', 'Max Loss')}: $${fmtNum(maxLoss, 0)} (${actShort})</span></div>`;
+    return `<span class="muted">${t('亏损保护', 'Max loss')} $${fmtNum(maxLoss, 0)} · ${actShort}</span>`;
 }
 
-/**
- * 生成策略列表单行的账户绑定标签 HTML。
- * @param {object} inst 策略实例对象
- * @param {Map<string, object>} accMap 账户映射表
- * @returns {string}
- */
-function buildInstanceBoundAccountsHtml(inst, accMap) {
-    const roles = resolveInstanceAccountRoles(inst, accMap);
-    if (roles.isCross && roles.primaryId) {
-        const pEx = accMap.get(roles.primaryId)?.exchange?.toUpperCase();
-        const pTag = `<span class="tag tag-positive mono">${t('主所', 'Main')} ${pEx ? `${pEx}:${roles.primaryId}` : roles.primaryId}</span>`;
-        const tTags = roles.targetIds.length
-            ? roles.targetIds.map(aid => {
-                const ex = accMap.get(aid)?.exchange?.toUpperCase();
-                return `<span class="tag tag-cyan mono" style="margin:1px 2px;">${ex ? `${ex}:${aid}` : aid}</span>`;
-            }).join('')
-            : `<span class="tag tag-warning">${t('待选套利所', 'No Target')}</span>`;
-        return `<div style="display:flex;flex-direction:column;gap:4px;"><div>${pTag}</div>` +
-            `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:3px;"><span class="muted" style="font-size:0.75rem;">${t('→ 套利', '→ Target')}</span>${tTags}</div></div>`;
+/** 按账户角色展示交易所和标识，便于核对同一交易所下的不同账户。 */
+function buildInstanceBoundAccountsHtml(instance, accounts) {
+    const roles = resolveInstanceAccountRoles(instance, accounts);
+    if (!roles.allIds.length) return `<span>${t('全部启用账户', 'All active accounts')}</span>`;
+    const labels = roles.allIds.map(id => {
+        const exchange = accounts.get(id)?.exchange?.toUpperCase();
+        let role = isMultiVenueMeshArchetype(instance.archetype) ? t('网格', 'Mesh') : t('单所', 'Venue');
+        if (roles.isCross) role = id === roles.primaryId ? t('主所', 'Primary') : t('套利所', 'Target');
+        return `<li><span class="muted">${role}</span> <strong>${escapeHtml(exchange)}</strong> ${escapeHtml(id)}</li>`;
+    });
+    if (roles.isCross && !roles.targetIds.length) {
+        labels.push(`<li class="warn-text">${t('待选套利所', 'No target selected')}</li>`);
     }
-    if (roles.allIds.length) {
-        const rolePrefix = isMultiVenueMeshArchetype(inst.archetype) ? t('网格', 'Mesh') : t('单所', 'Venue');
-        return `<div style="display:flex;flex-wrap:wrap;gap:2px;">` + roles.allIds.map(aid => {
-            const ex = accMap.get(aid)?.exchange?.toUpperCase();
-            return `<span class="tag mono" style="margin:1px 2px;">${rolePrefix} ${ex ? `${ex}:${aid}` : aid}</span>`;
-        }).join('') + `</div>`;
-    }
-    return `<span class="muted">${t('全部启用账户', 'All Active')}</span>`;
+    return `<ul class="config-accounts">${labels.join('')}</ul>`;
+}
+
+/** 将配置、受限币对和管理操作放在当前策略的独立工作区，使用最新的账户与规则。 */
+function buildStrategyConfiguration(instance, state) {
+    const accounts = new Map((state.accounts || []).map(account => [account.account_id, account]));
+    const diagnosis = diagnoseInstanceAgainstRules(instance, state.rules, accounts);
+    const reasons = new Map(diagnosis.blockedSymbols.map(item => [item.sym, isEn() ? item.reasonEn : item.reasonZh]));
+    const pairs = instance.symbols || [];
+    const symbols = pairs.map(pair => {
+        const reason = reasons.get(pair);
+        if (!reason) return `<li>${escapeHtml(pair)}</li>`;
+        return `<li class="neg">${escapeHtml(pair)} · ${escapeHtml(reason)}</li>`;
+    });
+    const id = escapeHtml(instance.instance_id);
+    const survival = instance.alpha_decay_50ms_survival_pct;
+    const rate = survival == null ? '—' : escapeHtml(survival) + '%';
+    return `<section class="panel strategy-config">
+        <div class="panel-header">
+            <h2 class="panel-title">${escapeHtml(archLabel(instance.archetype))}</h2>
+            <button type="button" class="btn btn-xs btn-tinted" data-type="${escapeHtml(instance.archetype)}"
+                data-name="${escapeHtml(localizeName(instance.name))}" onclick="openStrategyGuideModal(this.dataset.type, this.dataset.name)">
+                ${t('策略原理', 'Strategy guide')}
+            </button>
+        </div>
+        <dl class="config-fields">
+            <div><dt>${t('策略标识', 'Strategy ID')}</dt><dd>${id}</dd></div>
+            <div><dt>${t('运行阶段', 'Stage')}</dt><dd>${escapeHtml(stageLabel(instance.stage))}</dd></div>
+            <div><dt>${t('行情深度', 'Depth')}</dt><dd>${escapeHtml(depthLabel(instance.depth_tier))}</dd></div>
+            <div>
+                <dt>${t('影子信号 / 存活率', 'Shadow signals / survival')}</dt>
+                <dd>${Number(instance.shadow_signals_count || 0)} / ${rate}</dd>
+            </div>
+        </dl>
+        <div class="config-line">
+            <h3>${t('交易账户', 'Accounts')}</h3>
+            ${buildInstanceBoundAccountsHtml(instance, accounts)}
+        </div>
+        <div class="config-line">
+            <h3>${t('交易币对', 'Trading pairs')} (${pairs.length})</h3>
+            <ul class="config-pairs">${symbols.join('') || '<li>—</li>'}</ul>
+        </div>
+        <div class="toolbar">
+            ${renderLiveManagementActions(instance)}
+            <div class="topbar-controls">
+                ${renderStageAction(instance)}
+                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit"
+                    data-id="${id}" onclick="deleteInstance(this.dataset.id)">${t('删除策略', 'Delete strategy')}</button>
+            </div>
+        </div>
+    </section>`;
 }
 
 /**
@@ -5799,72 +5856,39 @@ function renderInstanceStatus(instance, diagnosis) {
     return `<span class="neg">${t('受币对规则限制已停跑', 'Halted by pair rule')} · ${escapeHtml(reason)}</span>`;
 }
 
-/**
- * 按策略生成摘要和可展开的账户、币对、配额与管理操作。
- * @param {object} i 策略实例
- * @param {Map<string, object>} accMap 账户映射
- * @param {Array<object>} rules 币对规则
- * @returns {string} 策略行 HTML
- */
-function buildAdminInstanceRowHtml(i, accMap, rules) {
-    const id = escapeHtml(i.instance_id);
-    const name = escapeHtml(localizeName(i.name));
-    const diag = diagnoseInstanceAgainstRules(i, rules, accMap);
-    const blocked = new Map(diag.blockedSymbols.map(b => [b.sym, isEn() ? b.reasonEn : b.reasonZh]));
-    const symbols = (i.symbols || []).map(symbol => {
-        const reason = blocked.get(symbol);
-        if (!reason) return escapeHtml(symbol);
-        return `<span class="neg">${escapeHtml(symbol)} (${escapeHtml(reason)})</span>`;
-    });
-    const pnl = Number(i.realized_pnl_usd);
-    return `<article class="strategy-item">
-        <div class="strategy-summary">
-            <div>
-                <h3 class="live-strat-title">${name}</h3>
-                <span class="muted">${escapeHtml(archLabel(i.archetype))}</span>
-            </div>
-            <div>
-                <div class="live-stage">${escapeHtml(stageLabel(i.stage))} ${renderInstanceStatus(i, diag)}</div>
-                ${buildInstanceLossGuardTagsHtml(i)}
-            </div>
-            <div class="live-return">
-                <strong class="${pnl >= 0 ? 'pos' : 'neg'}">
-                    <small>${t('净盈亏', 'PnL')}</small> ${pnl >= 0 ? '+' : '-'}$${fmtNum(Math.abs(pnl), 4)}
-                </strong>
-                <span>${t('单笔', 'Order')} $${escapeHtml(i.order_notional_usd)}</span>
-            </div>
-            <div class="live-actions">
-                ${renderStrategyToggle(i)}
-                <button type="button" class="btn btn-xs btn-tinted strategy-link" data-id="${id}" onclick="openStrategyPage(this.dataset.id)">
-                    ${t('策略详情', 'Details')}
-                </button>
-            </div>
+/** 策略行仅保留可比较的运行数据和入口，长币对清单在交易配置中显示。 */
+function buildAdminInstanceRowHtml(instance, accounts, rules) {
+    const id = escapeHtml(instance.instance_id);
+    const diagnosis = diagnoseInstanceAgainstRules(instance, rules, accounts);
+    const pnl = Number(instance.realized_pnl_usd);
+    return `<article class="strategy-item" data-strategy="${id}">
+        <div class="strategy-identity">
+            <h3>${escapeHtml(localizeName(instance.name))}</h3>
+            <span class="muted">${escapeHtml(archLabel(instance.archetype))}</span>
         </div>
-        <details data-strategy="${id}">
-            <summary>${t('交易配置与更多操作', 'Configuration and actions')}</summary>
-            <div class="live-diagnostics">
-                <div class="live-node-strip">
-                    <span class="mono">${id}</span>
-                    <button class="tip-pill-btn" data-type="${escapeHtml(i.archetype)}" data-name="${name}"
-                        onclick="openStrategyGuideModal(this.dataset.type, this.dataset.name)">${t('策略详解', 'Strategy guide')}</button>
-                    ${buildInstanceBoundAccountsHtml(i, accMap)}
-                </div>
-                <div class="mono">${symbols.join(', ')}</div>
-                <div>${escapeHtml(depthLabel(i.depth_tier))} · ${t('影子信号 / 存活率', 'Shadow signals / survival')}
-                    ${Number(i.shadow_signals_count || 0)} / ${escapeHtml(i.alpha_decay_50ms_survival_pct)}%</div>
-                <div class="live-actions">
-                    ${renderLiveManagementActions(i)}
-                    ${renderStageAction(i)}
-                    <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit"
-                        data-id="${id}" onclick="deleteInstance(this.dataset.id)">${t('删除', 'Delete')}</button>
-                </div>
-            </div>
-        </details>
+        <div class="strategy-state">
+            <div>${renderInstanceStatus(instance, diagnosis)} ${buildInstanceLossGuardTagsHtml(instance)}</div>
+            <span class="muted">${escapeHtml(stageLabel(instance.stage))}</span>
+        </div>
+        <div class="strategy-profit">
+            <strong class="${pnl >= 0 ? 'pos' : 'neg'}">
+                <span>${t('净盈亏', 'PnL')}</span> ${pnl >= 0 ? '+' : '-'}$${fmtNum(Math.abs(pnl), 4)}
+            </strong>
+            <span class="muted">${t('单笔', 'Order')} $${escapeHtml(instance.order_notional_usd)}</span>
+        </div>
+        <div class="live-actions">
+            <button type="button" class="btn btn-xs btn-tinted strategy-link" data-id="${id}" onclick="openStrategyPage(this.dataset.id)">
+                ${t('策略详情', 'Details')}
+            </button>
+            <button type="button" class="btn btn-xs strategy-config-link" data-id="${id}" data-section="config"
+                onclick="openStrategyPage(this.dataset.id, {tab: this.dataset.section})">${t('交易配置', 'Settings')}</button>
+            ${renderStrategyToggle(instance)}
+        </div>
     </article>`;
 }
 
 /**
- * 按运行阶段排列策略列表，保留展开的配置与操作。
+ * 按运行阶段排列策略列表，保留实时刷新前的按钮焦点。
  * @param {Array<object>} instances 策略实例列表
  */
 function renderAdminInstances(instances) {
@@ -7698,10 +7722,12 @@ async function saveInstanceModal() {
     } catch (e) { showToast(e.message, true); }
 }
 
+/** 删除指定策略，成功后从该策略的配置页回到列表。 */
 async function deleteInstance(instanceId) {
     try {
         await apiFetch(`/api/admin/instances/${encodeURIComponent(instanceId)}`, { method: 'DELETE' });
         showToast(t(`已删除策略实例 ${instanceId}`, `Deleted strategy instance ${instanceId}`));
+        if (strategyPage?.instanceId === instanceId) history.back();
         refreshAdminExtras();
     } catch (e) { showToast(e.message, true); }
 }

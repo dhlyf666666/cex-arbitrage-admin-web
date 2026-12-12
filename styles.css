@@ -73,8 +73,8 @@
     --space-5: 20px;
     --space-6: 24px;
     --space-8: 32px;
-    --page-inset: clamp(16px, 3vw, 36px);
-    --panel-inset: clamp(16px, 2vw, 24px);
+    --page-inset: clamp(12px, 1.5vw, 24px);
+    --panel-inset: clamp(12px, 1.25vw, 18px);
 
     /* 系统字体栈与 Dynamic Type 相对字阶 (rem) */
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", Arial, sans-serif;
@@ -277,7 +277,7 @@ body {
 @media (min-width: 900px) {
     .app-shell {
         display: grid;
-        grid-template-columns: 264px minmax(0, 1fr);
+        grid-template-columns: 224px minmax(0, 1fr);
         padding-bottom: 0;
     }
 
@@ -291,7 +291,7 @@ body {
         top: 0;
         height: 100vh;
         height: 100dvh;
-        width: 264px;
+        width: 224px;
         z-index: 20;
         transform: none;
         background: var(--bg-cell);
@@ -323,20 +323,20 @@ body {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-3) var(--space-4);
+    padding: var(--space-1) var(--space-2) var(--space-3);
 }
 
 .brand-mark {
     flex: none;
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
     color: white;
     background: var(--accent-fill);
 }
 
 .brand-title {
-    font-size: var(--text-headline);
+    font-size: var(--text-subhead);
     font-weight: 650;
     letter-spacing: -0.02em;
 }
@@ -630,13 +630,13 @@ body {
     height: 19px;
 }
 
-/* 页面说明展开后独占标题下方一行，长说明不会挤压标题。 */
+/* 页头仅展示导航路径，说明保留在标题提示和读屏描述中。 */
 .admin-page-header {
     position: relative;
     max-width: 1480px;
     width: 100%;
     margin: 0 auto;
-    padding: var(--space-6) var(--page-inset) var(--space-2);
+    padding: var(--space-3) var(--page-inset) 0;
 }
 
 .page-heading {
@@ -648,7 +648,7 @@ body {
 }
 
 .page-category {
-    font-size: var(--text-subhead);
+    font-size: var(--text-footnote);
     font-weight: 500;
     color: var(--label-2);
 }
@@ -659,18 +659,11 @@ body {
 }
 
 .admin-page-title {
-    font-size: var(--text-title-1);
+    font-size: 1.125rem;
     line-height: 1.3;
     font-weight: 650;
     letter-spacing: -0.025em;
     overflow-wrap: anywhere;
-}
-
-.admin-page-desc {
-    margin-top: var(--space-1);
-    color: var(--label-2);
-    font-size: var(--text-subhead);
-    line-height: 1.5;
 }
 
 /* 搜索结果沿用侧栏宽度，用第二行标出入口所在的页面。 */
@@ -678,7 +671,7 @@ body {
     min-width: 0;
 }
 
-.nav-accordion[hidden], .nav-search [hidden], .nav-group.open .nav-hint {
+.nav-accordion[hidden], .nav-search [hidden] {
     display: none;
 }
 
@@ -749,7 +742,7 @@ body {
     color: var(--accent-text);
 }
 
-.nav-result span, .nav-empty, .nav-hint {
+.nav-result span, .nav-empty {
     color: var(--label-2);
     font: 400 var(--text-caption-1)/1.5 var(--font);
 }
@@ -759,7 +752,6 @@ body {
     background: var(--bg-cell);
 }
 
-.nav-group-btn:hover .nav-hint,
 .nav-result:is(:focus-visible, :hover) span {
     color: var(--label);
 }
@@ -768,26 +760,14 @@ body {
     padding: var(--space-3);
 }
 
-.nav-group-copy, .nav-hint {
-    display: block;
-}
-
-.nav-group-copy, .nav-sub-btn .nav-title {
+.nav-title {
     min-width: 0;
     overflow-wrap: anywhere;
 }
 
-.nav-hint {
-    margin-top: 2px;
-}
-
-.nav-group:not(.open) .nav-group-btn {
-    padding-block: var(--space-2);
-}
-
 @media (min-width: 900px) {
     #nav-query {
-        min-height: 38px;
+        min-height: 32px;
         font-size: var(--text-footnote);
     }
 }
@@ -796,17 +776,13 @@ body {
     .page-category {
         font-size: var(--text-caption-1);
     }
-
-    .admin-page-desc {
-        font-size: var(--text-footnote);
-    }
 }
 
 /* ---------- 手风琴式两级侧边栏导航 (sidebars.md: 最多两级、按需折叠展开) ---------- */
 .nav-accordion {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     margin-top: var(--space-2);
 }
 
@@ -838,8 +814,9 @@ body {
 
 @media (min-width: 900px) {
     .nav-group-btn {
-        min-height: 42px;
-        font-size: 0.875rem;
+        min-height: 34px;
+        padding-inline: var(--space-2);
+        font-size: var(--text-footnote);
     }
 }
 
@@ -885,7 +862,7 @@ body {
     display: none;
     flex-direction: column;
     gap: 2px;
-    margin: 2px 0 var(--space-3) var(--space-6);
+    margin: 0 0 var(--space-1) var(--space-5);
 }
 
 .nav-group.open .nav-sublist {
@@ -915,8 +892,9 @@ body {
 
 @media (min-width: 900px) {
     .nav-sub-btn {
-        min-height: 38px;
-        font-size: 0.875rem;
+        min-height: 30px;
+        padding-inline: var(--space-3) var(--space-2);
+        font-size: var(--text-footnote);
     }
 }
 
@@ -1140,7 +1118,7 @@ body {
 
 /* ---------- 内容承载层容器（零毛玻璃，标准分组表面） ---------- */
 .workspace {
-    padding: var(--space-4) var(--page-inset) var(--space-8);
+    padding: var(--space-3) var(--page-inset) var(--space-8);
     max-width: 1480px;
     width: 100%;
     margin: 0 auto;
@@ -1623,27 +1601,70 @@ button.tag {
     margin-top: 2px;
 }
 
-/* 账户与密钥访问结果相邻，窄屏下首列长名称换行，检查时间保持完整。 */
-#accounts-tbody .account-label {
-    display: block;
-    width: min(10rem, 36vw);
-    overflow-wrap: anywhere;
-    margin-bottom: var(--space-1);
+/* 按账户对齐密钥、费率和诊断信息，切换标签后保留相同的账户筛选。 */
+.account-panel {
+    container-type: inline-size;
 }
 
-#accounts-tbody .access-checked {
+.panel.account-panel .toolbar {
+    padding-block: var(--space-1);
+}
+
+.account-panel .role-select {
+    max-width: 10rem;
+    text-overflow: ellipsis;
+}
+
+.account-panel td {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.account-panel td:has(.btn) {
+    min-width: 0;
+    width: 1%;
+}
+
+.account-panel td:first-child {
+    max-width: 16rem;
+}
+
+.account-panel td .tag {
+    white-space: normal;
+}
+
+.account-panel small, .access-checked {
     display: block;
-    margin-top: var(--space-1);
-    white-space: nowrap;
     font-size: var(--text-caption-1);
     font-variant-numeric: tabular-nums;
     color: var(--label-2);
 }
 
-#accounts-tbody .account-actions {
+.account-actions {
     display: flex;
-    gap: var(--space-2);
+    gap: var(--space-1);
     width: max-content;
+}
+
+#adm-accounts-network .btn, .account-panel .access-checked {
+    white-space: nowrap;
+}
+
+@container (max-width: 48rem) {
+    .account-panel .toolbar {
+        row-gap: var(--space-1);
+        padding-bottom: var(--space-2);
+    }
+
+    .account-panel .topbar-controls {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .account-panel .role-select {
+        flex: 1 1 7rem;
+        min-width: 0;
+    }
 }
 
 /* ---------- 高可读性数据表格 ---------- */
@@ -1880,7 +1901,9 @@ tbody tr:hover {
     .field input[type="search"],
     .field select,
     .field textarea {
-        min-height: 40px;
+        min-height: 32px;
+        padding-inline: var(--space-3);
+        border-radius: 7px;
         font-size: var(--text-footnote);
     }
 }
@@ -2822,12 +2845,8 @@ tbody tr:hover {
         gap: var(--space-2);
     }
 
-    .admin-page-header {
-        padding-top: var(--space-4);
-    }
-
     .admin-page-title {
-        font-size: var(--text-title-2);
+        font-size: var(--text-headline);
     }
 
     .panel-stack, .view-pane.active {
@@ -2919,8 +2938,8 @@ tbody tr:hover {
     }
 
     #view-adm-instances .toolbar {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        justify-content: flex-start;
+        gap: var(--space-1);
     }
 
     #view-adm-instances .toolbar .topbar-controls {
@@ -3029,7 +3048,16 @@ tbody tr:hover {
 }
 
 #strategy-tabs {
+    position: relative;
     align-self: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+#strategy-tabs > button {
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 
 #strategy-tabs:empty, #strategy-content:empty {
@@ -3060,7 +3088,7 @@ tbody tr:hover {
     }
 }
 
-#strategy-status:empty {
+#strategy-status:empty, #strategy-actions:empty {
     display: none;
 }
 
@@ -3093,13 +3121,20 @@ tbody tr:hover {
     }
 }
 
+@container (max-width: 43rem) {
+    .account-panel td:has(.btn), .account-panel td:first-child {
+        max-width: none;
+        width: auto;
+    }
+}
+
 /* 窄屏下每笔记录自带字段名，长价格和交易所名称可在单元格内换行。 */
-@container (max-width: 60rem) {
-    :is(#strategy-content, #records-content, .live-tables) table, :is(#strategy-content, #records-content, .live-tables) tbody {
+@container (max-width: 43rem) {
+    :is(#strategy-content, #records-content, .live-tables, .account-breakdown) :is(table, tbody) {
         display: block;
     }
 
-    :is(#strategy-content, #records-content, .live-tables) thead {
+    :is(#strategy-content, #records-content, .live-tables, .account-breakdown) thead {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -3107,18 +3142,18 @@ tbody tr:hover {
         clip-path: inset(50%);
     }
 
-    :is(#strategy-content, #records-content, .live-tables) tr {
+    :is(#strategy-content, #records-content, .live-tables, .account-breakdown) tr {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-        padding: var(--space-4);
-        gap: var(--space-3);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+        padding: var(--space-3);
+        gap: var(--space-2);
     }
 
-    :is(#strategy-content, #records-content, .live-tables) tr + tr {
+    :is(#strategy-content, #records-content, .live-tables, .account-breakdown) tr + tr {
         border-top: 1px solid var(--separator);
     }
 
-    :is(#strategy-content, #records-content, .live-tables) td {
+    :is(#strategy-content, #records-content, .live-tables, .account-breakdown) td {
         min-width: 0;
         padding: 0;
         border: 0;
@@ -3127,15 +3162,15 @@ tbody tr:hover {
         overflow-wrap: anywhere;
     }
 
-    :is(#strategy-content, #records-content, .live-tables) td[data-label]::before {
+    :is(#strategy-content, #records-content, .live-tables, .account-breakdown) td[data-label]::before {
         content: attr(data-label);
         display: block;
         color: var(--label-2);
         font: 500 var(--text-caption-1)/1.6 var(--font);
     }
 
-    :is(#strategy-content, #records-content, .live-tables) td[colspan],
-    :is(#strategy-content, #records-content, .live-tables) td:has(.btn) {
+    :is(#strategy-content, #records-content, .live-tables, .account-breakdown) td[colspan],
+    :is(#strategy-content, #records-content, .live-tables, .account-breakdown) td:has(.btn) {
         grid-column: 1 / -1;
     }
 }
@@ -3144,7 +3179,7 @@ tbody tr:hover {
     container-type: inline-size;
 }
 
-.live-board-heading, .live-strat-head, .live-proximity-top, .live-cand-row {
+.live-board-heading, .live-strat-head, .live-proximity-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -3174,19 +3209,31 @@ tbody tr:hover {
     display: none;
 }
 
-.record-tabs > button {
-    min-height: 44px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    font-size: var(--text-footnote);
-    padding: var(--space-1) var(--space-3);
+/* 数据标签使用下划线标示当前内容，不增加第二层圆角背景。 */
+.record-tabs, #strategy-tabs {
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    gap: var(--space-1);
 }
 
-.record-tabs > button[aria-selected="true"] {
-    background: var(--segment-selected);
+.record-tabs > button, #strategy-tabs > button {
+    min-height: 44px;
+    padding: var(--space-1) var(--space-2);
+    border-radius: 0;
+    color: var(--label-2);
+    font-size: var(--text-footnote);
+}
+
+.record-tabs > button[aria-selected="true"], #strategy-tabs > button[aria-pressed="true"] {
+    background: transparent;
     color: var(--accent-text);
     font-weight: 600;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .14);
+    box-shadow: inset 0 -2px currentColor;
+}
+
+.record-tabs > button:focus-visible, #strategy-tabs > button:focus-visible {
+    outline-offset: -2px;
 }
 
 .record-tabs span {
@@ -3200,10 +3247,11 @@ tbody tr:hover {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--space-2);
-    padding: var(--space-4) var(--panel-inset);
+    padding: var(--space-2) var(--panel-inset);
 }
 
 .records-heading {
+    padding-block: 0;
     border-bottom: 1px solid var(--separator);
 }
 
@@ -3212,6 +3260,7 @@ tbody tr:hover {
 }
 
 #records-tabs {
+    position: relative;
     scroll-margin-top: 6rem;
     max-width: 100%;
     min-width: 0;
@@ -3221,8 +3270,8 @@ tbody tr:hover {
     display: grid;
     align-items: end;
     grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) auto;
-    gap: var(--space-3);
-    padding: var(--space-4) var(--panel-inset) 0;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--panel-inset) 0;
 }
 
 #records-filters label {
@@ -3250,7 +3299,7 @@ tbody tr:hover {
 }
 
 .records-summary {
-    padding-block: var(--space-3);
+    padding-block: 6px;
 }
 
 .records-pagination {
@@ -3279,16 +3328,18 @@ tbody tr:hover {
 #records-content summary {
     color: var(--accent-text);
     cursor: pointer;
-    padding-block: var(--space-3);
+    padding-block: var(--space-1);
 }
 
 #records-content td {
     overflow-wrap: anywhere;
 }
 
-@container (min-width: 60.01rem) {
+@container (min-width: 43.01rem) {
     #records-content :is(td, th) {
-        padding: var(--space-3);
+        padding: 6px var(--space-3);
+        min-width: 0;
+        line-height: 1.4;
     }
 
     #records-content td:not(:nth-child(2)) {
@@ -3301,8 +3352,21 @@ tbody tr:hover {
     }
 
     #records-content td:nth-child(2) {
-        min-width: 8rem;
+        min-width: 6rem;
         max-width: 15rem;
+    }
+}
+
+/* 中等宽度继续使用表格，让较长的表头和多段价格自行换行。 */
+@container (min-width: 43.01rem) and (max-width: 62rem) {
+    #records-content :is(td, th), #records-content td:not(:nth-child(2)) {
+        padding-inline: 6px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    #records-content td:nth-child(2) {
+        min-width: 5rem;
     }
 }
 
@@ -3324,25 +3388,31 @@ tbody tr:hover {
         grid-column: 1 / -1;
     }
 
-    .record-tabs {
+    #records-tabs {
         width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: thin;
     }
 
-    .record-tabs > button {
-        flex: 1 1 auto;
-        min-width: 0;
-        max-width: 100%;
-        padding-inline: var(--space-2);
+    #records-tabs > button {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    .records-heading {
+        row-gap: 0;
+        padding-bottom: var(--space-1);
     }
 }
 
-@container (max-width: 60rem) {
+@container (max-width: 43rem) {
     #records-content td:has(br, div), .live-tables td:has(br) {
         grid-column: 1 / -1;
     }
 
-    .records-heading, .records-summary {
-        padding-block: var(--space-3);
+    .records-summary {
+        padding-block: var(--space-1);
     }
 
     #records-filters .btn, .records-pagination .btn {
@@ -3351,6 +3421,97 @@ tbody tr:hover {
     }
 }
 
+
+/* 桌面工作区按行扫描数据，触屏保留大点击区。 */
+@media (min-width: 900px) {
+    .topbar {
+        min-height: 46px;
+        padding-block: var(--space-1);
+    }
+
+    .topbar-menu > summary {
+        min-height: 32px;
+    }
+
+    .view-pane.active, .panel-stack {
+        gap: var(--space-3);
+    }
+
+    .panel .toolbar, .panel-header {
+        padding-block: var(--space-2);
+        gap: var(--space-2);
+    }
+
+    .panel-title {
+        font-size: var(--text-subhead);
+    }
+
+    .workspace :is(.btn, .role-select, .search-input), .topbar .btn {
+        min-height: 30px;
+        padding: var(--space-1) 10px;
+        font-size: var(--text-footnote);
+        border-radius: 7px;
+    }
+
+    .workspace .btn-xs, .topbar .btn {
+        min-height: 28px;
+        padding: 3px var(--space-2);
+    }
+
+    .inline-seg:not(.record-tabs, #strategy-tabs) {
+        padding: 2px;
+        border-radius: 8px;
+    }
+
+    .inline-seg:not(.record-tabs, #strategy-tabs) > button {
+        padding: 3px var(--space-2);
+        border-radius: 6px;
+        min-height: 26px;
+    }
+
+    .record-tabs > button, #strategy-tabs > button {
+        min-height: 36px;
+        padding-inline: 10px;
+    }
+
+    .records-heading {
+        min-height: 40px;
+    }
+
+    #records-filters :is(select, input), #records-filters .btn, #records-refresh, .records-pagination .btn {
+        min-height: 30px;
+    }
+
+    .workspace th, .workspace td {
+        padding-block: 7px;
+        padding-inline: var(--space-3);
+        line-height: 1.4;
+    }
+
+    .workspace td[colspan] {
+        padding-block: var(--space-4);
+    }
+
+    .table-scroll {
+        max-height: max(22rem, calc(100dvh - 10rem));
+    }
+
+    .strategy-heading h1 {
+        font-size: var(--text-title-3);
+    }
+}
+
+@container (min-width: 52.01rem) {
+    #records-filters label {
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: var(--space-2);
+    }
+
+    #records-filters label span {
+        color: var(--label-2);
+    }
+}
 
 .live-board-heading .panel-title {
     font-size: var(--text-headline);
@@ -3361,10 +3522,6 @@ tbody tr:hover {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr));
     gap: var(--space-4);
     align-items: stretch;
-}
-
-.live-strat-grid:has(details[open]) {
-    align-items: start;
 }
 
 .live-strat-card {
@@ -3461,30 +3618,12 @@ tbody tr:hover {
     border-top: 1px solid var(--separator);
 }
 
-/* 原生折叠控件占满整行，右侧快捷操作与展开内容互不遮挡。 */
-.live-footer details {
-    grid-area: 1 / 1 / 2 / -1;
-    min-width: 0;
-}
-
-.live-footer summary {
-    cursor: pointer;
-    width: fit-content;
-    max-width: 45%;
-    min-height: 32px;
-    align-content: center;
-    color: var(--label-2);
-    font-weight: 500;
-}
-
-.live-footer summary:hover, .live-footer details[open] summary {
-    color: var(--accent-text);
+.live-worker {
+    font-size: var(--text-caption-1);
+    overflow-wrap: anywhere;
 }
 
 .live-footer > .live-actions {
-    grid-area: 1 / 2;
-    align-self: start;
-    z-index: 1;
     justify-content: flex-end;
 }
 
@@ -3504,8 +3643,23 @@ tbody tr:hover {
     color: var(--label);
 }
 
-.live-cand-row {
-    font-size: var(--text-caption-1);
+@media (min-width: 900px) {
+    .live-strat-grid {
+        gap: var(--space-3);
+    }
+
+    .live-strat-card {
+        gap: var(--space-2);
+        padding: var(--space-3) var(--panel-inset);
+    }
+
+    .live-footer {
+        padding-top: var(--space-2);
+    }
+
+    .live-strat-head :is(.live-strat-title, .live-return strong) {
+        font-size: var(--text-subhead);
+    }
 }
 
 @container (max-width: 27rem) {
@@ -3520,17 +3674,12 @@ tbody tr:hover {
 
     .live-footer {
         display: flex;
-        flex-direction: column-reverse;
-        align-items: stretch;
-        gap: var(--space-1);
-    }
-
-    .live-footer summary {
-        max-width: 100%;
+        flex-wrap: wrap;
+        gap: var(--space-2);
     }
 
     .live-footer > .live-actions {
-        align-self: stretch;
+        flex: 1 1 auto;
     }
 
     .live-actions .btn {
@@ -3538,64 +3687,188 @@ tbody tr:hover {
     }
 }
 
-/* 策略列表优先对齐盈亏、状态和常用操作，次要配置按行展开。 */
+/* 手机账户卡片首行是名称和密钥状态，次要属性占一行，操作保持可触达。 */
+@container (max-width: 43rem) {
+    #accounts-tbody tr td[data-label]::before {
+        display: none;
+    }
+
+    #accounts-tbody tr:not(:has([colspan])) {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        align-items: center;
+        gap: var(--space-1) var(--space-2);
+    }
+
+    #accounts-tbody tr td:nth-child(-n+2), #accounts-tbody tr td:nth-child(n+5) {
+        grid-column: span 3;
+    }
+
+    #accounts-tbody tr td:nth-child(2) {
+        text-align: end;
+    }
+
+    #accounts-tbody tr td:nth-child(2)[data-label]::before {
+        display: inline;
+        margin-inline-end: var(--space-1);
+    }
+
+    #accounts-tbody tr td:nth-child(3),
+    #accounts-tbody tr td:nth-child(4),
+    #accounts-tbody tr td:nth-child(6) {
+        grid-row: 2;
+        grid-column: span 2;
+        font-size: var(--text-caption-1);
+    }
+
+    #accounts-tbody tr td:nth-child(6) {
+        text-align: end;
+    }
+
+    #accounts-tbody tr td:nth-child(4) {
+        text-align: center;
+    }
+
+    #accounts-tbody .account-actions {
+        width: auto;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
+
+    #accounts-tbody .btn {
+        font-size: var(--text-footnote);
+        padding-inline: var(--space-2);
+    }
+}
+
+/* 列表只比较策略、状态、收益和操作，按可用宽度切换列数。 */
 #strategy-list {
     container-type: inline-size;
 }
 
 .strategy-item {
-    padding: var(--space-4) var(--panel-inset);
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(7rem, 0.55fr) 16.5rem;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 9px var(--panel-inset);
+    font-size: var(--text-footnote);
+    line-height: 1.45;
     overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
 }
 
 .strategy-item + .strategy-item {
     border-top: 1px solid var(--separator);
 }
 
-.strategy-summary {
+.strategy-identity h3, .strategy-profit strong {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+.strategy-item .muted, .strategy-profit span {
+    font-size: var(--text-caption-1);
+}
+
+.strategy-state > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+}
+
+.strategy-profit {
     display: grid;
-    grid-template-columns: 1.2fr 1.4fr 1fr 13rem;
-    align-items: center;
-    gap: var(--space-5);
+    text-align: end;
 }
 
-.strategy-summary .live-actions {
-    justify-content: flex-end;
-}
-
-.strategy-item summary {
-    margin-top: var(--space-1);
-    width: fit-content;
-    min-height: 32px;
-    align-content: center;
-    cursor: pointer;
+.strategy-profit strong span {
     color: var(--label-2);
+    font-weight: 400;
 }
 
-.strategy-item summary:hover, .strategy-item details[open] summary {
-    color: var(--accent-text);
+.strategy-item .live-actions {
+    justify-content: flex-end;
+    gap: 6px;
 }
 
-@media (max-width: 899px) {
-    .live-footer summary, .strategy-item summary {
-        min-height: 44px;
+@container (min-width: 55.01rem) {
+    .strategy-item .live-actions {
+        display: grid;
+        grid-template-columns: auto auto 6.75rem;
+        justify-items: end;
     }
 }
 
-@container (max-width: 48rem) {
-    .strategy-summary {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        gap: var(--space-3);
+@container (max-width: 55rem) {
+    .strategy-item {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--space-2);
     }
 
-    .strategy-summary .live-return {
+    .strategy-profit {
         grid-area: 1 / 2;
     }
 }
 
-@container (max-width: 28rem) {
-    .strategy-summary > div:nth-child(2), .strategy-summary .live-actions {
+@container (max-width: 32rem) {
+    .strategy-state, .strategy-item .live-actions {
         grid-column: 1 / -1;
+    }
+
+    .strategy-item .live-actions .btn {
+        flex: 1 1 auto;
+        font-size: var(--text-footnote);
+        padding-inline: var(--space-2);
+    }
+}
+
+/* 交易配置按字段、账户、币对分区，长清单不会把操作挤进普通列表。 */
+.config-fields, .config-line {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    padding: var(--panel-inset);
+    border-bottom: 1px solid var(--separator);
+    gap: var(--space-3);
+    font-size: var(--text-footnote);
+}
+
+.config-line {
+    grid-template-columns: 8rem minmax(0, 1fr);
+}
+
+.config-fields dt, .config-line h3 {
+    color: var(--label-2);
+    font: 500 var(--text-footnote)/1.5 var(--font);
+}
+
+.config-fields dd {
+    margin: var(--space-1) 0 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.config-accounts, .config-pairs {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+    padding: 0;
+    margin: 0;
+    gap: var(--space-2);
+}
+
+.config-accounts {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+@container (max-width: 38rem) {
+    .config-line {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .config-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
