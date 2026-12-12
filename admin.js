@@ -1506,7 +1506,7 @@ async function apiFetch(url, options = {}) {
     const res = await fetch(targetUrl, Object.assign({}, options, { headers }));
     const data = await res.json().catch(() => ({}));
 
-    if (res.status === 401 && !url.endsWith('/api/auth/login') && !url.endsWith('/api/auth/totp/verify')) {
+    if (res.status === 401 && !url.endsWith('/api/auth/login') && !url.endsWith('/api/auth/totp/verify') && !url.includes('/api/auth/passkey/login/')) {
         sessionToken = '';
         currentUser = null;
         localStorage.removeItem(SESSION_STORAGE_KEY);
@@ -1866,6 +1866,107 @@ function renderLoginGateError(err) {
     errBox.classList.remove('hidden');
 }
 
+/**
+ * Base64URL 字符串解码为 Uint8Array（供 WebAuthn API 使用）。
+ * @param {string} b64url Base64URL 编码文本
+ * @returns {Uint8Array}
+ */
+function b64urlToBytes(b64url) {
+    const pad = '='.repeat((4 - (b64url.length % 4)) % 4);
+    const std = (b64url + pad).replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(std);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+    return out;
+}
+
+/**
+ * ArrayBuffer 或 Uint8Array 编码为无填充 Base64URL 字符串。
+ * @param {ArrayBuffer|Uint8Array} buf 二进制数据
+ * @returns {string}
+ */
+function bytesToB64url(buf) {
+    const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/**
+ * 使用设备 Passkey（Touch ID / Face ID / 浏览器通行密钥）免输密码发起首步登录；
+ * 验证通过后沿用原有 Google Authenticator 二步认证流程。
+ */
+async function submitAdminPasskeyLogin() {
+    const errBox = document.getElementById('login-error');
+    const btn = document.getElementById('btn-passkey-login');
+    if (errBox) errBox.classList.add('hidden');
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+        renderLoginGateError(new Error(t('当前浏览器或环境不支持 Passkey（需 HTTPS 或 localhost）', 'Passkey is not supported in this browser or context')));
+        return;
+    }
+    const username = (document.getElementById('login-username')?.value || '').trim();
+    if (btn) btn.disabled = true;
+
+    try {
+        const optRes = await fetch(`${adminApiOrigin}/api/auth/passkey/login/options`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: username || null, rp_id: window.location.hostname })
+        });
+        const optData = await optRes.json().catch(() => ({}));
+        if (!optRes.ok || !optData.ok || !optData.publicKey) {
+            throw new Error(optData.error || `Passkey challenge failed (HTTP ${optRes.status})`);
+        }
+        const pk = optData.publicKey;
+        const assertion = await navigator.credentials.get({
+            publicKey: {
+                challenge: b64urlToBytes(pk.challenge),
+                rpId: pk.rpId,
+                timeout: pk.timeout || 120000,
+                userVerification: pk.userVerification || 'required',
+                allowCredentials: (pk.allowCredentials || []).map(c => ({
+                    type: c.type || 'public-key',
+                    id: b64urlToBytes(c.id)
+                }))
+            }
+        });
+        if (!assertion || !assertion.response) {
+            throw new Error(t('已取消 Passkey 验证', 'Passkey verification cancelled'));
+        }
+        const verifyRes = await fetch(`${adminApiOrigin}/api/auth/passkey/login/verify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                challenge_id: optData.challenge_id,
+                credential_id: bytesToB64url(assertion.rawId),
+                client_data_json: bytesToB64url(assertion.response.clientDataJSON),
+                authenticator_data: bytesToB64url(assertion.response.authenticatorData),
+                signature: bytesToB64url(assertion.response.signature)
+            })
+        });
+        const data = await verifyRes.json().catch(() => ({}));
+        if (!verifyRes.ok || !data.ok) {
+            throw new Error(data.error || `Passkey authentication failed (HTTP ${verifyRes.status})`);
+        }
+        if (data.totp_required && data.challenge_token) {
+            enterLoginTotpStep(data);
+            return;
+        }
+        if (!data.session?.token) {
+            throw new Error(data.error || 'Missing session token');
+        }
+        await completeAuthenticatedAdminLogin(data);
+    } catch (err) {
+        if (err?.name === 'NotAllowedError') {
+            renderLoginGateError(new Error(t('Passkey 验证已取消或超时，请重试', 'Passkey prompt was cancelled or timed out')));
+        } else {
+            renderLoginGateError(err);
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
 async function submitAdminLogin(ev) {
     ev.preventDefault();
     const username = (document.getElementById('login-username')?.value || '').trim();
@@ -1966,6 +2067,132 @@ function openChangePasswordModal() {
     document.getElementById('chg-old-pwd').value = '';
     document.getElementById('chg-new-pwd').value = '';
     openModal('modal-change-pwd');
+}
+
+/**
+ * 打开当前账号的 Passkey 通行密钥管理弹窗并加载已绑定设备列表。
+ */
+async function openPasskeyModal() {
+    const labelEl = document.getElementById('passkey-device-label');
+    if (labelEl) labelEl.value = '';
+    openModal('modal-passkeys');
+    await refreshPasskeyList();
+}
+
+/**
+ * 拉取并渲染当前登录用户已绑定的 Passkey 设备列表。
+ */
+async function refreshPasskeyList() {
+    const wrap = document.getElementById('passkey-list-wrap');
+    if (!wrap) return;
+    wrap.innerHTML = `<div class="muted" style="font-size:var(--text-footnote);">${t('加载中...', 'Loading...')}</div>`;
+    try {
+        const r = await apiFetch('/api/auth/passkey/list');
+        const list = Array.isArray(r.passkeys) ? r.passkeys : [];
+        if (!list.length) {
+            wrap.innerHTML = `<div class="muted" style="font-size:var(--text-footnote);">${t('暂未绑定 Passkey 设备，点击上方按钮即可绑定当前设备。', 'No Passkeys bound yet.')}</div>`;
+            return;
+        }
+        wrap.innerHTML = list.map(pk => {
+            const created = pk.created_at_ms ? new Date(pk.created_at_ms).toLocaleString() : '--';
+            const lastUsed = pk.last_used_ms ? new Date(pk.last_used_ms).toLocaleString() : t('尚未使用', 'Never used');
+            const safeId = escapeHtml(pk.credential_id || '');
+            return `<div class="passkey-row">
+                <div class="passkey-meta">
+                    <span class="passkey-label">${escapeHtml(pk.label || 'Passkey')}</span>
+                    <span class="passkey-sub mono">${escapeHtml(pk.rp_id || '')} · ${t('绑定', 'Bound')}: ${escapeHtml(created)} · ${t('最近使用', 'Last used')}: ${escapeHtml(lastUsed)}</span>
+                </div>
+                <button type="button" class="btn btn-xs btn-danger" onclick="deletePasskey('${safeId}')">${t('解绑', 'Remove')}</button>
+            </div>`;
+        }).join('');
+    } catch (e) {
+        wrap.innerHTML = `<div class="muted" style="color:var(--signal-neg-text);font-size:var(--text-footnote);">${escapeHtml(e.message || 'Load failed')}</div>`;
+    }
+}
+
+/**
+ * 为当前登录账号绑定当前设备的 Passkey（WebAuthn ES256），持久化至服务端。
+ */
+async function registerNewPasskey() {
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+        showToast(t('当前浏览器或非 HTTPS 环境不支持 Passkey', 'Passkey requires HTTPS and a WebAuthn-capable browser'), true);
+        return;
+    }
+    const btn = document.getElementById('btn-passkey-register');
+    const label = (document.getElementById('passkey-device-label')?.value || '').trim() || (navigator.platform || 'Passkey 设备');
+    if (btn) btn.disabled = true;
+    try {
+        const opt = await apiFetch('/api/auth/passkey/register/options', {
+            method: 'POST',
+            body: JSON.stringify({ rp_id: window.location.hostname })
+        });
+        const pk = opt.publicKey;
+        const cred = await navigator.credentials.create({
+            publicKey: {
+                challenge: b64urlToBytes(pk.challenge),
+                rp: pk.rp,
+                user: {
+                    id: b64urlToBytes(pk.user.id),
+                    name: pk.user.name,
+                    displayName: pk.user.displayName
+                },
+                pubKeyCredParams: pk.pubKeyCredParams,
+                timeout: pk.timeout || 120000,
+                attestation: pk.attestation || 'none',
+                authenticatorSelection: pk.authenticatorSelection,
+                excludeCredentials: (pk.excludeCredentials || []).map(c => ({
+                    type: c.type || 'public-key',
+                    id: b64urlToBytes(c.id)
+                }))
+            }
+        });
+        if (!cred || !cred.response || typeof cred.response.getPublicKey !== 'function') {
+            throw new Error(t('当前浏览器未返回标准 SPKI 公钥，请升级浏览器后重试', 'Browser did not expose standard SPKI public key'));
+        }
+        const spki = cred.response.getPublicKey();
+        const authData = cred.response.getAuthenticatorData();
+        if (!spki || !authData) {
+            throw new Error(t('未能提取 Passkey 公钥数据', 'Failed to extract Passkey public key'));
+        }
+        await apiFetch('/api/auth/passkey/register/verify', {
+            method: 'POST',
+            body: JSON.stringify({
+                challenge_id: opt.challenge_id,
+                label,
+                credential_id: bytesToB64url(cred.rawId),
+                public_key_spki: bytesToB64url(spki),
+                client_data_json: bytesToB64url(cred.response.clientDataJSON),
+                authenticator_data: bytesToB64url(authData)
+            })
+        });
+        const labelEl = document.getElementById('passkey-device-label');
+        if (labelEl) labelEl.value = '';
+        showToast(t('Passkey 绑定成功！下次登录可直接一键验证', 'Passkey bound successfully'));
+        await refreshPasskeyList();
+    } catch (e) {
+        if (e?.name === 'NotAllowedError') {
+            showToast(t('已取消 Passkey 绑定', 'Passkey registration cancelled'), true);
+        } else {
+            showToast(e.message || 'Passkey registration failed', true);
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+/**
+ * 解绑当前账号的指定 Passkey 凭据。
+ * @param {string} credentialId Base64URL 编码的凭据 ID
+ */
+async function deletePasskey(credentialId) {
+    if (!credentialId || !confirm(t('确认解绑该 Passkey 设备吗？', 'Remove this Passkey device?'))) return;
+    try {
+        await apiFetch(`/api/auth/passkey/${encodeURIComponent(credentialId)}`, { method: 'DELETE' });
+        showToast(t('Passkey 已解绑', 'Passkey removed'));
+        await refreshPasskeyList();
+    } catch (e) {
+        showToast(e.message, true);
+    }
 }
 
 async function submitOwnPasswordChange() {
@@ -4232,20 +4459,116 @@ function renderLiveCandidateMiniRows(cands, minBps) {
     }).join('');
 }
 
+const SPOT_STRATEGY_ARCHETYPES = new Set([
+    'spatial_taker_taker',
+    'derivatives_funding_lifecycle',
+    'auto_graph_triangular',
+    'stablecoin_bridge_fx',
+    'vip_volume_rebalance_assist',
+    'dislocation_wick_sniper'
+]);
+
+const PURE_SPOT_ARCHETYPES = new Set([
+    'spatial_taker_taker',
+    'auto_graph_triangular',
+    'stablecoin_bridge_fx',
+    'vip_volume_rebalance_assist'
+]);
+
 /**
- * 渲染单套实盘策略的 Apple HIG 标准实色诊断卡片。
+ * 判断指定策略模型是否涉及现货资产持仓或买卖。
+ * @param {string} archetype 策略模型标识
+ * @returns {boolean}
+ */
+function isSpotStrategyArchetype(archetype) {
+    return SPOT_STRATEGY_ARCHETYPES.has(String(archetype || '').toLowerCase());
+}
+
+/**
+ * 判断指定策略模型是否涉及永续合约仓位。
+ * @param {string} archetype 策略模型标识
+ * @returns {boolean}
+ */
+function isPerpStrategyArchetype(archetype) {
+    return !PURE_SPOT_ARCHETYPES.has(String(archetype || '').toLowerCase());
+}
+
+/**
+ * 渲染单套实盘策略的 Apple HIG 标准实色诊断卡片（含一键停止策略、一键平仓/卖出与查看策略详情入口）。
  * @param {object} lv 单策略运行实况视图
+ * @param {boolean} [inModal=false] 是否在策略详情弹窗内部复用
+ * @returns {string}
+ */
+/**
+ * 渲染单套策略的独立亏损保护进度条或已触发停机告警卡片（内容层遵循标准实心背景与 >=4.5:1 对比度）。
+ * @param {object} lv 策略运行视图对象
+ * @returns {string}
+ */
+function buildLiveLossGuardSectionHtml(lv) {
+    const safeId = escapeHtml(lv.instance_id);
+    const maxLoss = Number(lv.max_loss_usd || 0);
+    const curLoss = Math.max(0, Number(lv.current_tracked_loss_usd || 0));
+    const actTxt = lv.loss_protection_action === 'stop_only'
+        ? t('仅自动停跑', 'Auto-Stop Only')
+        : t('自动停跑并平仓/卖出', 'Auto-Stop & Unwind');
+    if (lv.loss_guard_tripped) {
+        const reason = lv.loss_guard_reason || t('已达到该策略配置的亏损保护阈值', 'Strategy loss threshold reached');
+        return `<div class="loss-guard-alert-banner" role="alert">
+            <div>
+                <div class="loss-guard-alert-title">${t('单策略独立亏损保护已触发停机', 'Per-Strategy Loss Guard Tripped')}</div>
+                <div class="loss-guard-alert-desc">${escapeHtml(reason)}</div>
+            </div>
+            <button type="button" class="btn btn-xs btn-success" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${safeId}', true)">${t('解除保护并启动', 'Re-arm & Start')}</button>
+        </div>`;
+    }
+    if (maxLoss <= 0) {
+        return `<div class="live-proximity-hint">${t('单策略亏损保护：未限制（可在「调整参数」中单独设置本策略最大允许亏损）', 'Per-Strategy Loss Guard: Unlimited (set in Edit)')}</div>`;
+    }
+    const pct = Math.min(100, (curLoss / maxLoss) * 100);
+    const barCls = pct >= 85 ? 'loss-danger' : (pct >= 60 ? 'loss-warn' : 'loss-ok');
+    const txtCls = pct >= 85 ? 'neg' : (pct >= 60 ? 'warn' : 'pos');
+    return `<div class="live-proximity-box">
+        <div class="live-proximity-top">
+            <span>${t(`单策略亏损保护（${actTxt}）`, `Loss Protection (${actTxt})`)}</span>
+            <span class="mono ${txtCls}">${t('当前亏损', 'Loss')} $${fmtNum(curLoss, 2)} / $${fmtNum(maxLoss, 2)}</span>
+        </div>
+        <div class="live-prog-track"><div class="live-prog-fill ${barCls}" style="width:${pct.toFixed(1)}%;"></div></div>
+    </div>`;
+}
+
+/**
+ * 渲染单张实盘策略详情卡片（含节点机房、RTT、距开单门槛进度、独立亏损保护进度与快捷操作）。
+ * @param {object} lv 实盘策略视图对象
+ * @param {boolean} [inModal=false] 是否在详情弹窗内渲染
  * @returns {string}
  */
 function renderSingleLiveStrategyCard(lv, inModal = false) {
-    const stCls = lv.stage === 'production_live' ? 'tag-positive' : 'tag-warning';
+    const isEnabled = lv.enabled !== false;
+    const stCls = !isEnabled ? 'tag-negative' : (lv.stage === 'production_live' ? 'tag-positive' : 'tag-warning');
+    const runPill = lv.loss_guard_tripped
+        ? `<span class="tag tag-negative">${t('亏损保护停机', 'LOSS GUARDED')}</span>`
+        : (isEnabled
+            ? `<span class="tag tag-positive">${t('运行中', 'RUNNING')}</span>`
+            : `<span class="tag tag-negative">${t('已停止', 'STOPPED')}</span>`);
     const nodeTxt = lv.assigned_node_id
         ? `${lv.assigned_node_id}${lv.assigned_region ? ` (${lv.assigned_region})` : ''}`
-        : t('待分配节点', 'Pending Worker');
-    const nodeCls = lv.node_online ? 'tag-positive' : 'tag-warning';
+        : (isEnabled ? t('待分配节点', 'Pending Worker') : t('已释放租约', 'Lease Released'));
+    const nodeCls = (isEnabled && lv.node_online) ? 'tag-positive' : 'tag';
     const prox = describeLiveTriggerProximity(lv);
     const pnl = Number(lv.realized_pnl_usd || 0);
     const safeId = escapeHtml(lv.instance_id);
+    const usesSpot = lv.uses_spot ?? isSpotStrategyArchetype(lv.archetype);
+    const usesPerp = lv.uses_perp ?? isPerpStrategyArchetype(lv.archetype);
+    const startLbl = lv.loss_guard_tripped ? t('解除保护并启动', 'Re-arm & Start') : t('启动策略', 'Start');
+    const toggleBtn = isEnabled
+        ? `<button type="button" class="btn btn-xs btn-warn" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${safeId}', false)">${t('停止策略', 'Stop')}</button>`
+        : `<button type="button" class="btn btn-xs btn-success" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${safeId}', true)">${startLbl}</button>`;
+    const closeBtn = usesPerp
+        ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeInstancePositions('${safeId}')">${t('一键平仓', 'Close All')}</button>`
+        : '';
+    const sellBtn = usesSpot
+        ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="sellInstanceSpot('${safeId}')">${t('一键卖出', 'Sell Spot')}</button>`
+        : '';
 
     return `<article class="live-strat-card">
         <div class="live-strat-head">
@@ -4254,11 +4577,13 @@ function renderSingleLiveStrategyCard(lv, inModal = false) {
                 <div class="live-strat-sub mono">${safeId} · ${escapeHtml(archLabel(lv.archetype))}</div>
             </div>
             <div class="live-node-strip">
+                ${runPill}
                 <span class="tag ${stCls}">${escapeHtml(stageLabel(lv.stage))}</span>
                 <span class="tag ${nodeCls} mono">${escapeHtml(nodeTxt)}</span>
                 ${formatMonitorRttPills(lv.venue_rtts_ms)}
             </div>
         </div>
+        ${buildLiveLossGuardSectionHtml(lv)}
         <div class="live-proximity-box">
             <div class="live-proximity-top">
                 <span>${t('距开单门槛实时进度', 'Trigger Threshold Proximity')}</span>
@@ -4286,14 +4611,15 @@ function renderSingleLiveStrategyCard(lv, inModal = false) {
             </div>
         </div>
         <div class="live-cand-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                 <strong style="font-size:0.8125rem;">${t(`最近双所候选差价流水（监控 ${lv.symbols_count} 个币对）`, `Recent Candidate Spreads (${lv.symbols_count} Pairs)`)}</strong>
-                <div style="display:flex;gap:6px;">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    ${inModal ? '' : `${toggleBtn}${closeBtn}${sellBtn}`}
                     <button type="button" class="btn btn-xs" onclick="openInstanceModal('${safeId}')">${t('调整参数', 'Edit')}</button>
-                    ${inModal ? '' : `<button type="button" class="btn btn-xs btn-tinted" onclick="openInstanceRuntimeModal('${safeId}')">${t('查看完整实况与流水', 'Full Runtime Sheet')}</button>`}
+                    ${inModal ? '' : `<button type="button" class="btn btn-xs btn-tinted" onclick="openInstanceRuntimeModal('${safeId}')">${t('策略详情', 'Details')}</button>`}
                 </div>
             </div>
-            ${renderLiveCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
+            ${inModal ? '' : renderLiveCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
         </div>
     </article>`;
 }
@@ -4677,33 +5003,410 @@ function renderAdminLiveMonitor(s) {
     renderAdminLiveExecutionsTable(liveList, s.exchange_ledger);
 }
 
+let activeInstanceDetailCache = null;
+let activeInstanceDetailTab = 'overview';
+
 /**
- * 打开任意单套策略（实盘或影子观测）的完整运行实况 Sheet 弹窗，拉取最新候选差价流水与专属成交回报。
- * @param {string} instanceId 策略实例 ID
+ * 同步策略操作接口返回的最新策略列表、钱包余额与交易所账本到前端内存态并刷新当前视图。
+ * @param {object} res 后端接口返回对象
  */
-async function openInstanceRuntimeModal(instanceId) {
-    setText('modal-inst-detail-title', `${t('策略运行实况详情', 'Strategy Live Runtime')} · ${instanceId}`);
-    setHtml('modal-inst-detail-body', `<div class="muted">${t('正在加载策略实时诊断与候选差价流水...', 'Loading real-time strategy diagnostics...')}</div>`);
+function applyInstanceMutationResponse(res) {
+    if (!res) return;
+    if (latestState) {
+        if (Array.isArray(res.instances)) latestState.instances = res.instances;
+        if (Array.isArray(res.wallets)) latestState.wallets = res.wallets;
+        if (Array.isArray(res.positions)) latestState.positions = res.positions;
+        if (res.exchange_ledger) latestState.exchange_ledger = res.exchange_ledger;
+        renderDashboard(latestState, true);
+    }
+    if (res.detail && activeInstanceDetailCache?.detail?.instance_id === res.detail.instance_id) {
+        activeInstanceDetailCache = res;
+        const modal = document.getElementById('modal-instance-detail');
+        if (modal && modal.classList.contains('open')) {
+            setText('modal-inst-detail-title', `${localizeName(res.detail.name)} (${res.detail.instance_id})`);
+            setHtml('modal-inst-detail-body', buildInstanceRuntimeModalHtml(res));
+            applyRbacUiLocks();
+        }
+    }
+}
+
+/**
+ * 一键停止或恢复启动指定策略实例。
+ * @param {string} instanceId 策略实例 ID
+ * @param {boolean} enabled true 为启动，false 为停止
+ */
+async function toggleInstanceEnabled(instanceId, enabled) {
+    const inst = (latestState?.instances || []).find(x => x.instance_id === instanceId);
+    const title = localizeName(inst?.name || instanceId);
+    if (!enabled) {
+        const msg = t(
+            `确认立即停止策略【${title}】吗？\n（停止后执行节点将立即释放该策略租约并不再下新单；已有持仓如需平掉可点击「一键平仓」或「止损停跑并全平」。）`,
+            `Stop strategy "${title}" immediately? Workers will halt new order entry for this strategy.`
+        );
+        if (!confirm(msg)) return;
+    } else if (inst?.loss_guard_tripped) {
+        const guardLimit = fmtNum(inst.max_loss_usd || 0, 2);
+        const msg = t(
+            `确认解除策略【${title}】的亏损保护停机并重新启动吗？\n（历史已实现盈亏保持不变，系统将以当前盈亏为新基线重新启用 $${guardLimit} 的独立亏损保护额度。）`,
+            `Re-arm loss protection ($${guardLimit} fresh budget from current PnL) and start strategy "${title}"?`
+        );
+        if (!confirm(msg)) return;
+    }
+    try {
+        const res = await apiFetch(`/api/admin/instances/${encodeURIComponent(instanceId)}/toggle`, {
+            method: 'POST',
+            body: JSON.stringify({ enabled, auto_close_positions: false, auto_sell_spot: false })
+        });
+        applyInstanceMutationResponse(res);
+        showToast(enabled
+            ? t(`策略【${title}】已启动运行`, `Strategy "${title}" started`)
+            : t(`策略【${title}】已停止，节点不再开新单`, `Strategy "${title}" stopped`));
+    } catch (e) {
+        showToast(e.message, true);
+    }
+}
+
+/**
+ * 快速止损：先停止策略防止继续开新单，再一键平掉该策略全部在途仓位（现货策略同步市价卖出基础币持仓）。
+ * @param {string} instanceId 策略实例 ID
+ * @param {boolean} includeSpotSell 是否同时卖出关联非稳定币现货
+ */
+async function stopAndUnwindInstance(instanceId, includeSpotSell = false) {
+    const inst = (latestState?.instances || []).find(x => x.instance_id === instanceId);
+    const title = localizeName(inst?.name || instanceId);
+    const warn = includeSpotSell
+        ? t(`【紧急止损确认】确认立即停止策略【${title}】，并市价平掉该策略全部合约仓位及卖出关联现货吗？`, `Emergency Stop-Loss: Stop "${title}", close all Perp positions, and market-sell associated Spot coins?`)
+        : t(`【紧急止损确认】确认立即停止策略【${title}】，并向交易所发送 reduceOnly 市价单平掉该策略全部在途仓位吗？`, `Emergency Stop-Loss: Stop "${title}" and market-close all associated open positions?`);
+    if (!confirm(warn)) return;
+    try {
+        showToast(t('正在执行停止策略与止损清仓指令...', 'Stopping strategy & unwinding positions...'));
+        const res = await apiFetch(`/api/admin/instances/${encodeURIComponent(instanceId)}/toggle`, {
+            method: 'POST',
+            body: JSON.stringify({
+                enabled: false,
+                auto_close_positions: true,
+                auto_sell_spot: Boolean(includeSpotSell)
+            })
+        });
+        applyInstanceMutationResponse(res);
+        const closedCnt = Number(res.close_report?.total_closed || 0);
+        const soldCnt = Number(res.sell_report?.sold_count || 0);
+        const errs = [...(res.close_report?.errors || []), ...(res.sell_report?.errors || [])];
+        showToast(
+            errs.length
+                ? t(`策略已停止（平仓 ${closedCnt} 笔，卖出 ${soldCnt} 项；异常: ${errs.join('; ')}）`, `Stopped (closed ${closedCnt}, sold ${soldCnt}; errors: ${errs.join('; ')})`)
+                : t(`止损完成：策略【${title}】已停止，平仓 ${closedCnt} 笔${includeSpotSell ? `，卖出现货 ${soldCnt} 项` : ''}`, `Stop-loss done: stopped "${title}", closed ${closedCnt} position(s)`),
+            errs.length > 0
+        );
+    } catch (e) {
+        showToast(e.message, true);
+    }
+}
+
+/**
+ * 平掉指定策略实例关联的单笔合约/对冲仓位或一键全部平仓。
+ * @param {string} instanceId 策略实例 ID
+ * @param {string|null} [exchange=null] 指定交易所（为空则平全部关联交易所）
+ * @param {string|null} [symbol=null] 指定币对（为空则平全部关联币对）
+ * @param {string|null} [hedgedId=null] 指定本地对冲仓位 UUID
+ */
+async function closeInstancePositions(instanceId, exchange = null, symbol = null, hedgedId = null) {
+    const scopeTxt = symbol
+        ? `${String(exchange || '').toUpperCase()} ${symbol}`
+        : t('该策略关联的全部在途仓位', 'all open positions for this strategy');
+    if (!confirm(t(`确认向交易所发送市价平仓指令，平掉 ${scopeTxt} 吗？`, `Send market close order for ${scopeTxt}?`))) return;
+    try {
+        showToast(t('正在下发实盘平仓指令...', 'Submitting market close order...'));
+        const res = await apiFetch(`/api/admin/instances/${encodeURIComponent(instanceId)}/close-positions`, {
+            method: 'POST',
+            body: JSON.stringify({
+                exchange: exchange || null,
+                symbol: symbol || null,
+                hedged_position_id: hedgedId || null,
+                also_stop_strategy: false
+            })
+        });
+        applyInstanceMutationResponse(res);
+        const rep = res.close_report || {};
+        const errs = rep.errors || [];
+        showToast(
+            errs.length
+                ? t(`平仓执行含异常（已平 ${rep.total_closed || 0} 笔）：${errs.join('; ')}`, `Close partial (${rep.total_closed || 0}): ${errs.join('; ')}`)
+                : t(`平仓完成：共平掉 ${rep.total_closed || 0} 笔仓位`, `Closed ${rep.total_closed || 0} position(s)`),
+            errs.length > 0
+        );
+    } catch (e) {
+        showToast(e.message, true);
+    }
+}
+
+/**
+ * 市价卖出指定策略实例关联的单币种或全部非稳定币现货余额。
+ * @param {string} instanceId 策略实例 ID
+ * @param {string|null} [exchange=null] 指定交易所（为空则卖全部绑定交易所）
+ * @param {string|null} [asset=null] 指定基础币种（为空则卖该策略全部关联非稳定币现货）
+ */
+async function sellInstanceSpot(instanceId, exchange = null, asset = null) {
+    const targetTxt = asset
+        ? `${String(exchange || '').toUpperCase()} ${asset}`
+        : t('该策略关联交易所下的全部非稳定币现货持仓（换回 USDT）', 'all non-stablecoin Spot balances for this strategy into USDT');
+    if (!confirm(t(`确认立即按市价卖出 ${targetTxt} 吗？`, `Market-sell ${targetTxt} now?`))) return;
+    try {
+        showToast(t('正在下发现货市价卖出指令...', 'Submitting Spot market sell orders...'));
+        const res = await apiFetch(`/api/admin/instances/${encodeURIComponent(instanceId)}/sell-spot`, {
+            method: 'POST',
+            body: JSON.stringify({
+                exchange: exchange || null,
+                asset: asset || null,
+                also_stop_strategy: false
+            })
+        });
+        applyInstanceMutationResponse(res);
+        const rep = res.sell_report || {};
+        const errs = rep.errors || [];
+        showToast(
+            errs.length
+                ? t(`卖出执行含异常（成功 ${rep.sold_count || 0} 项）：${errs.join('; ')}`, `Spot sell partial (${rep.sold_count || 0}): ${errs.join('; ')}`)
+                : t(`现货卖出完成：共成交 ${rep.sold_count || 0} 项，换回约 $${fmtNum(rep.total_sold_usd || 0, 2)}`, `Sold ${rep.sold_count || 0} Spot item(s) (~$${fmtNum(rep.total_sold_usd || 0, 2)})`),
+            errs.length > 0
+        );
+    } catch (e) {
+        showToast(e.message, true);
+    }
+}
+
+/**
+ * 切换策略详情弹窗内的分段标签页（当前持仓与概览 / 仓位历史 / 历史订单 / 历史成交 / 候选差价）。
+ * @param {string} tab 标签键值
+ */
+function setInstanceDetailTab(tab) {
+    activeInstanceDetailTab = tab;
+    if (activeInstanceDetailCache) {
+        setHtml('modal-inst-detail-body', buildInstanceRuntimeModalHtml(activeInstanceDetailCache));
+        applyRbacUiLocks();
+    }
+}
+
+/**
+ * 打开任意单套策略的完整策略详情 Sheet 弹窗（含启停、止损平仓、当前仓位、仓位历史、历史订单、历史成交与现货余额卖出）。
+ * @param {string} instanceId 策略实例 ID
+ * @param {string} [initialTab='overview'] 初始激活分段标签
+ */
+async function openInstanceRuntimeModal(instanceId, initialTab = 'overview') {
+    activeInstanceDetailTab = initialTab;
+    setText('modal-inst-detail-title', `${t('策略详情', 'Strategy Detail')} · ${instanceId}`);
+    setHtml('modal-inst-detail-body', `<div class="muted">${t('正在同步该策略当前仓位、历史订单、成交记录与现货余额...', 'Loading strategy positions, orders, fills, and balances...')}</div>`);
     openModal('modal-instance-detail');
     try {
         const res = await apiFetch(`/api/admin/instances/${encodeURIComponent(instanceId)}/runtime`);
         if (!res || !res.detail) {
             throw new Error(t('未找到该策略实例运行数据', 'Strategy runtime detail not found'));
         }
+        activeInstanceDetailCache = res;
         const d = res.detail;
         setText('modal-inst-detail-title', `${localizeName(d.name)} (${d.instance_id})`);
-        setHtml('modal-inst-detail-body', buildInstanceRuntimeModalHtml(d));
+        setHtml('modal-inst-detail-body', buildInstanceRuntimeModalHtml(res));
+        applyRbacUiLocks();
     } catch (e) {
         setHtml('modal-inst-detail-body', `<div class="neg">${escapeHtml(String(e?.message || e))}</div>`);
     }
 }
 
 /**
- * 组装单套策略实况弹窗的完整 HTML（复用实盘卡片指标并展开最近 12 条候选差价与 15 条成交记录）。
- * @param {object} d 单策略运行实况视图
+ * 渲染策略详情弹窗内的「当前仓位」面板（合并交易所真实同步合约仓位与本地期现对冲仓位，提供单笔平仓与一键平仓）。
+ * @param {string} instanceId 策略实例 ID
+ * @param {object} sl 策略专属账本对象
  * @returns {string}
  */
-function buildInstanceRuntimeModalHtml(d) {
+function buildStrategyOpenPositionsPanelHtml(instanceId, sl) {
+    const safeId = escapeHtml(instanceId);
+    const openPerps = sl.open_perp_positions || [];
+    const openHedged = sl.open_hedged_positions || [];
+    const totalOpen = openPerps.length + openHedged.length;
+    const rows = [];
+
+    for (const p of openPerps) {
+        const isLong = String(p.direction).toUpperCase() === 'LONG';
+        const upnl = Number(p.unrealized_pnl_usd || 0);
+        const fund = Number(p.cumulative_funding_usd || 0);
+        const liq = p.liquidation_price != null ? `$${fmtNum(p.liquidation_price, 4)}` : '--';
+        rows.push(`<tr>
+            <td><strong>${escapeHtml(String(p.exchange).toUpperCase())}</strong> · <span class="tag">${t('永续合约', 'Perp')}</span></td>
+            <td class="mono"><strong>${escapeHtml(p.symbol)}</strong></td>
+            <td><span class="tag ${isLong ? 'tag-positive' : 'tag-warning'} mono">${isLong ? 'LONG' : 'SHORT'} · ${fmtNum(p.leverage, 1)}x</span></td>
+            <td class="num mono"><strong>${p.quantity}</strong> ($${fmtNum(p.notional_usd, 2)})</td>
+            <td class="num mono">$${fmtNum(p.entry_price, 4)} → $${fmtNum(p.mark_price, 4)}</td>
+            <td class="num mono">${liq}</td>
+            <td class="num mono ${fund >= 0 ? 'pos' : 'neg'}">${fund >= 0 ? '+' : ''}$${fmtNum(fund, 4)}</td>
+            <td class="num mono ${upnl >= 0 ? 'pos' : 'neg'}"><strong>${upnl >= 0 ? '+' : ''}$${fmtNum(upnl, 4)}</strong></td>
+            <td><button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeInstancePositions('${safeId}', '${escapeHtml(p.exchange)}', '${escapeHtml(p.symbol)}')">${t('平仓', 'Close')}</button></td>
+        </tr>`);
+    }
+    for (const hp of openHedged) {
+        const net = Number(hp.net_pnl_usd || 0);
+        rows.push(`<tr>
+            <td><strong>${escapeHtml(String(hp.exchange).toUpperCase())}</strong> · <span class="tag tag-cyan">${t('期现对冲', 'Spot+Perp')}</span></td>
+            <td class="mono"><strong>${escapeHtml(hp.symbol)}</strong></td>
+            <td><span class="tag tag-positive mono">SPOT+SHORT ${fmtNum(hp.leverage, 1)}x</span></td>
+            <td class="num mono"><strong>${hp.base_qty}</strong> ($${fmtNum(hp.notional_usd, 2)})</td>
+            <td class="num mono">$${fmtNum(hp.entry_perp_price, 4)} → $${fmtNum(hp.current_perp_price, 4)}</td>
+            <td class="num mono">${t('距强平 ', 'Liq ')}${fmtNum(hp.distance_to_liq_pct, 1)}%</td>
+            <td class="num mono pos">+$${fmtNum(hp.accrued_funding_usd, 4)}</td>
+            <td class="num mono ${net >= 0 ? 'pos' : 'neg'}"><strong>${net >= 0 ? '+' : ''}$${fmtNum(net, 4)}</strong></td>
+            <td><button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeInstancePositions('${safeId}', null, null, '${escapeHtml(hp.id)}')">${t('平仓', 'Close')}</button></td>
+        </tr>`);
+    }
+
+    const bodyRows = rows.join('') || `<tr><td colspan="9" class="muted">${t('该策略当前无在途持仓。', 'No open positions currently held under this strategy scope.')}</td></tr>`;
+    return `<div class="panel">
+        <div class="panel-header">
+            <div>
+                <span class="panel-title">${t('当前在途仓位', 'Current Open Positions')}</span>
+                <span class="panel-meta" style="margin-left:8px;">${totalOpen} ${t('笔在途', 'open')}</span>
+            </div>
+            <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" ${totalOpen === 0 ? 'disabled' : ''} onclick="closeInstancePositions('${safeId}')">${t('一键平仓', 'Close All Positions')}</button>
+        </div>
+        <div class="panel-body flush table-scroll">
+            <table>
+                <thead><tr><th>${t('交易所 / 类型', 'Venue')}</th><th>${t('币对', 'Pair')}</th><th>${t('方向 / 杠杆', 'Side / Lev')}</th><th class="num">${t('数量 (名义额)', 'Qty (Notional)')}</th><th class="num">${t('开仓价 → 现价', 'Entry → Mark')}</th><th class="num">${t('强平价', 'Liq Px')}</th><th class="num">${t('资金费', 'Funding')}</th><th class="num">${t('浮动净盈亏', 'Unrealized PnL')}</th><th>${t('操作', 'Action')}</th></tr></thead>
+                <tbody>${bodyRows}</tbody>
+            </table>
+        </div>
+    </div>`;
+}
+
+/**
+ * 渲染现货相关策略详情内的「关联现货余额与一键卖出」面板。
+ * @param {string} instanceId 策略实例 ID
+ * @param {object} sl 策略专属账本对象
+ * @returns {string}
+ */
+function buildStrategySpotBalancesPanelHtml(instanceId, sl) {
+    if (!sl.uses_spot) return '';
+    const safeId = escapeHtml(instanceId);
+    const items = sl.spot_balances || [];
+    const sellableCnt = items.filter(b => b.can_market_sell).length;
+    const rowsHtml = items.map(b => {
+        const isQuote = Boolean(b.is_quote_currency);
+        const amt = Number(b.amount || 0);
+        const roleTag = isQuote
+            ? `<span class="tag">${t('计价稳定币 (可用本金)', 'Quote Cash')}</span>`
+            : `<span class="tag tag-cyan">${t('基础币现货持仓', 'Base Spot')}</span>`;
+        const actionHtml = isQuote
+            ? `<span class="muted">${t('计价币免卖出', 'Quote Currency')}</span>`
+            : (b.can_market_sell
+                ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="sellInstanceSpot('${safeId}', '${escapeHtml(b.exchange)}', '${escapeHtml(b.asset)}')">${t('市价卖出', 'Market Sell')}</button>`
+                : `<span class="muted">${amt > 0 ? t('低于最小下单额', 'Below Min Lot') : t('零持仓', 'Zero')}</span>`);
+        return `<tr>
+            <td><strong>${escapeHtml(String(b.exchange).toUpperCase())}</strong></td>
+            <td class="mono"><strong>${escapeHtml(b.asset)}</strong></td>
+            <td>${roleTag}</td>
+            <td class="num mono"><strong>${fmtNum(amt, 6)}</strong></td>
+            <td class="num mono">$${fmtNum(b.usd_price, 4)}</td>
+            <td class="num mono"><strong>$${fmtNum(b.usd_value, 2)}</strong></td>
+            <td>${actionHtml}</td>
+        </tr>`;
+    }).join('') || `<tr><td colspan="7" class="muted">${t('绑定交易所暂无已同步的现货资产余额。', 'No synced Spot balances on bound exchanges.')}</td></tr>`;
+
+    return `<div class="panel">
+        <div class="panel-header">
+            <div>
+                <span class="panel-title">${t('现货账户余额与一键卖出（现货策略专属）', 'Spot Balances & One-Click Sell')}</span>
+                <span class="panel-meta" style="margin-left:8px;">${sellableCnt} ${t('项可卖基础币', 'sellable base asset(s)')}</span>
+            </div>
+            <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" ${sellableCnt === 0 ? 'disabled' : ''} onclick="sellInstanceSpot('${safeId}')">${t('一键卖出现货', 'Sell All Base Spot')}</button>
+        </div>
+        <div class="panel-body flush table-scroll">
+            <table>
+                <thead><tr><th>${t('交易所', 'Exchange')}</th><th>${t('币种', 'Asset')}</th><th>${t('资产角色', 'Role')}</th><th class="num">${t('可用余额', 'Balance')}</th><th class="num">${t('参考单价', 'Est. Price')}</th><th class="num">${t('折合美元', 'USD Value')}</th><th>${t('快速卖出', 'Quick Sell')}</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+        </div>
+    </div>`;
+}
+
+/**
+ * 渲染策略详情弹窗内的「历史成交」分页面板（合并策略双腿成交回报与交易所真实撮合成交）。
+ * @param {object} d 策略实况对象
+ * @param {object} sl 策略专属账本对象
+ * @returns {string}
+ */
+function buildStrategyDetailTradesTabHtml(d, sl) {
+    const botRows = (d.recent_executions || []).map(ex => {
+        const pnl = Number(ex.realized_pnl_usd || 0);
+        return `<tr>
+            <td class="mono muted">${fmtTime(ex.timestamp_ms)}</td>
+            <td><span class="tag tag-cyan">${t('策略双腿单', 'Bot Dual-Leg')}</span></td>
+            <td>${formatExecutionLegsHtml(ex.leg_results)}</td>
+            <td class="num mono">$${fmtNum(ex.total_fees_usd, 4)}</td>
+            <td class="num mono ${pnl >= 0 ? 'pos' : 'neg'}"><strong>${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}</strong></td>
+            <td><span class="tag ${ex.status === 'filled' ? 'tag-positive' : 'tag-warning'}">${escapeHtml(String(ex.status).toUpperCase())}</span></td>
+        </tr>`;
+    });
+    const venueRows = (sl.trade_history || []).map(tr => {
+        const pnl = Number(tr.realized_pnl_usd || 0);
+        const isBuy = tr.side === 'buy';
+        return `<tr>
+            <td class="mono muted">${fmtTime(tr.timestamp_ms)}</td>
+            <td><strong>${escapeHtml(String(tr.exchange).toUpperCase())}</strong> · <span class="tag">${escapeHtml(tr.role)}</span></td>
+            <td class="mono"><strong class="${isBuy ? 'pos' : 'cyan-text'}">${isBuy ? 'BUY' : 'SELL'}</strong> ${escapeHtml(tr.symbol)} @ $${fmtNum(tr.price, 4)} × ${tr.qty} ($${fmtNum(tr.quote_qty_usd, 2)})</td>
+            <td class="num mono">${fmtNum(tr.fee, 5)} ${escapeHtml(tr.fee_asset)}</td>
+            <td class="num mono ${pnl > 0 ? 'pos' : (pnl < 0 ? 'neg' : 'muted')}">${pnl !== 0 ? `${pnl > 0 ? '+' : ''}$${fmtNum(pnl, 4)}` : '--'}</td>
+            <td class="mono muted">#${escapeHtml(tr.trade_id)}</td>
+        </tr>`;
+    });
+    const allRows = [...botRows, ...venueRows].join('') || `<tr><td colspan="6" class="muted">${t('暂无历史成交记录。', 'No historical trade fills recorded yet.')}</td></tr>`;
+    return `<div class="panel"><div class="panel-header"><span class="panel-title">${t('历史成交明细（策略双腿成交 + 交易所真实撮合成交）', 'Historical Trade Fills')}</span></div><div class="panel-body flush table-scroll"><table><thead><tr><th>${t('时间', 'Time')}</th><th>${t('来源 / 角色', 'Source')}</th><th>${t('成交详情', 'Execution Detail')}</th><th class="num">${t('手续费', 'Fee')}</th><th class="num">${t('已实现盈亏', 'Realized PnL')}</th><th>${t('状态 / 成交号', 'Status / ID')}</th></tr></thead><tbody>${allRows}</tbody></table></div></div>`;
+}
+
+/**
+ * 渲染策略详情弹窗内的「仓位历史 / 历史订单 / 历史成交 / 候选差价」分页面板 HTML。
+ * @param {object} d 策略实况对象
+ * @param {object} sl 策略专属账本对象
+ * @param {string} tab 当前激活分段
+ * @returns {string}
+ */
+function buildStrategyDetailHistoryTabHtml(d, sl, tab) {
+    if (tab === 'trades') {
+        return buildStrategyDetailTradesTabHtml(d, sl);
+    }
+    if (tab === 'pos_history') {
+        const rows = (sl.position_history || []).map(p => {
+            const pnl = Number(p.realized_pnl_usd || 0);
+            const fund = Number(p.funding_usd || 0);
+            return `<tr>
+                <td class="mono muted">${fmtTime(p.closed_at_ms)}</td>
+                <td><strong>${escapeHtml(String(p.exchange).toUpperCase())}</strong></td>
+                <td class="mono"><strong>${escapeHtml(p.symbol)}</strong></td>
+                <td><span class="tag mono">${escapeHtml(p.direction)}</span></td>
+                <td class="num mono">${p.closed_qty} ($${fmtNum(p.notional_usd, 2)})</td>
+                <td class="num mono">$${fmtNum(p.entry_price, 4)} → $${fmtNum(p.exit_price, 4)}</td>
+                <td class="num mono ${fund >= 0 ? 'pos' : 'neg'}">${fund >= 0 ? '+' : ''}$${fmtNum(fund, 4)}</td>
+                <td class="num mono ${pnl >= 0 ? 'pos' : 'neg'}"><strong>${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}</strong></td>
+                <td class="muted">${escapeHtml(p.close_reason || '--')}</td>
+            </tr>`;
+        }).join('') || `<tr><td colspan="9" class="muted">${t('暂无历史已平仓位记录（当在途仓位平仓或止损全平时将自动归档至此）。', 'No closed position history archived for this strategy yet.')}</td></tr>`;
+        return `<div class="panel"><div class="panel-header"><span class="panel-title">${t('历史仓位归档记录', 'Closed Position History')}</span></div><div class="panel-body flush table-scroll"><table><thead><tr><th>${t('平仓时间', 'Closed At')}</th><th>${t('交易所', 'Venue')}</th><th>${t('币对', 'Pair')}</th><th>${t('方向', 'Side')}</th><th class="num">${t('平仓数量 (名义额)', 'Qty')}</th><th class="num">${t('开仓价 → 平仓价', 'Entry → Exit')}</th><th class="num">${t('累计资金费', 'Funding')}</th><th class="num">${t('已实现盈亏', 'Realized PnL')}</th><th>${t('平仓原因', 'Reason')}</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    }
+    if (tab === 'orders') {
+        const rows = (sl.order_history || []).map(o => {
+            const stInfo = classifyLedgerOrderStatus(o.status);
+            const isBuy = o.side === 'buy';
+            const avgTxt = Number(o.avg_fill_price || 0) > 0 ? `$${fmtNum(o.avg_fill_price, 4)}` : '--';
+            return `<tr>
+                <td class="mono muted">${fmtTime(o.updated_at_ms || o.created_at_ms)}</td>
+                <td><strong>${escapeHtml(String(o.exchange).toUpperCase())}</strong> · <span class="tag">${o.instrument === 'spot' ? t('现货', 'Spot') : t('永续', 'Perp')}</span></td>
+                <td class="mono"><strong>${escapeHtml(o.symbol)}</strong></td>
+                <td><span class="mono ${isBuy ? 'pos' : 'cyan-text'}"><strong>${isBuy ? 'BUY' : 'SELL'}</strong></span> · <span class="mono muted">${escapeHtml(o.order_type)}${o.reduce_only ? ' (RO)' : ''}</span></td>
+                <td class="num mono">$${fmtNum(o.price, 4)} / ${avgTxt}</td>
+                <td class="num mono">${o.executed_qty} / ${o.orig_qty}</td>
+                <td class="num mono">$${fmtNum(o.notional_usd, 2)}</td>
+                <td class="mono muted">#${escapeHtml(o.order_id)}</td>
+                <td><span class="tag ${stInfo.cls}">${stInfo.label}</span></td>
+            </tr>`;
+        }).join('') || `<tr><td colspan="9" class="muted">${t('该策略关联交易所与币对下暂无历史或活跃委托订单。', 'No orders synced for this strategy scope yet.')}</td></tr>`;
+        return `<div class="panel"><div class="panel-header"><span class="panel-title">${t('历史与当前委托订单', 'Order History & Resting Orders')}</span></div><div class="panel-body flush table-scroll"><table><thead><tr><th>${t('时间', 'Time')}</th><th>${t('交易所 / 市场', 'Venue')}</th><th>${t('币对', 'Pair')}</th><th>${t('方向 / 类型', 'Side / Type')}</th><th class="num">${t('委托价 / 均价', 'Limit / Avg')}</th><th class="num">${t('已成 / 委托量', 'Filled / Qty')}</th><th class="num">${t('名义额', 'Notional')}</th><th>${t('订单号', 'Order ID')}</th><th>${t('状态', 'Status')}</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    }
     const minBps = Number(d.min_net_spread_bps || 0);
     const candRows = (d.recent_candidates || []).map(c => {
         const sym = c.legs?.[0]?.symbol || '--';
@@ -4719,40 +5422,195 @@ function buildInstanceRuntimeModalHtml(d) {
             <td><span class="tag ${hit ? 'tag-positive' : 'tag'}">${hit ? t('达标可触发', 'QUALIFIED') : t('低于门槛', 'SUB-THRESHOLD')}</span></td>
         </tr>`;
     }).join('') || `<tr><td colspan="6" class="muted">${t('暂无近期同路由候选差价记录', 'No recent candidate spreads recorded')}</td></tr>`;
-
-    const execRows = (d.recent_executions || []).map(ex => {
-        const pnl = Number(ex.realized_pnl_usd || 0);
-        return `<tr>
-            <td class="mono muted">${fmtTime(ex.timestamp_ms)}</td>
-            <td>${formatExecutionLegsHtml(ex.leg_results)}</td>
-            <td class="num mono">${fmtNum(Number(ex.total_latency_us || 0) / 1000, 1)} ms</td>
-            <td class="num mono">$${fmtNum(ex.total_fees_usd, 4)}</td>
-            <td class="num mono ${pnl >= 0 ? 'pos' : 'neg'}"><strong>${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}</strong></td>
-            <td><span class="tag ${ex.status === 'filled' ? 'tag-positive' : 'tag-warning'}">${escapeHtml(String(ex.status).toUpperCase())}</span></td>
-        </tr>`;
-    }).join('') || `<tr><td colspan="6" class="muted">${t('暂无成交记录', 'No executions yet')}</td></tr>`;
-
-    return `${renderSingleLiveStrategyCard(d, true)}
-        <div class="panel">
-            <div class="panel-header"><span class="panel-title">${t('最近捕获双所候选差价明细 (Top 12)', 'Recent Candidate Spreads (Top 12)')}</span></div>
-            <div class="panel-body flush table-scroll">
-                <table>
-                    <thead><tr><th>${t('时间', 'Time')}</th><th>${t('币对', 'Pair')}</th><th>${t('双腿方向与盘口价', 'Legs & Book Prices')}</th><th class="num">${t('测算名义额', 'Notional')}</th><th class="num">${t('扣费净差价', 'Net Edge')}</th><th>${t('状态', 'Gate')}</th></tr></thead>
-                    <tbody>${candRows}</tbody>
-                </table>
-            </div>
-        </div>
-        <div class="panel">
-            <div class="panel-header"><span class="panel-title">${t('本策略专属成交与回滚明细 (Top 15)', 'Strategy Execution Blotter (Top 15)')}</span></div>
-            <div class="panel-body flush table-scroll">
-                <table>
-                    <thead><tr><th>${t('时间', 'Time')}</th><th>${t('双腿成交均价与数量', 'Leg Fills')}</th><th class="num">${t('耗时', 'Latency')}</th><th class="num">${t('手续费', 'Fees')}</th><th class="num">${t('净盈亏', 'Net PnL')}</th><th>${t('状态', 'Status')}</th></tr></thead>
-                    <tbody>${execRows}</tbody>
-                </table>
-            </div>
-        </div>`;
+    return `<div class="panel"><div class="panel-header"><span class="panel-title">${t('最近捕获双所候选差价明细 (Top 12)', 'Recent Candidate Spreads (Top 12)')}</span></div><div class="panel-body flush table-scroll"><table><thead><tr><th>${t('时间', 'Time')}</th><th>${t('币对', 'Pair')}</th><th>${t('双腿方向与盘口价', 'Legs & Book Prices')}</th><th class="num">${t('测算名义额', 'Notional')}</th><th class="num">${t('扣费净差价', 'Net Edge')}</th><th>${t('状态', 'Gate')}</th></tr></thead><tbody>${candRows}</tbody></table></div></div>`;
 }
 
+/**
+ * 组装单套策略详情弹窗的完整 HTML（顶部启停/止损工具栏 + 5 分段导航 + 当前仓位/现货余额/仓位历史/历史订单/历史成交）。
+ * @param {object} res 后端 `/api/admin/instances/:id/runtime` 完整响应或单 detail 对象
+ * @returns {string}
+ */
+function buildInstanceRuntimeModalHtml(res) {
+    const d = res?.detail || res;
+    const sl = res?.strategy_ledger || {
+        uses_spot: d.uses_spot ?? isSpotStrategyArchetype(d.archetype),
+        uses_perp: d.uses_perp ?? isPerpStrategyArchetype(d.archetype),
+        open_perp_positions: [],
+        open_hedged_positions: [],
+        position_history: [],
+        order_history: [],
+        trade_history: [],
+        spot_balances: []
+    };
+    const safeId = escapeHtml(d.instance_id);
+    const isEnabled = d.enabled !== false;
+    const openCnt = (sl.open_perp_positions?.length || 0) + (sl.open_hedged_positions?.length || 0);
+    const posHistCnt = sl.position_history?.length || 0;
+    const ordCnt = sl.order_history?.length || 0;
+    const trdCnt = (d.recent_executions?.length || 0) + (sl.trade_history?.length || 0);
+
+    const startLbl = d.loss_guard_tripped ? t('解除保护并启动', 'Re-arm & Start') : t('启动策略', 'Start Strategy');
+    const toggleBtn = isEnabled
+        ? `<button type="button" class="btn btn-xs btn-warn" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${safeId}', false)">${t('停止策略', 'Stop Strategy')}</button>`
+        : `<button type="button" class="btn btn-xs btn-success" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${safeId}', true)">${startLbl}</button>`;
+    const stopLossBtn = `<button type="button" class="btn btn-xs btn-danger-solid" data-perm="strategy_edit" onclick="stopAndUnwindInstance('${safeId}', ${Boolean(sl.uses_spot)})">${sl.uses_spot ? t('止损停跑并全平/卖出现货', 'Stop & Liquidate All') : t('止损停跑并一键平仓', 'Stop & Close All')}</button>`;
+    const closeAllBtn = sl.uses_perp
+        ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeInstancePositions('${safeId}')">${t('一键平仓', 'Close All')}</button>`
+        : '';
+    const sellAllBtn = sl.uses_spot
+        ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="sellInstanceSpot('${safeId}')">${t('一键卖出现货', 'Sell All Spot')}</button>`
+        : '';
+
+    const tab = activeInstanceDetailTab || 'overview';
+    const tabContent = tab === 'overview'
+        ? `${renderSingleLiveStrategyCard(d, true)}${buildStrategyOpenPositionsPanelHtml(d.instance_id, sl)}${buildStrategySpotBalancesPanelHtml(d.instance_id, sl)}`
+        : buildStrategyDetailHistoryTabHtml(d, sl, tab);
+
+    return `<div class="panel">
+            <div class="toolbar" style="flex-wrap:wrap;gap:10px;">
+                <div id="inst-detail-seg" class="inline-seg" role="tablist">
+                    <button type="button" class="${tab === 'overview' ? 'active' : ''}" onclick="setInstanceDetailTab('overview')">${t(`当前仓位与概览 (${openCnt})`, `Positions & Overview (${openCnt})`)}</button>
+                    <button type="button" class="${tab === 'pos_history' ? 'active' : ''}" onclick="setInstanceDetailTab('pos_history')">${t(`仓位历史 (${posHistCnt})`, `Position History (${posHistCnt})`)}</button>
+                    <button type="button" class="${tab === 'orders' ? 'active' : ''}" onclick="setInstanceDetailTab('orders')">${t(`历史订单 (${ordCnt})`, `Orders (${ordCnt})`)}</button>
+                    <button type="button" class="${tab === 'trades' ? 'active' : ''}" onclick="setInstanceDetailTab('trades')">${t(`历史成交 (${trdCnt})`, `Fills (${trdCnt})`)}</button>
+                    <button type="button" class="${tab === 'candidates' ? 'active' : ''}" onclick="setInstanceDetailTab('candidates')">${t('候选差价', 'Candidates')}</button>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    ${toggleBtn}
+                    ${closeAllBtn}
+                    ${sellAllBtn}
+                    ${stopLossBtn}
+                    <button type="button" class="btn btn-xs" onclick="openInstanceRuntimeModal('${safeId}', '${escapeHtml(tab)}')">${t('刷新', 'Refresh')}</button>
+                </div>
+            </div>
+        </div>
+        ${tabContent}`;
+}
+
+/**
+ * 生成策略列表行内的独立亏损保护状态与阈值徽标 HTML。
+ * @param {object} inst 策略实例对象
+ * @returns {string}
+ */
+function buildInstanceLossGuardTagsHtml(inst) {
+    if (inst.loss_guard_tripped) {
+        const tip = escapeHtml(inst.loss_guard_reason || t('单策略亏损已达阈值自动保护停机', 'Per-strategy loss guard tripped'));
+        return `<div style="margin-top:4px;"><span class="tag tag-negative" title="${tip}">${t('已触发亏损保护停机', 'Loss Guard Tripped')}</span></div>`;
+    }
+    const maxLoss = Number(inst.max_loss_usd || 0);
+    if (maxLoss <= 0) {
+        return '';
+    }
+    const actShort = inst.loss_protection_action === 'stop_only'
+        ? t('仅停跑', 'Stop')
+        : t('自动平仓', 'Unwind');
+    return `<div style="margin-top:4px;"><span class="tag tag-cyan mono">${t('亏损保护', 'Max Loss')}: $${fmtNum(maxLoss, 0)} (${actShort})</span></div>`;
+}
+
+/**
+ * 生成策略列表单行的账户绑定标签 HTML。
+ * @param {object} inst 策略实例对象
+ * @param {Map<string, object>} accMap 账户映射表
+ * @returns {string}
+ */
+function buildInstanceBoundAccountsHtml(inst, accMap) {
+    const roles = resolveInstanceAccountRoles(inst, accMap);
+    if (roles.isCross && roles.primaryId) {
+        const pEx = accMap.get(roles.primaryId)?.exchange?.toUpperCase();
+        const pTag = `<span class="tag tag-positive mono">${t('主所', 'Main')} ${pEx ? `${pEx}:${roles.primaryId}` : roles.primaryId}</span>`;
+        const tTags = roles.targetIds.length
+            ? roles.targetIds.map(aid => {
+                const ex = accMap.get(aid)?.exchange?.toUpperCase();
+                return `<span class="tag tag-cyan mono" style="margin:1px 2px;">${ex ? `${ex}:${aid}` : aid}</span>`;
+            }).join('')
+            : `<span class="tag tag-warning">${t('待选套利所', 'No Target')}</span>`;
+        return `<div style="display:flex;flex-direction:column;gap:4px;"><div>${pTag}</div>` +
+            `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:3px;"><span class="muted" style="font-size:0.75rem;">${t('→ 套利', '→ Target')}</span>${tTags}</div></div>`;
+    }
+    if (roles.allIds.length) {
+        const rolePrefix = isMultiVenueMeshArchetype(inst.archetype) ? t('网格', 'Mesh') : t('单所', 'Venue');
+        return `<div style="display:flex;flex-wrap:wrap;gap:2px;">` + roles.allIds.map(aid => {
+            const ex = accMap.get(aid)?.exchange?.toUpperCase();
+            return `<span class="tag mono" style="margin:1px 2px;">${rolePrefix} ${ex ? `${ex}:${aid}` : aid}</span>`;
+        }).join('') + `</div>`;
+    }
+    return `<span class="muted">${t('全部启用账户', 'All Active')}</span>`;
+}
+
+/**
+ * 渲染策略列表表格中的单行 HTML（含启停/平仓/现货卖出按钮及独立亏损保护状态）。
+ * @param {object} i 策略实例对象
+ * @param {Map<string, object>} accMap 账户映射表
+ * @param {Array<object>} rules 币对规则列表
+ * @returns {string}
+ */
+function buildAdminInstanceRowHtml(i, accMap, rules) {
+    const nextStage = i.stage === 'shadow_paper' ? 'canary_live' : (i.stage === 'canary_live' ? 'production_live' : 'shadow_paper');
+    const btnTxt = i.stage === 'shadow_paper'
+        ? t('升级为小额实盘', 'Promote to Canary')
+        : (i.stage === 'canary_live' ? t('升级为正式运行', 'Promote to Live') : t('切回模拟试跑', 'Demote to Shadow'));
+    const stCls = i.stage === 'production_live' ? 'tag-positive' : (i.stage === 'shadow_paper' ? 'tag-cyan' : 'tag-warning');
+    const safeName = localizeName(i.name).replace(/'/g, '');
+    const diag = diagnoseInstanceAgainstRules(i, rules, accMap);
+    let ruleImpactBadge = `<div style="margin-top:4px;"><span class="tag tag-positive">${t('运行中', 'Running')}</span></div>`;
+    if (!i.enabled) {
+        ruleImpactBadge = i.loss_guard_tripped
+            ? ''
+            : `<div style="margin-top:4px;"><span class="tag tag-negative">${t('已停止运行', 'Stopped')}</span></div>`;
+    } else if (diag.activeSymbols.length === 0 && diag.blockedSymbols.length > 0) {
+        const firstReason = isEn() ? diag.blockedSymbols[0].reasonEn : diag.blockedSymbols[0].reasonZh;
+        ruleImpactBadge = `<div style="margin-top:4px;"><span class="tag tag-negative">${t(`受币对规则限制已停跑 (${firstReason})`, `Halted by Pair Rule (${firstReason})`)}</span></div>`;
+    } else if (diag.blockedSymbols.length > 0) {
+        ruleImpactBadge = `<div style="margin-top:4px;"><span class="tag tag-warning">${t(`${diag.blockedSymbols.length} 个币对受规则限制停跑`, `${diag.blockedSymbols.length} Pair(s) Restricted`)}</span></div>`;
+    }
+
+    const blockedMap = new Map(diag.blockedSymbols.map(b => [b.sym, isEn() ? b.reasonEn : b.reasonZh]));
+    const allSyms = i.symbols || [];
+    const visibleSyms = allSyms.slice(0, 6);
+    const hiddenCount = Math.max(0, allSyms.length - visibleSyms.length);
+    const symsHtml = visibleSyms.map(sym => {
+        const reason = blockedMap.get(sym);
+        return !reason
+            ? `<span class="mono">${escapeHtml(sym)}</span>`
+            : `<span class="tag tag-negative mono" title="${escapeHtml(reason)}" style="margin:1px 2px;">${escapeHtml(sym)} (${escapeHtml(reason)})</span>`;
+    }).join(', ') + (hiddenCount > 0 ? ` <span class="tag tag-cyan mono" title="${escapeHtml(allSyms.join(', '))}">+${hiddenCount} ${t('个币对', 'more')}</span>` : '');
+    const startLbl = i.loss_guard_tripped ? t('解除保护并启动', 'Re-arm & Start') : t('启动策略', 'Start');
+
+    return `<tr>
+        <td><strong>${escapeHtml(localizeName(i.name))}</strong><div class="mono muted">${escapeHtml(i.instance_id)}</div></td>
+        <td>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span>${escapeHtml(archLabel(i.archetype))}</span>
+                <button class="tip-pill-btn" onclick="openStrategyGuideModal('${escapeHtml(i.archetype)}', '${escapeHtml(safeName)}')">${t('ⓘ 策略详解', 'ⓘ Strategy Guide')}</button>
+            </div>
+        </td>
+        <td><span class="tag ${stCls}">${escapeHtml(stageLabel(i.stage))}</span>${ruleImpactBadge}${buildInstanceLossGuardTagsHtml(i)}</td>
+        <td>${buildInstanceBoundAccountsHtml(i, accMap)}</td>
+        <td>${symsHtml}</td>
+        <td><span class="tag">${escapeHtml(depthLabel(i.depth_tier))}</span></td>
+        <td class="num">$${i.order_notional_usd}</td>
+        <td class="num pos"><strong>${Number(i.shadow_signals_count || 0)} ${t('次', 'hits')}</strong> · ${i.alpha_decay_50ms_survival_pct}%</td>
+        <td class="num">$${fmtNum(i.realized_pnl_usd, 4)}</td>
+        <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-xs btn-tinted" onclick="openInstanceRuntimeModal('${i.instance_id}')">${t('策略详情', 'Details')}</button>
+                ${i.enabled
+                    ? `<button type="button" class="btn btn-xs btn-warn" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${i.instance_id}', false)">${t('停止策略', 'Stop')}</button>`
+                    : `<button type="button" class="btn btn-xs btn-success" data-perm="strategy_edit" onclick="toggleInstanceEnabled('${i.instance_id}', true)">${startLbl}</button>`}
+                ${isPerpStrategyArchetype(i.archetype) ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeInstancePositions('${i.instance_id}')">${t('一键平仓', 'Close All')}</button>` : ''}
+                ${isSpotStrategyArchetype(i.archetype) ? `<button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="sellInstanceSpot('${i.instance_id}')">${t('一键卖出', 'Sell Spot')}</button>` : ''}
+                <button type="button" class="btn btn-xs" onclick="openInstanceModal('${i.instance_id}')">${t('编辑参数', 'Edit')}</button>
+                <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="promoteInstance('${i.instance_id}', '${nextStage}')">${btnTxt}</button>
+                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="deleteInstance('${i.instance_id}')">${t('删除', 'Delete')}</button>
+            </div>
+        </td>
+    </tr>`;
+}
+
+/**
+ * 渲染管理台策略实例总表并同步顶部实盘运行跳转提示。
+ * @param {Array<object>} instances 策略实例列表
+ */
 function renderAdminInstances(instances) {
     renderAdminLiveJumpBanner(latestState?.live_strategies || []);
     const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a]));
@@ -4760,86 +5618,7 @@ function renderAdminInstances(instances) {
     const sortedInstances = [...instances].sort((a, b) =>
         stageSortRank(a.stage) - stageSortRank(b.stage) || String(a.instance_id).localeCompare(String(b.instance_id))
     );
-    setHtml('adm-instances-tbody', sortedInstances.map(i => {
-        const nextStage = i.stage === 'shadow_paper' ? 'canary_live' : (i.stage === 'canary_live' ? 'production_live' : 'shadow_paper');
-        const btnTxt = i.stage === 'shadow_paper'
-            ? t('升级为小额实盘', 'Promote to Canary')
-            : (i.stage === 'canary_live' ? t('升级为正式运行', 'Promote to Live') : t('切回模拟试跑', 'Demote to Shadow'));
-        const stCls = i.stage === 'production_live' ? 'tag-positive' : (i.stage === 'shadow_paper' ? 'tag-cyan' : 'tag-warning');
-        const safeName = localizeName(i.name).replace(/'/g, '');
-        const roles = resolveInstanceAccountRoles(i, accMap);
-        let boundHtml = '';
-        if (roles.isCross && roles.primaryId) {
-            const pEx = accMap.get(roles.primaryId)?.exchange?.toUpperCase();
-            const pTag = `<span class="tag tag-positive mono">${t('主所', 'Main')} ${pEx ? `${pEx}:${roles.primaryId}` : roles.primaryId}</span>`;
-            const tTags = roles.targetIds.length
-                ? roles.targetIds.map(aid => {
-                    const ex = accMap.get(aid)?.exchange?.toUpperCase();
-                    return `<span class="tag tag-cyan mono" style="margin:1px 2px;">${ex ? `${ex}:${aid}` : aid}</span>`;
-                }).join('')
-                : `<span class="tag tag-warning">${t('待选套利所', 'No Target')}</span>`;
-            boundHtml = `<div style="display:flex;flex-direction:column;gap:4px;">` +
-                `<div>${pTag}</div>` +
-                `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:3px;"><span class="muted" style="font-size:0.75rem;">${t('→ 套利', '→ Target')}</span>${tTags}</div>` +
-                `</div>`;
-        } else if (roles.allIds.length) {
-            const rolePrefix = isMultiVenueMeshArchetype(i.archetype) ? t('网格', 'Mesh') : t('单所', 'Venue');
-            boundHtml = `<div style="display:flex;flex-wrap:wrap;gap:2px;">` + roles.allIds.map(aid => {
-                const ex = accMap.get(aid)?.exchange?.toUpperCase();
-                return `<span class="tag mono" style="margin:1px 2px;">${rolePrefix} ${ex ? `${ex}:${aid}` : aid}</span>`;
-            }).join('') + `</div>`;
-        } else {
-            boundHtml = `<span class="muted">${t('全部启用账户', 'All Active')}</span>`;
-        }
-
-        const diag = diagnoseInstanceAgainstRules(i, rules, accMap);
-        let ruleImpactBadge = '';
-        if (!i.enabled) {
-            ruleImpactBadge = `<div style="margin-top:4px;"><span class="tag">${t('策略本身已停用', 'Instance Disabled')}</span></div>`;
-        } else if (diag.activeSymbols.length === 0 && diag.blockedSymbols.length > 0) {
-            const firstReason = isEn() ? diag.blockedSymbols[0].reasonEn : diag.blockedSymbols[0].reasonZh;
-            ruleImpactBadge = `<div style="margin-top:4px;"><span class="tag tag-negative">${t(`⏸ 受币对规则限制已停跑 (${firstReason})`, `⏸ Halted by Pair Rule (${firstReason})`)}</span></div>`;
-        } else if (diag.blockedSymbols.length > 0) {
-            ruleImpactBadge = `<div style="margin-top:4px;"><span class="tag tag-warning">${t(`⚠️ ${diag.blockedSymbols.length} 个币对受规则限制停跑`, `⚠️ ${diag.blockedSymbols.length} Pair(s) Restricted`)}</span></div>`;
-        }
-
-        const blockedMap = new Map(diag.blockedSymbols.map(b => [b.sym, isEn() ? b.reasonEn : b.reasonZh]));
-        const allSyms = i.symbols || [];
-        const visibleSyms = allSyms.slice(0, 6);
-        const hiddenCount = Math.max(0, allSyms.length - visibleSyms.length);
-        const symsHtml = visibleSyms.map(sym => {
-            const reason = blockedMap.get(sym);
-            if (!reason) return `<span class="mono">${escapeHtml(sym)}</span>`;
-            return `<span class="tag tag-negative mono" title="${escapeHtml(reason)}" style="margin:1px 2px;">${escapeHtml(sym)} (${escapeHtml(reason)})</span>`;
-        }).join(', ') + (hiddenCount > 0
-            ? ` <span class="tag tag-cyan mono" title="${escapeHtml(allSyms.join(', '))}">+${hiddenCount} ${t('个币对', 'more')}</span>`
-            : '');
-
-        return `<tr>
-            <td><strong>${escapeHtml(localizeName(i.name))}</strong><div class="mono muted">${escapeHtml(i.instance_id)}</div></td>
-            <td>
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <span>${escapeHtml(archLabel(i.archetype))}</span>
-                    <button class="tip-pill-btn" onclick="openStrategyGuideModal('${escapeHtml(i.archetype)}', '${escapeHtml(safeName)}')">${t('ⓘ 策略详解', 'ⓘ Strategy Guide')}</button>
-                </div>
-            </td>
-            <td><span class="tag ${stCls}">${escapeHtml(stageLabel(i.stage))}</span>${ruleImpactBadge}</td>
-            <td>${boundHtml}</td>
-            <td>${symsHtml}</td>
-            <td><span class="tag">${escapeHtml(depthLabel(i.depth_tier))}</span></td>
-            <td class="num">$${i.order_notional_usd}</td>
-            <td class="num pos"><strong>${Number(i.shadow_signals_count || 0)} ${t('次', 'hits')}</strong> · ${i.alpha_decay_50ms_survival_pct}%</td>
-            <td class="num">$${fmtNum(i.realized_pnl_usd, 4)}</td>
-            <td>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button type="button" class="btn btn-xs btn-tinted" onclick="openInstanceRuntimeModal('${i.instance_id}')">${t('查看实况', 'Live View')}</button>
-                    <button type="button" class="btn btn-xs" onclick="openInstanceModal('${i.instance_id}')">${t('编辑参数', 'Edit')}</button>
-                    <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="promoteInstance('${i.instance_id}', '${nextStage}')">${btnTxt}</button>
-                    <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="deleteInstance('${i.instance_id}')">${t('删除', 'Delete')}</button>
-                </div>
-            </td>
-        </tr>`;
-    }).join(''));
+    setHtml('adm-instances-tbody', sortedInstances.map(i => buildAdminInstanceRowHtml(i, accMap, rules)).join(''));
 }
 
 let hlpTransferIsDeposit = true;
@@ -6253,6 +7032,32 @@ function updateInstSpreadHint() {
 }
 
 /**
+ * 动态更新策略配置弹窗内的单策略独立亏损保护语义说明。
+ */
+function updateInstLossHint() {
+    const el = document.getElementById('inst-loss-hint');
+    if (!el) return;
+    const maxLoss = Number(document.getElementById('inst-max-loss')?.value || 0);
+    const action = document.getElementById('inst-loss-action')?.value || 'stop_and_unwind';
+    if (maxLoss <= 0) {
+        el.className = 'field-hint';
+        el.textContent = t(
+            '当前为 0（不启用单策略亏损上限，仅受全局风控保护）；建议实盘策略设置如 10 ~ 50 USD',
+            '0 = per-strategy loss limit disabled (only global circuit breaker applies)'
+        );
+        return;
+    }
+    el.className = 'field-hint pos';
+    const actDesc = action === 'stop_only'
+        ? t('自动停止本策略不再开新单（保留持仓人工处理）', 'auto-stop new orders and keep open positions')
+        : t('自动停止本策略并市价平掉在途仓位/卖出现货止损', 'auto-stop and market-close open positions / spot');
+    el.textContent = t(
+        `当本策略「周期净已实现亏损 + 持仓浮亏」达到 $${maxLoss.toFixed(2)} 时，${actDesc}，不影响其他运行中策略`,
+        `When realized + floating loss reaches $${maxLoss.toFixed(2)}, ${actDesc} without affecting other strategies`
+    );
+}
+
+/**
  * 根据策略模型动态切换「跨所主从账户选择」与「单所闭环账户选择」面板，并更新各角色量化职责文案。
  */
 function onInstArchetypeChange() {
@@ -6318,6 +7123,85 @@ function onPrimaryAccountChange() {
     });
 }
 
+/**
+ * 在策略编辑弹窗内渲染主交易所下拉框、套利从盘勾选组与单所账户勾选组。
+ * @param {object|null} existing 既有策略实例
+ * @param {Array<object>} accounts 排序后的账户列表
+ * @param {Map<string, object>} accMap 账户映射表
+ */
+function populateInstanceAccountControls(existing, accounts, accMap) {
+    const roles = existing
+        ? resolveInstanceAccountRoles(existing, accMap)
+        : {
+            isCross: true,
+            primaryId: accounts[0]?.account_id || '',
+            targetIds: accounts.filter(a => a.exchange !== accounts[0]?.exchange).slice(0, 1).map(a => a.account_id),
+            allIds: accounts.length ? [accounts[0].account_id] : []
+        };
+    const primarySel = document.getElementById('inst-primary-acc');
+    if (primarySel) {
+        const defaultPrimary = roles.primaryId || accounts[0]?.account_id || '';
+        primarySel.innerHTML = accounts.map(a => `
+            <option value="${a.account_id}" ${a.account_id === defaultPrimary ? 'selected' : ''}>
+                ${a.exchange.toUpperCase()} · ${localizeName(a.label)} (${a.account_id})
+            </option>`).join('');
+    }
+    const selTargets = new Set(
+        roles.targetIds.length
+            ? roles.targetIds
+            : accounts.filter(a => a.exchange !== accMap.get(primarySel?.value)?.exchange).slice(0, 1).map(a => a.account_id)
+    );
+    const targetBox = document.getElementById('inst-target-acc-checkboxes');
+    if (targetBox) {
+        targetBox.innerHTML = accounts.map(a => `
+            <label class="check-pill">
+                <input type="checkbox" name="inst-target-cb" value="${a.account_id}" ${selTargets.has(a.account_id) ? 'checked' : ''} />
+                <span><strong>${a.exchange.toUpperCase()}</strong> · ${localizeName(a.label)} (<span class="mono">${a.account_id}</span>)</span>
+            </label>`).join('');
+    }
+    const selectedAccs = new Set(
+        existing?.account_ids?.length ? existing.account_ids : (accounts.length ? [accounts[0].account_id] : [])
+    );
+    const accBox = document.getElementById('inst-acc-checkboxes');
+    if (accBox) {
+        accBox.innerHTML = accounts.map(a => `
+            <label class="check-pill">
+                <input type="checkbox" name="inst-acc-cb" value="${a.account_id}" ${selectedAccs.has(a.account_id) ? 'checked' : ''} />
+                <span><strong>${a.exchange.toUpperCase()}</strong> · ${localizeName(a.label)} (<span class="mono">${a.account_id}</span>)</span>
+            </label>`).join('');
+    }
+}
+
+/**
+ * 在策略编辑弹窗内渲染监控币对勾选组并清空搜索词与推荐芯片。
+ * @param {object|null} existing 既有策略实例
+ * @param {string} targetDefaultSym 默认首选币对
+ */
+function populateInstanceSymbolCheckboxes(existing, targetDefaultSym) {
+    const ruleSyms = (latestState?.rules || []).map(r => r.symbol);
+    const allSyms = Array.from(new Set([...ruleSyms, ...(existing ? existing.symbols : [targetDefaultSym])]));
+    const selSyms = new Set(existing ? existing.symbols : [targetDefaultSym]);
+    const searchEl = document.getElementById('inst-sym-search');
+    if (searchEl) searchEl.value = '';
+    const extraEl = document.getElementById('inst-sym-catalog-extra');
+    if (extraEl) extraEl.innerHTML = '';
+    document.getElementById('inst-sym-checkboxes').innerHTML = allSyms.map(sym => {
+        const info = lookupSyncedPairVenues(sym);
+        const subBadge = info.found
+            ? ` <span class="muted" style="font-size:0.72rem;">(${info.spotSet.size}${t('现', 'S')}/${info.perpSet.size}${t('合', 'P')})</span>`
+            : '';
+        return `<label class="check-pill" data-inst-sym="${sym}">
+            <input type="checkbox" name="inst-sym-cb" value="${sym}" ${selSyms.has(sym) ? 'checked' : ''} />
+            <span class="mono">${sym}</span>${subBadge}
+        </label>`;
+    }).join('');
+}
+
+/**
+ * 打开新建或编辑套利策略参数弹窗，回填策略核心参数与单策略独立亏损保护设置。
+ * @param {string} [instanceId] 既有策略实例 ID（新建传空）
+ * @param {string} [prefillSymbol] 预填币对
+ */
 function openInstanceModal(instanceId, prefillSymbol) {
     const existing = instanceId ? (latestState?.instances || []).find(i => i.instance_id === instanceId) : null;
     const accounts = [...(latestState?.accounts || [])].sort((a, b) => {
@@ -6348,80 +7232,16 @@ function openInstanceModal(instanceId, prefillSymbol) {
     document.getElementById('inst-enabled').value = existing ? String(existing.enabled) : 'true';
     const capEl = document.getElementById('inst-capital');
     if (capEl) capEl.value = existing ? existing.allocated_capital_usd : '15000';
+    const maxLossEl = document.getElementById('inst-max-loss');
+    if (maxLossEl) maxLossEl.value = existing ? (existing.max_loss_usd ?? '0') : '15';
+    const lossActionEl = document.getElementById('inst-loss-action');
+    if (lossActionEl) lossActionEl.value = existing?.loss_protection_action || 'stop_and_unwind';
 
-    const roles = existing
-        ? resolveInstanceAccountRoles(existing, accMap)
-        : {
-            isCross: true,
-            primaryId: accounts[0]?.account_id || '',
-            targetIds: accounts
-                .filter(a => a.exchange !== accounts[0]?.exchange)
-                .slice(0, 1)
-                .map(a => a.account_id),
-            allIds: accounts.length ? [accounts[0].account_id] : []
-        };
-
-    const primarySel = document.getElementById('inst-primary-acc');
-    if (primarySel) {
-        const defaultPrimary = roles.primaryId || accounts[0]?.account_id || '';
-        primarySel.innerHTML = accounts.map(a => `
-            <option value="${a.account_id}" ${a.account_id === defaultPrimary ? 'selected' : ''}>
-                ${a.exchange.toUpperCase()} · ${localizeName(a.label)} (${a.account_id})
-            </option>
-        `).join('');
-    }
-
-    const selTargets = new Set(
-        roles.targetIds.length
-            ? roles.targetIds
-            : accounts.filter(a => a.exchange !== accMap.get(primarySel?.value)?.exchange).slice(0, 1).map(a => a.account_id)
-    );
-    const targetBox = document.getElementById('inst-target-acc-checkboxes');
-    if (targetBox) {
-        targetBox.innerHTML = accounts.map(a => `
-            <label class="check-pill">
-                <input type="checkbox" name="inst-target-cb" value="${a.account_id}" ${selTargets.has(a.account_id) ? 'checked' : ''} />
-                <span><strong>${a.exchange.toUpperCase()}</strong> · ${localizeName(a.label)} (<span class="mono">${a.account_id}</span>)</span>
-            </label>
-        `).join('');
-    }
-
-    const selectedAccs = new Set(
-        existing && existing.account_ids && existing.account_ids.length
-            ? existing.account_ids
-            : (accounts.length ? [accounts[0].account_id] : [])
-    );
-    const accBox = document.getElementById('inst-acc-checkboxes');
-    if (accBox) {
-        accBox.innerHTML = accounts.map(a => `
-            <label class="check-pill">
-                <input type="checkbox" name="inst-acc-cb" value="${a.account_id}" ${selectedAccs.has(a.account_id) ? 'checked' : ''} />
-                <span><strong>${a.exchange.toUpperCase()}</strong> · ${localizeName(a.label)} (<span class="mono">${a.account_id}</span>)</span>
-            </label>
-        `).join('');
-    }
-
+    populateInstanceAccountControls(existing, accounts, accMap);
     updateInstSpreadHint();
+    updateInstLossHint();
     onInstArchetypeChange();
-
-    const ruleSyms = (latestState?.rules || []).map(r => r.symbol);
-    const allSyms = Array.from(new Set([...ruleSyms, ...(existing ? existing.symbols : [targetDefaultSym])]));
-    const selSyms = new Set(existing ? existing.symbols : [targetDefaultSym]);
-    const searchEl = document.getElementById('inst-sym-search');
-    if (searchEl) searchEl.value = '';
-    const extraEl = document.getElementById('inst-sym-catalog-extra');
-    if (extraEl) extraEl.innerHTML = '';
-    document.getElementById('inst-sym-checkboxes').innerHTML = allSyms.map(sym => {
-        const info = lookupSyncedPairVenues(sym);
-        const subBadge = info.found
-            ? ` <span class="muted" style="font-size:0.72rem;">(${info.spotSet.size}${t('现', 'S')}/${info.perpSet.size}${t('合', 'P')})</span>`
-            : '';
-        return `<label class="check-pill" data-inst-sym="${sym}">
-            <input type="checkbox" name="inst-sym-cb" value="${sym}" ${selSyms.has(sym) ? 'checked' : ''} />
-            <span class="mono">${sym}</span>${subBadge}
-        </label>`;
-    }).join('');
-
+    populateInstanceSymbolCheckboxes(existing, targetDefaultSym);
     openModal('modal-instance');
 }
 
@@ -6469,98 +7289,124 @@ function appendSyncedSymbolToInstanceModal(symbol, spotCnt, perpCnt) {
     onInstSymbolSearchInput();
 }
 
+/**
+ * 校验并提取策略弹窗内绑定的主交易所与套利交易所（或单所闭环账户）集合。
+ * @param {boolean} isCross 是否为跨所主从策略
+ * @param {Map<string, string>} accMap account_id -> exchange 映射表
+ * @returns {{ primaryAccountId: string|null, targetAccountIds: Array<string>, accountIds: Array<string> }}
+ */
+function collectModalBoundAccounts(isCross, accMap) {
+    if (!isCross) {
+        const accountIds = Array.from(document.querySelectorAll('input[name="inst-acc-cb"]:checked')).map(el => el.value);
+        if (!accountIds.length) {
+            throw new Error(t('请至少勾选 1 个运行的交易所账户', 'Select at least 1 bound exchange account'));
+        }
+        return { primaryAccountId: null, targetAccountIds: [], accountIds };
+    }
+    const primaryAccountId = (document.getElementById('inst-primary-acc')?.value || '').trim();
+    if (!primaryAccountId) {
+        throw new Error(t('请选择 1 个主交易所账户（定价基准与对冲盘）', 'Select 1 Primary Exchange account'));
+    }
+    const primaryEx = accMap.get(primaryAccountId);
+    const targetAccountIds = Array.from(document.querySelectorAll('input[name="inst-target-cb"]:checked'))
+        .map(el => el.value)
+        .filter(id => id && id !== primaryAccountId && accMap.get(id) !== primaryEx);
+    if (!targetAccountIds.length) {
+        throw new Error(
+            t(
+                '请至少勾选 1 个与主交易所不同的【套利交易所账户】作为目标从盘',
+                'Check at least 1 Target Exchange account on a different exchange than the Primary account'
+            )
+        );
+    }
+    return { primaryAccountId, targetAccountIds, accountIds: [primaryAccountId, ...targetAccountIds] };
+}
+
+/**
+ * 组装策略保存请求载荷（保留历史累计盈亏与信号统计，覆盖更新用户编辑的策略与亏损保护参数）。
+ * @param {object|null} existing 既有策略实例
+ * @param {object} form 校验通过的表单参数对象
+ * @returns {object}
+ */
+function buildSavedInstancePayload(existing, form) {
+    const {
+        instanceId, name, archetype, syms, primaryAccountId, targetAccountIds, accountIds, notionalStr, capitalStr
+    } = form;
+    const rawLoss = Number(document.getElementById('inst-max-loss')?.value || 0);
+    if (!Number.isFinite(rawLoss) || rawLoss < 0) {
+        throw new Error(t('单策略亏损保护阈值不能为负数', 'Max loss threshold cannot be negative'));
+    }
+    const maxLossStr = String(rawLoss);
+    const lossAction = document.getElementById('inst-loss-action')?.value || 'stop_and_unwind';
+    return Object.assign(
+        {
+            instance_id: instanceId,
+            name,
+            archetype,
+            stage: 'shadow_paper',
+            enabled: true,
+            allocated_capital_usd: capitalStr,
+            symbols: syms,
+            account_ids: accountIds,
+            primary_account_id: primaryAccountId,
+            target_account_ids: targetAccountIds,
+            depth_tier: 'l2_top5',
+            min_net_spread_bps: '4.0',
+            order_notional_usd: notionalStr,
+            maker_timeout_ms: archetype === 'spatial_maker_taker' ? 2200 : 0,
+            twap_slice_usd: notionalStr,
+            max_breakeven_days: '2.0',
+            daily_fee_budget_usd: archetype === 'vip_volume_rebalance_assist' ? '50' : '0',
+            realized_pnl_usd: '0',
+            trades_count: 0,
+            shadow_signals_count: 0,
+            alpha_decay_50ms_survival_pct: '90.0',
+            max_loss_usd: '0',
+            loss_protection_action: 'stop_and_unwind'
+        },
+        existing || {},
+        {
+            instance_id: instanceId,
+            name,
+            archetype,
+            stage: document.getElementById('inst-stage').value,
+            allocated_capital_usd: capitalStr,
+            order_notional_usd: notionalStr,
+            min_net_spread_bps: String(document.getElementById('inst-spread').value || '4.0'),
+            depth_tier: document.getElementById('inst-depth').value,
+            enabled: document.getElementById('inst-enabled').value === 'true',
+            account_ids: accountIds,
+            primary_account_id: primaryAccountId,
+            target_account_ids: targetAccountIds,
+            symbols: syms,
+            max_loss_usd: maxLossStr,
+            loss_protection_action: lossAction
+        }
+    );
+}
+
+/**
+ * 校验并保存新建或编辑后的套利策略配置（含单策略独立亏损保护阈值与触发动作）。
+ */
 async function saveInstanceModal() {
     const rawId = document.getElementById('inst-id').value.trim();
     const existing = rawId ? (latestState?.instances || []).find(i => i.instance_id === rawId) : null;
     try {
         const name = document.getElementById('inst-name').value.trim();
-        if (!name) {
-            throw new Error(t('请填写策略名称', 'Strategy name is required'));
-        }
+        if (!name) throw new Error(t('请填写策略名称', 'Strategy name is required'));
         const archetype = document.getElementById('inst-archetype')?.value || (existing?.archetype || 'spatial_taker_taker');
         const syms = Array.from(document.querySelectorAll('input[name="inst-sym-cb"]:checked')).map(el => el.value);
-        if (!syms.length) {
-            throw new Error(t('请至少勾选 1 个监控的交易币对', 'Select at least 1 monitored trading pair'));
-        }
+        if (!syms.length) throw new Error(t('请至少勾选 1 个监控的交易币对', 'Select at least 1 monitored trading pair'));
 
         const isCross = isCrossExchangeArchetype(archetype);
         const accMap = new Map((latestState?.accounts || []).map(a => [a.account_id, a.exchange]));
-        let primaryAccountId = null;
-        let targetAccountIds = [];
-        let accountIds = [];
-
-        if (isCross) {
-            primaryAccountId = (document.getElementById('inst-primary-acc')?.value || '').trim();
-            if (!primaryAccountId) {
-                throw new Error(t('请选择 1 个主交易所账户（定价基准与对冲盘）', 'Select 1 Primary Exchange account'));
-            }
-            const primaryEx = accMap.get(primaryAccountId);
-            targetAccountIds = Array.from(document.querySelectorAll('input[name="inst-target-cb"]:checked'))
-                .map(el => el.value)
-                .filter(id => id && id !== primaryAccountId && accMap.get(id) !== primaryEx);
-            if (!targetAccountIds.length) {
-                throw new Error(
-                    t(
-                        '请至少勾选 1 个与主交易所不同的【套利交易所账户】作为目标从盘',
-                        'Check at least 1 Target Exchange account on a different exchange than the Primary account'
-                    )
-                );
-            }
-            accountIds = [primaryAccountId, ...targetAccountIds];
-        } else {
-            accountIds = Array.from(document.querySelectorAll('input[name="inst-acc-cb"]:checked')).map(el => el.value);
-            if (!accountIds.length) {
-                throw new Error(t('请至少勾选 1 个运行的交易所账户', 'Select at least 1 bound exchange account'));
-            }
-        }
-
+        const { primaryAccountId, targetAccountIds, accountIds } = collectModalBoundAccounts(isCross, accMap);
         const notionalStr = String(document.getElementById('inst-notional').value || '1000');
         const capitalStr = String(document.getElementById('inst-capital')?.value || '15000');
-        const instanceId = existing
-            ? existing.instance_id
-            : `inst-custom-${Date.now().toString(36)}`;
-
-        const payload = Object.assign(
-            {
-                instance_id: instanceId,
-                name,
-                archetype,
-                stage: 'shadow_paper',
-                enabled: true,
-                allocated_capital_usd: capitalStr,
-                symbols: syms,
-                account_ids: accountIds,
-                primary_account_id: primaryAccountId,
-                target_account_ids: targetAccountIds,
-                depth_tier: 'l2_top5',
-                min_net_spread_bps: '4.0',
-                order_notional_usd: notionalStr,
-                maker_timeout_ms: archetype === 'spatial_maker_taker' ? 2200 : 0,
-                twap_slice_usd: notionalStr,
-                max_breakeven_days: '2.0',
-                daily_fee_budget_usd: archetype === 'vip_volume_rebalance_assist' ? '50' : '0',
-                realized_pnl_usd: '0',
-                trades_count: 0,
-                shadow_signals_count: 0,
-                alpha_decay_50ms_survival_pct: '90.0'
-            },
-            existing || {},
-            {
-                instance_id: instanceId,
-                name,
-                archetype,
-                stage: document.getElementById('inst-stage').value,
-                allocated_capital_usd: capitalStr,
-                order_notional_usd: notionalStr,
-                min_net_spread_bps: String(document.getElementById('inst-spread').value || '4.0'),
-                depth_tier: document.getElementById('inst-depth').value,
-                enabled: document.getElementById('inst-enabled').value === 'true',
-                account_ids: accountIds,
-                primary_account_id: primaryAccountId,
-                target_account_ids: targetAccountIds,
-                symbols: syms
-            }
-        );
+        const instanceId = existing ? existing.instance_id : `inst-custom-${Date.now().toString(36)}`;
+        const payload = buildSavedInstancePayload(existing, {
+            instanceId, name, archetype, syms, primaryAccountId, targetAccountIds, accountIds, notionalStr, capitalStr
+        });
 
         const res = await apiFetch('/api/admin/instances', { method: 'PUT', body: JSON.stringify(payload) });
         if (Array.isArray(res?.instances) && latestState) {
@@ -6572,12 +7418,10 @@ async function saveInstanceModal() {
         const roleSummary = isCross
             ? t(`主所: ${primaryAccountId} → 套利所: ${targetAccountIds.join(', ')}`, `Main: ${primaryAccountId} -> Targets: ${targetAccountIds.join(', ')}`)
             : accountIds.join(', ');
-        showToast(
-            t(
-                `策略【${payload.name}】已保存（${roleSummary} · 币对: ${syms.join(', ')}）！`,
-                `Strategy "${payload.name}" saved (${roleSummary} · Pairs: ${syms.join(', ')})!`
-            )
-        );
+        showToast(t(
+            `策略【${payload.name}】已保存（${roleSummary} · 币对: ${syms.join(', ')}）！`,
+            `Strategy "${payload.name}" saved (${roleSummary} · Pairs: ${syms.join(', ')})!`
+        ));
         refreshAdminExtras();
     } catch (e) { showToast(e.message, true); }
 }
@@ -6638,6 +7482,18 @@ async function closePosition(id) {
     try {
         const r = await apiFetch(`/api/admin/positions/${id}/close`, { method: 'POST' });
         showToast(r.message);
+    } catch (e) { showToast(e.message, true); }
+}
+
+/**
+ * 一键平掉 Binance 与 Hyperliquid 当前全部实盘永续持仓（reduceOnly 市价平仓），并同步归档本地持仓记录。
+ */
+async function closeAllPositions() {
+    if (!confirm('确认立即向 Binance 和 Hyperliquid 发送 reduceOnly 市价平仓单，平掉当前全部实盘永续持仓吗？')) return;
+    try {
+        showToast('正在向交易所下发一键全部平仓指令...');
+        const r = await apiFetch('/api/admin/positions/close-all', { method: 'POST' });
+        showToast(r.message, !r.ok);
     } catch (e) { showToast(e.message, true); }
 }
 

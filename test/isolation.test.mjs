@@ -234,4 +234,32 @@ assert.ok(
     'Missing Admin Exchange Orders, Fills & Positions view or manual sync handler'
 );
 
+// 15. Strategy Stop/Start, Emergency Stop-Loss, Single/Batch Position Close, Spot Balance & Sell controls
+assert.ok(
+    js.includes('async function toggleInstanceEnabled(')
+        && js.includes('async function stopAndUnwindInstance(')
+        && js.includes('async function closeInstancePositions(')
+        && js.includes('async function sellInstanceSpot(')
+        && js.includes('function buildStrategyOpenPositionsPanelHtml(')
+        && js.includes('function buildStrategySpotBalancesPanelHtml(')
+        && js.includes('function buildStrategyDetailHistoryTabHtml(')
+        && js.includes('/close-positions')
+        && js.includes('/sell-spot'),
+    'Missing strategy stop/start, position close, spot balance sell, or detail history tabs'
+);
+
+// 16. Per-Strategy Independent Loss Protection controls, progress meter & re-arm action
+assert.ok(
+    html.includes('id="inst-max-loss"')
+        && html.includes('id="inst-loss-action"')
+        && html.includes('id="inst-loss-hint"')
+        && js.includes('function updateInstLossHint(')
+        && js.includes('function buildLiveLossGuardSectionHtml(')
+        && js.includes('function buildInstanceLossGuardTagsHtml(')
+        && js.includes('loss_protection_action')
+        && js.includes('loss_guard_tripped')
+        && js.includes('max_loss_usd'),
+    'Missing per-strategy independent loss protection controls or status views in admin-web'
+);
+
 console.log('[PASS] cex-arbitrage-admin-web physical isolation, Layer-1/Layer-2 rule linkage, per-coin wallet matrix, Cloud SQL UI & auth assertions passed.');

@@ -1175,6 +1175,16 @@ button.tag::before {
     font-weight: 500;
 }
 
+.btn-warn {
+    background-color: var(--signal-warn-bg);
+    color: var(--signal-warn-text);
+    font-weight: 500;
+}
+
+.btn-warn:hover {
+    opacity: 0.88;
+}
+
 /* 下拉选择器与搜索框 */
 .role-select,
 .search-input {
@@ -2237,6 +2247,70 @@ tbody tr:hover {
     justify-content: center;
 }
 
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--label-tertiary);
+    font-size: var(--text-caption-1);
+    margin: 2px 0;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--separator);
+}
+
+.auth-passkey-btn {
+    width: 100%;
+    min-height: 44px;
+    font-size: var(--text-subhead);
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.passkey-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.passkey-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: var(--surface-secondary);
+    border: 1px solid var(--separator);
+}
+
+.passkey-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.passkey-label {
+    font-size: var(--text-subhead);
+    font-weight: 600;
+    color: var(--label-primary);
+}
+
+.passkey-sub {
+    font-size: var(--text-caption-1);
+    color: var(--label-secondary);
+}
+
 .auth-totp-panel {
     display: flex;
     flex-direction: column;
@@ -2598,6 +2672,43 @@ tbody tr:hover {
     align-items: center;
     gap: var(--space-3);
     flex-wrap: wrap;
+}
+
+.loss-guard-alert-banner {
+    background: var(--bg-cell);
+    border: 0.5px solid var(--separator);
+    border-left: 3px solid var(--red);
+    border-radius: var(--radius-sm);
+    padding: var(--space-3);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.loss-guard-alert-title {
+    font-size: var(--text-footnote);
+    font-weight: 600;
+    color: var(--signal-neg-text);
+}
+
+.loss-guard-alert-desc {
+    font-size: var(--text-caption-1);
+    color: var(--label-2);
+    margin-top: 2px;
+}
+
+.live-prog-fill.loss-ok {
+    background: var(--green);
+}
+
+.live-prog-fill.loss-warn {
+    background: var(--orange);
+}
+
+.live-prog-fill.loss-danger {
+    background: var(--red);
 }
 
 @media (max-width: 1120px) {

@@ -32,6 +32,11 @@
                     <input id="login-password" type="password" autocomplete="current-password" placeholder="请输入登录密码" required />
                 </div>
                 <button id="btn-login-submit" type="submit" class="btn btn-admin auth-submit-btn">登录企业管理后台</button>
+                <div class="auth-divider"><span>或</span></div>
+                <button id="btn-passkey-login" type="button" class="btn btn-tinted auth-passkey-btn" onclick="submitAdminPasskeyLogin()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.85 12.15 19 4"/><path d="m18 5 2 2"/><path d="m15 8 2 2"/></svg>
+                    <span>使用 Passkey 一键登录</span>
+                </button>
             </form>
 
             <div id="login-totp-panel" class="auth-totp-panel hidden">
@@ -267,6 +272,7 @@
                             <div class="topbar-menu-divider"></div>
                             <button id="badge-api-origin" type="button" class="topbar-menu-item mono" onclick="closeTopbarMenus();configureApiGatewayPrompt()">Admin-API: 127.0.0.1:8080</button>
                             <button type="button" class="topbar-menu-item" onclick="closeTopbarMenus();openChangePasswordModal()">修改密码</button>
+                            <button type="button" class="topbar-menu-item" onclick="closeTopbarMenus();openPasskeyModal()">Passkey 通行密钥</button>
                             <div class="topbar-menu-divider"></div>
                             <button type="button" class="topbar-menu-item danger" onclick="closeTopbarMenus();logoutAdmin()">退出登录</button>
                         </div>
@@ -305,6 +311,7 @@
                                 <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="injectScenario('rollback')">测试单边回滚</button>
                                 <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="injectScenario('frozen_wallet_trap')">测试假差价拦截</button>
                                 <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="settleFundingCycle()">结算一次资金费</button>
+                                <button type="button" class="btn btn-xs btn-danger" data-perm="strategy_edit" onclick="closeAllPositions()">一键全部平仓</button>
                                 <button type="button" class="btn btn-xs" data-perm="strategy_edit" onclick="sweepDust()">一键归集碎币</button>
                             </div>
                         </div>
@@ -1768,6 +1775,18 @@
                         <label>分配策略资金上限 (USD)</label>
                         <input id="inst-capital" type="number" step="500" value="15000" />
                     </div>
+                    <div class="field">
+                        <label for="inst-max-loss">单策略独立亏损保护阈值 (USD，填 0 不限制)</label>
+                        <input id="inst-max-loss" type="number" min="0" step="1" value="15" oninput="updateInstLossHint()" />
+                        <span id="inst-loss-hint" class="field-hint">独立核算本策略已实现盈亏与持仓浮亏，触发仅保护本策略，不影响其他策略</span>
+                    </div>
+                    <div class="field">
+                        <label for="inst-loss-action">触发亏损保护后执行动作</label>
+                        <select id="inst-loss-action" onchange="updateInstLossHint()">
+                            <option value="stop_and_unwind">自动停止本策略并平仓/卖出现货止损（推荐）</option>
+                            <option value="stop_only">仅自动停止本策略（保留现有持仓人工处理）</option>
+                        </select>
+                    </div>
                 </div>
                 <!-- 跨所双边策略：显式拆分「主交易所（基准/对冲）」与「套利交易所（目标从盘）」 -->
                 <div id="inst-cross-acc-group" class="field">
@@ -1914,12 +1933,37 @@
         </div>
     </div>
 
-    <!-- ================= 弹窗 8：单策略运行实况与候选差价/成交穿透 Modal ================= -->
-    <div id="modal-instance-detail" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-inst-detail-title">
-        <div class="modal-card" style="max-width:920px;">
+    <div id="modal-passkeys" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-passkeys-title">
+        <div class="modal-card compact">
             <div class="modal-header glass">
-                <span id="modal-inst-detail-title">策略运行实况详情</span>
-                <button type="button" class="btn btn-xs" onclick="closeModal('modal-instance-detail')" aria-label="关闭策略实况弹窗">关闭</button>
+                <span id="modal-passkeys-title">Passkey 通行密钥管理</span>
+                <button type="button" class="btn btn-xs" onclick="closeModal('modal-passkeys')" aria-label="关闭 Passkey 管理弹窗">关闭</button>
+            </div>
+            <div class="modal-body">
+                <div class="muted" style="font-size:var(--text-footnote);line-height:1.5;">
+                    绑定当前设备的 Touch ID / Face ID 或浏览器通行密钥后，登录时无需输入账号密码（Google Authenticator 二步验证仍正常生效）。
+                </div>
+                <div class="field" style="margin-top:12px;">
+                    <label for="passkey-device-label">新设备名称（可选）</label>
+                    <input id="passkey-device-label" type="text" maxlength="48" placeholder="例如：MacBook Pro Touch ID" />
+                </div>
+                <div class="form-actions" style="justify-content:flex-start;margin-top:8px;">
+                    <button id="btn-passkey-register" type="button" class="btn btn-admin" onclick="registerNewPasskey()">+ 绑定当前设备 Passkey</button>
+                </div>
+                <div style="margin-top:14px;">
+                    <div class="muted" style="font-size:var(--text-caption-1);font-weight:600;">已绑定的设备列表</div>
+                    <div id="passkey-list-wrap" class="passkey-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 弹窗 8：单策略运行详情（启停止损 / 当前仓位 / 仓位历史 / 历史订单 / 历史成交 / 现货余额与卖出） ================= -->
+    <div id="modal-instance-detail" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-inst-detail-title">
+        <div class="modal-card" style="max-width:1080px;">
+            <div class="modal-header glass">
+                <span id="modal-inst-detail-title">策略详情与实盘仓位管理</span>
+                <button type="button" class="btn btn-xs" onclick="closeModal('modal-instance-detail')" aria-label="关闭策略详情弹窗">关闭</button>
             </div>
             <div id="modal-inst-detail-body" class="modal-body" style="display:flex;flex-direction:column;gap:16px;"></div>
         </div>
@@ -1927,6 +1971,6 @@
 
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/admin.js?v=6.4"></script>
+    <script src="/admin.js?v=6.5"></script>
 </body>
 </html>
