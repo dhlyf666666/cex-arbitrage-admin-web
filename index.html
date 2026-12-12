@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ArbitrageOS Admin Console v4.0 — 独立企业级系统管理与集群调度后台</title>
-    <link rel="stylesheet" href="/styles.css?v=7.2" />
+    <link rel="stylesheet" href="/styles.css?v=7.3" />
 </head>
 <body>
     <!-- ================= v4.0 Enterprise Admin Authentication Gate ================= -->
@@ -372,7 +372,7 @@
                 </section>
 
                 <section id="view-adm-wizard" class="view-pane">
-                    <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="模拟演练与模板" onkeydown="moveRecordTab(event)">
+                    <div class="inline-seg page-tabs" role="tablist" aria-label="模拟演练与模板" onkeydown="moveRecordTab(event)">
                         <button type="button" role="tab" id="adm-wizard-tab-drills" aria-selected="true" tabindex="0"
                             aria-controls="adm-wizard-drills" onclick="selectDataTab(this)">模拟演练</button>
                         <button type="button" role="tab" id="adm-wizard-tab-templates" aria-selected="false" tabindex="-1"
@@ -452,7 +452,7 @@
                 <section id="view-adm-accounts" class="view-pane">
                     <div class="panel account-panel">
                         <div class="toolbar">
-                            <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="交易所账户与密钥" onkeydown="moveRecordTab(event)">
+                            <div class="inline-seg page-tabs" role="tablist" aria-label="交易所账户与密钥" onkeydown="moveRecordTab(event)">
                                 <button type="button" role="tab" id="adm-accounts-tab-access" aria-selected="true" tabindex="0"
                                     aria-controls="adm-accounts-access" onclick="selectDataTab(this)">账户与密钥</button>
                                 <button type="button" role="tab" id="adm-accounts-tab-fees" aria-selected="false" tabindex="-1"
@@ -744,7 +744,7 @@
                 <section id="view-adm-catalog" class="view-pane">
                     <div class="panel catalog-panel">
                         <div class="records-heading">
-                            <div class="inline-seg record-tabs" role="tablist" aria-label="币对上架目录" onkeydown="moveRecordTab(event)">
+                            <div class="inline-seg page-tabs" role="tablist" aria-label="币对上架目录" onkeydown="moveRecordTab(event)">
                                 <button type="button" role="tab" id="adm-catalog-tab-pairs" aria-selected="true" tabindex="0"
                                     aria-controls="panel-pair-matrix" onclick="selectDataTab(this)">币对列表</button>
                                 <button type="button" role="tab" id="adm-catalog-tab-sync" aria-selected="false" tabindex="-1"
@@ -1030,13 +1030,19 @@
                 </section>
 
                 <section id="view-adm-instances" class="view-pane">
-                    <div class="panel">
+                    <div class="panel strategy-panel">
                         <div class="toolbar">
                             <button type="button" class="btn btn-tinted" onclick="switchView('adm-strategy-records')">全部策略明细 →</button>
                             <div class="topbar-controls">
                                 <button type="button" class="btn btn-tinted" data-perm="strategy_edit" onclick="deployObservationMatrix()">部署 14 套影子策略</button>
                                 <button type="button" class="btn btn-primary btn-admin" data-perm="strategy_edit" onclick="openInstanceModal(null)">+ 新建策略</button>
                             </div>
+                        </div>
+                        <div class="strategy-columns" aria-hidden="true">
+                            <span>策略名称</span>
+                            <span>运行状态</span>
+                            <span>累计净盈亏</span>
+                            <span>操作</span>
                         </div>
                         <div id="strategy-list"></div>
                     </div>
@@ -1180,7 +1186,7 @@
                 </section>
 
                 <section id="view-adm-treasury" class="view-pane">
-                    <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="资金与持仓操作" onkeydown="moveRecordTab(event)">
+                    <div class="inline-seg page-tabs" role="tablist" aria-label="资金与持仓操作" onkeydown="moveRecordTab(event)">
                         <button type="button" role="tab" id="adm-treasury-tab-transfer" aria-selected="true" tabindex="0"
                             aria-controls="adm-treasury-transfer" onclick="selectDataTab(this)">资金划转</button>
                         <button type="button" role="tab" id="adm-treasury-tab-history" aria-selected="false" tabindex="-1"
@@ -1526,7 +1532,7 @@
                 </section>
 
                 <section id="view-adm-placement" class="view-pane">
-                    <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="节点分配 / 迁移记录" onkeydown="moveRecordTab(event)">
+                    <div class="inline-seg page-tabs" role="tablist" aria-label="节点分配 / 迁移记录" onkeydown="moveRecordTab(event)">
                         <button type="button" role="tab" id="adm-placement-tab-assign" aria-selected="true" tabindex="0"
                             aria-controls="adm-placement-assign" onclick="selectDataTab(this)">节点分配</button>
                         <button type="button" role="tab" id="adm-placement-tab-migrations" aria-selected="false" tabindex="-1"
@@ -1558,7 +1564,7 @@
                 </section>
 
                 <section id="view-adm-cluster" class="view-pane">
-                    <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="分片与压测 / 策略沙箱 / 分片队列" onkeydown="moveRecordTab(event)">
+                    <div class="inline-seg page-tabs" role="tablist" aria-label="分片与压测 / 策略沙箱 / 分片队列" onkeydown="moveRecordTab(event)">
                         <button type="button" role="tab" id="adm-cluster-tab-controls" aria-selected="true" tabindex="0"
                             aria-controls="adm-cluster-controls" onclick="selectDataTab(this)">分片与压测</button>
                         <button type="button" role="tab" id="adm-cluster-tab-sandboxes" aria-selected="false" tabindex="-1"
@@ -1663,7 +1669,7 @@
                 </section>
 
                 <section id="view-adm-users" class="view-pane">
-                    <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="系统账号 / 在线会话" onkeydown="moveRecordTab(event)">
+                    <div class="inline-seg page-tabs" role="tablist" aria-label="系统账号 / 在线会话" onkeydown="moveRecordTab(event)">
                         <button type="button" role="tab" id="adm-users-tab-accounts" aria-selected="true" tabindex="0"
                             aria-controls="adm-users-accounts" onclick="selectDataTab(this)">系统账号</button>
                         <button type="button" role="tab" id="adm-users-tab-sessions" aria-selected="false" tabindex="-1"
@@ -1697,7 +1703,7 @@
                 </section>
 
                 <section id="view-adm-system" class="view-pane">
-                    <div class="inline-seg record-tabs page-tabs" role="tablist" aria-label="配置快照 / 审计日志" onkeydown="moveRecordTab(event)">
+                    <div class="inline-seg page-tabs" role="tablist" aria-label="配置快照 / 审计日志" onkeydown="moveRecordTab(event)">
                         <button type="button" role="tab" id="adm-system-tab-versions" aria-selected="true" tabindex="0"
                             aria-controls="adm-system-versions" onclick="selectDataTab(this)">配置快照</button>
                         <button type="button" role="tab" id="adm-system-tab-audit" aria-selected="false" tabindex="-1"
